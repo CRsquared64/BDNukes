@@ -383,6 +383,7 @@ namespace BDNukes
             v.surgeWidth = 0.8f * R + 0.04f * v.surgeR;
             float surgeEnd = surgeMax / c + 4f;
             v.surgeDensity = 0.14f * SS(0.3f, 1f, t) * (1f - SS(surgeEnd, surgeEnd + 25f, t));
+            NukeVolumeGround.LandBaseDust(ref v, R, 0f, rs, c, t, 1f, 1f, 1f);
 
             float tW = Mathf.Min(2.5f * R / c, 4f);
             v.wilsonDensity = (1f - column) * 0.3f * SS(0.03f, 0.2f * tW, t) * (1f - SS(0.5f * tW, 1.3f * tW, t));
@@ -707,13 +708,40 @@ namespace BDNukes
         }
     }
 
-    /// <summary>The thermal precursor and the fallout plume, shared by the plugin and the test timeline.</summary>
+    /// <summary>Ground-coupled volumes shared by the plugin and the shader preview.</summary>
     public static class NukeVolumeGround
     {
         static float SS(float a, float b, float x)
         {
             float k = Mathf.Clamp01((x - a) / (b - a));
             return k * k * (3f - 2f * k);
+        }
+
+        /// <summary>Particulate behind the reflected shock: a rolling edge and the slower interior dust bank.</summary>
+        public static void LandBaseDust(ref NukeVolumeState v, float R, float hb, float shockR, float c, float t,
+            float groundFactor, float skirtScale, float visibility)
+        {
+            if (shockR <= hb || groundFactor <= 0f || R <= 0f) return;
+            float age = Mathf.Max(0f, t - Mathf.Max(0f, hb - R) / Mathf.Max(c, 1f));
+            float contact = Mathf.Sqrt(groundFactor);
+            float front = Mathf.Sqrt(Mathf.Max(0f, shockR * shockR - hb * hb));
+            float reach = R * Mathf.Lerp(3.1f, 8.2f, contact) * Mathf.Lerp(1f, skirtScale, 0.37f);
+            float timeScale = Mathf.Clamp(R / 85f, 0.65f, 2.8f);
+            float release = SS(0.13f, 0.85f, age) * visibility * contact;
+            float bankHold = 1f - SS(21f * timeScale, 79f * timeScale, age);
+            float edgeHold = 1f - SS(13f * timeScale, 53f * timeScale, age);
+            float loft = SS(0.2f, 8f * timeScale, age);
+
+            // The shock outruns its dust. A broad sheet stays near the surface and gradually entrains into the stem.
+            v.skirtR = Mathf.Max(v.skirtR, Mathf.Min(front * 0.90f, reach * (0.53f + 0.47f * loft)));
+            v.skirtH = Mathf.Max(v.skirtH, R * Mathf.Lerp(0.75f, 1.95f, loft) * Mathf.Lerp(0.71f, 1f, contact));
+            v.skirtDensity = Mathf.Max(v.skirtDensity, (0.34f + 0.70f * contact) * release * bankHold);
+            v.skirtThin = Mathf.Lerp(v.skirtThin, 0.15f, release);
+
+            v.surgeR = Mathf.Max(v.surgeR, Mathf.Min(front * 0.88f, reach));
+            v.surgeH = Mathf.Max(v.surgeH, R * (0.57f + 0.78f * loft) * Mathf.Lerp(0.72f, 1f, contact));
+            v.surgeWidth = Mathf.Max(v.surgeWidth, R * (0.79f + 0.66f * loft) + v.surgeR * 0.10f);
+            v.surgeDensity = Mathf.Max(v.surgeDensity, (0.28f + 0.72f * contact) * release * edgeHold);
         }
 
         /// <summary>

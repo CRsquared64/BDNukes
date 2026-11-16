@@ -1113,6 +1113,8 @@ namespace BDNukes
                 vs.surgeH = 0.5f * R * (1f + 0.04f * Mathf.Max(0f, t - hb / c));
                 vs.surgeWidth = 0.8f * R + 0.04f * vs.surgeR;
                 vs.surgeDensity = 0.14f * groundFactor * SS(tg + 0.3f, tg + 1f, t) * (1f - SS(surgeEnd, surgeEnd + 25f, t)) * FadeOut;
+                if (!overOcean)
+                    NukeVolumeGround.LandBaseDust(ref vs, R, hb, rs, c, t, groundFactor, ks, FadeOut);
             }
 
             // ---- thermal precursor and fallout plume ----
