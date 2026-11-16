@@ -200,19 +200,25 @@ namespace BDNukes
         }
 
         public static void Spawn(Vector3 worldPos, float yield, float delay, NukeCloudProfile profile = null)
+            => SpawnTracked(worldPos, yield, delay, profile);
+
+        // Scene directors can retain a handle to the same visual burst the stock hook would spawn.
+        public static NukeCinematic SpawnTracked(Vector3 worldPos, float yield, float delay, NukeCloudProfile profile = null)
         {
             var body = FlightGlobals.currentMainBody;
-            if (body == null) return;
+            if (body == null) return null;
             NukeAssets.Init();
             float lod = NukeFXManager.LODScale();
             var go = new GameObject("BDNukes_Detonation");
             try
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                go.AddComponent<NukeCinematic>().Setup(body, worldPos, Mathf.Max(yield, 0.001f), Mathf.Max(0f, delay), profile, lod);
+                var burst = go.AddComponent<NukeCinematic>();
+                burst.Setup(body, worldPos, Mathf.Max(yield, 0.001f), Mathf.Max(0f, delay), profile, lod);
                 sw.Stop();
                 if (sw.Elapsed.TotalMilliseconds > 25d)
                     Debug.Log("[BDNukes]: Detonation setup took " + sw.Elapsed.TotalMilliseconds.ToString("F0") + " ms (" + yield + " kt)");
+                return burst;
             }
             catch
             {
@@ -220,6 +226,20 @@ namespace BDNukes
                 Destroy(go);
                 throw;
             }
+        }
+
+        /// <summary>Samples the rendered shock front in the current flight origin.</summary>
+        public bool TryGetShockFront(out Vector3 center, out float radius)
+        {
+            center = Vector3.zero;
+            radius = 0f;
+            double age = NukeFXManager.FxTime - spawnTime - delay;
+            if (expired || body == null || FlightGlobals.currentMainBody != body ||
+                !(airFx || underwater) || age < 0d || age > life)
+                return false;
+            center = body.GetWorldSurfacePosition(lat, lon, alt);
+            radius = ShockRadius((float)age);
+            return true;
         }
 
         void Setup(CelestialBody b, Vector3 pos, float yield, float detonationDelay, NukeCloudProfile request, float lodScale)

@@ -511,6 +511,8 @@ namespace BDNukes
             {
                 NukeFireLighting.Apply(fireLightMat, fireLights);
                 cb.DrawMesh(NukeFireLighting.ScreenQuad(), Matrix4x4.identity, fireLightMat, 0, 0);
+                if (fireLightMat.passCount > 1)
+                    cb.DrawMesh(NukeFireLighting.ScreenQuad(), Matrix4x4.identity, fireLightMat, 0, 1);
             }
             // ---- end fireball lighting ----
             // the vessels' own depth: the cloud's march stops at it too, whatever shader the parts use
