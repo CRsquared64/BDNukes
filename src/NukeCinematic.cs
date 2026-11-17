@@ -117,6 +117,7 @@ namespace BDNukes
 
         // raymarched cloud and fireball (replaces the sprite cap, fireball, stem and skirt when available)
         NukeVolumetric volume;
+        Light sceneKeyLight;
         NukeVolumeState vs;
         // the refracting shock shell
         GameObject shockDome;
@@ -204,6 +205,18 @@ namespace BDNukes
 
         // Scene directors can retain a handle to the same visual burst the stock hook would spawn.
         public static NukeCinematic SpawnTracked(Vector3 worldPos, float yield, float delay, NukeCloudProfile profile = null)
+            => SpawnTrackedCore(worldPos, yield, delay, profile, null);
+
+        /// <summary>Anchors ground effects to a visible custom surface such as a runway or a raised base.</summary>
+        public static NukeCinematic SpawnTrackedOnSurface(Vector3 worldPos, Vector3 surfaceWorldPos, float yield,
+            float delay, NukeCloudProfile profile = null)
+            => SpawnTrackedCore(worldPos, yield, delay, profile, surfaceWorldPos);
+
+        /// <summary>Matches a cinematic burst to a directional light used by its surrounding scenery.</summary>
+        public void SetSceneKeyLight(Light keyLight) => sceneKeyLight = keyLight;
+
+        static NukeCinematic SpawnTrackedCore(Vector3 worldPos, float yield, float delay, NukeCloudProfile profile,
+            Vector3? surfaceWorldPos)
         {
             var body = FlightGlobals.currentMainBody;
             if (body == null) return null;
@@ -214,7 +227,10 @@ namespace BDNukes
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 var burst = go.AddComponent<NukeCinematic>();
-                burst.Setup(body, worldPos, Mathf.Max(yield, 0.001f), Mathf.Max(0f, delay), profile, lod);
+                double? groundAltitude = surfaceWorldPos.HasValue ? (double?)body.GetAltitude(surfaceWorldPos.Value) : null;
+                if (groundAltitude.HasValue && (double.IsNaN(groundAltitude.Value) || double.IsInfinity(groundAltitude.Value)))
+                    throw new System.ArgumentException("The custom surface position must be finite.", nameof(surfaceWorldPos));
+                burst.Setup(body, worldPos, Mathf.Max(yield, 0.001f), Mathf.Max(0f, delay), profile, lod, groundAltitude);
                 sw.Stop();
                 if (sw.Elapsed.TotalMilliseconds > 25d)
                     Debug.Log("[BDNukes]: Detonation setup took " + sw.Elapsed.TotalMilliseconds.ToString("F0") + " ms (" + yield + " kt)");
@@ -242,7 +258,8 @@ namespace BDNukes
             return true;
         }
 
-        void Setup(CelestialBody b, Vector3 pos, float yield, float detonationDelay, NukeCloudProfile request, float lodScale)
+        void Setup(CelestialBody b, Vector3 pos, float yield, float detonationDelay, NukeCloudProfile request,
+            float lodScale, double? surfaceAltitude = null)
         {
             s = NukeSettings.Current;
             body = b;
@@ -267,8 +284,8 @@ namespace BDNukes
                 }
             }
             double terrain = body.pqsController != null ? body.TerrainAltitude(lat, lon, true) : 0d;
-            overOcean = body.ocean && terrain < 0d;
-            double groundAlt = overOcean ? 0d : terrain;
+            overOcean = body.ocean && terrain < 0d && !surfaceAltitude.HasValue;
+            double groundAlt = surfaceAltitude.HasValue ? System.Math.Min(alt, surfaceAltitude.Value) : overOcean ? 0d : terrain;
             // a restored cloud stands on the ground it went off over, not the crater floor it dug
             if (restored && record != null && record.hasGround) { overOcean = record.overOcean; groundAlt = record.groundAlt; }
             else { setupGroundAlt = groundAlt; }
@@ -1233,9 +1250,24 @@ namespace BDNukes
             if (scene.maxColorComponent > 0.01f) vs.sunCol = Color.Lerp(vs.sunCol, scene, 0.7f);
             vs.sunVisCap = sunVisCap;
             vs.sunVisLow = sunVisLow;
+            if (sceneKeyLight != null && sceneKeyLight.enabled && sceneKeyLight.gameObject.activeInHierarchy
+                && sceneKeyLight.type == LightType.Directional)
+            {
+                vs.sunDir = transform.InverseTransformDirection(-sceneKeyLight.transform.forward);
+                vs.daylight = Mathf.Max(0f, sceneKeyLight.intensity);
+                vs.sunCol = sceneKeyLight.color;
+            }
             float overcast = Mathf.Clamp01((1f - sunVisCam) / NukeWeather.DeckOpacity);
             vs.ambient = Color.Lerp(new Color(0.5f, 0.56f, 0.66f), new Color(0.56f, 0.58f, 0.61f), overcast) * Mathf.Lerp(0.05f, 1f, daylight);
+            // At twilight the sun fades faster than skylight. Match the surrounding scene's diffuse light.
+            Color sceneAmbient = Color.Lerp(RenderSettings.ambientEquatorColor, RenderSettings.ambientSkyColor, 0.65f)
+                * Mathf.Max(RenderSettings.ambientIntensity, 0.15f);
+            vs.ambient = new Color(Mathf.Max(vs.ambient.r, sceneAmbient.r * 0.90f),
+                Mathf.Max(vs.ambient.g, sceneAmbient.g * 0.90f), Mathf.Max(vs.ambient.b, sceneAmbient.b * 0.90f));
             vs.groundCol = new Color(0.16f, 0.15f, 0.11f) * Mathf.Lerp(0.05f, 1f, daylight) * Mathf.Lerp(1f, 0.5f, overcast);
+            Color sceneGround = RenderSettings.ambientGroundColor * Mathf.Max(RenderSettings.ambientIntensity, 0.15f);
+            vs.groundCol = new Color(Mathf.Max(vs.groundCol.r, sceneGround.r * 0.75f),
+                Mathf.Max(vs.groundCol.g, sceneGround.g * 0.75f), Mathf.Max(vs.groundCol.b, sceneGround.b * 0.75f));
             // dusty clouds (low yields, surface bursts) are dark grey-brown smoke, not pale cotton
             vs.capAlbedo = CapColor(0f) * 0.8f * Mathf.Lerp(1f, 0.6f, prof.dustiness * groundFactor);
             // a small burst's column is sunlit dust and debris, light tan, hardly any soot
@@ -1244,7 +1276,7 @@ namespace BDNukes
             // underside): pale grey-white from above, not charcoal, even from a surface burst
             vs.capAlbedo = Color.Lerp(vs.capAlbedo, CondWhite * 0.88f, 0.5f * SS(100f, 2000f, W) * (1f - column));
             vs.stemAlbedo = Color.Lerp(stemLow, stemHigh, 0.4f) * 0.85f;
-            vs.dustAlbedo = Color.Lerp(skirtDark, skirtLight, 0.55f) * 0.95f;
+            vs.dustAlbedo = Color.Lerp(skirtDark, skirtLight, 0.74f);
             if (overOcean)
             {
                 // over the sea the skirt, surge and column are spray and condensation: white, not dust
@@ -1261,16 +1293,29 @@ namespace BDNukes
                 bool onGround = groundFx && hb < 0.5f * R;
                 var sim = onGround || NukeVolumetric.SimAir == null ? NukeVolumetric.SimGround : NukeVolumetric.SimAir;
                 float simDur = Mathf.Max(6f, 2.5f * tauG);
+                float simFade = FadeOut;
                 // small and medium surface bursts: the whole baked mushroom, played through most of the climb
                 if (onGround && !overOcean && NukeVolumetric.SimMushroom != null && W <= NukeSimPlayer.MushroomMaxYield)
                 {
-                    sim = NukeVolumetric.SimMushroom;
-                    simDur = NukeSimPlayer.MushroomDuration(riseTime);
+                    // Start with the hot fireball bake. Blend through the procedural cap while the cooler
+                    // mushroom bake takes over, preserving a continuous density field at the hand-over.
+                    float fireballEnd = Mathf.Max(3f, 0.9f * tauG);
+                    if (t < fireballEnd)
+                    {
+                        sim = NukeVolumetric.SimGround;
+                        simDur = fireballEnd;
+                    }
+                    else
+                    {
+                        sim = NukeVolumetric.SimMushroom;
+                        simDur = NukeSimPlayer.MushroomDuration(riseTime);
+                        simFade *= SS(fireballEnd, fireballEnd + Mathf.Max(2f, 0.45f * tauG), t);
+                    }
                 }
                 float floorY = sim == NukeVolumetric.SimAir ? 0f : groundY;
                 NukeSimPlayer.Fill(sim, ref vs, t, simDur, floorY, capPosL,
                     capPosL.y + Mathf.Max(vs.dome, vs.tube * vs.squash) * vs.capScale - floorY, vs.capScale * (vs.ringR + vs.tube) * vs.xzSpread,
-                    FadeOut, 3f * flashK, sim == NukeVolumetric.SimMushroom ? NukeSimPlayer.MushroomPlayFraction : 1f, sim == NukeVolumetric.SimMushroom);
+                    simFade, 3f * flashK, sim == NukeVolumetric.SimMushroom ? NukeSimPlayer.MushroomPlayFraction : 1f, sim == NukeVolumetric.SimMushroom);
                 vs.fire *= 1f - vs.simMix;
                 vs.ember *= 1f - 0.7f * vs.simMix;
             }

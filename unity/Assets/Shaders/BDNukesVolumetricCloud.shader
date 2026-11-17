@@ -148,6 +148,10 @@ Shader "BDNukes/VolumetricCloud"
                         }
                     }
                     float stepLen = inCloud ? dtFine : dt;
+                    // Soften dust where the camera depth buffer meets actual ground or structures.
+                    // This also follows raised scenery whose surface differs from the planet's PQS altitude.
+                    float contactWidth = max(5.0, min(_Skirt.x, _Surge.y) * 0.085);
+                    d *= lerp(1.0, smoothstep(0.0, contactWidth, sceneT - t), sm.dust);
                     if (d > 0.002) empty = 0;
                     if (_March.w > 0.5 && d > 0.002) return fixed4(sm.fireN, sm.fireN, sm.fireN, 1.0);
                     if (d > 0.002)
@@ -202,13 +206,13 @@ Shader "BDNukes/VolumetricCloud"
                         if (sm.dust > 0.01)
                         {
                             float lump = smoothstep(0.2, 0.9, sm.dustLump);
-                            amb *= lerp(1.0, lerp(0.35, 1.0, sm.dustUp) * lerp(0.6, 1.1, lump), sm.dust);
-                            direct *= lerp(1.0, lerp(0.45, 1.0, sm.dustUp) * lerp(0.55, 1.05, lump), sm.dust);
+                            amb *= lerp(1.0, lerp(0.72, 1.0, sm.dustUp) * lerp(0.83, 1.08, lump), sm.dust);
+                            direct *= lerp(1.0, lerp(0.65, 1.0, sm.dustUp) * lerp(0.70, 1.05, lump), sm.dust);
                         }
 
                         // soot on the burning shell (where the flicker noise is low), fresh debris colour elsewhere
                         float fireMask = smoothstep(0.3, 0.8, sm.fireN);
-                        float3 alb = sm.albedo * lerp(1.0, 0.82, sm.dust);
+                        float3 alb = sm.albedo * lerp(1.0, 0.96, sm.dust);
                         // the lump tops are fresher, paler cloud; the folds hold darker dust
                         alb *= lerp(1.0, lerp(0.82, 1.08, fold), sm.cap);
                         alb = lerp(alb, float3(0.07, 0.06, 0.055), _Fire.w * sm.cap * saturate(0.4 + sm.core) * (1.0 - 0.7 * fireMask));
