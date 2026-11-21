@@ -15,7 +15,7 @@ namespace BDNukes
         public double speed;         // m/s
         public double pulse;         // s the front takes to pass a point
         public double maxRadius;     // m; dropped once it gets this far
-        private int announcedMask;  // bitset for vessel IDs (up to 64 vessels)
+        public int announcedMask;   // bitset for vessel IDs (up to 64 vessels)
 
         static string F(double v) => v.ToString("R", CultureInfo.InvariantCulture);
 
@@ -242,7 +242,7 @@ namespace BDNukes
         {
             double arrive = w.ut0 + r / w.speed;
             double left = arrive - now;
-            int shift = (int)(v.id & 31);   // bitfield, lower bits for smaller IDs first
+            int shift = ((int)(v.id.GetHashCode()) & 31);   // bitfield, lower bits for smaller IDs first
             if (left < -w.pulse || ((w.announcedMask >> shift) & 1) != 0) return;   // too old or already warned
             double peak = PeakRate(w, r) * shield;
             if (peak < 0.002d) { w.announcedMask |= (1 << shift); return; }   // skip warnings for tiny peaks
