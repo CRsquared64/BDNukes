@@ -1542,7 +1542,7 @@ namespace BDNukes
         {
             Vector4 dk = deckNow;
             if (dk.z <= 0.01f || cam == null || l.ps == null) return 1f;
-            var rend = l.ps.GetComponent<ParticleSystemRenderer>();
+            var rend = l.rend;
             if (rend == null || !rend.enabled) return 1f;
             Vector3d centre = body.position;
             Vector3d camP = cam.transform.position;
@@ -2682,6 +2682,7 @@ namespace BDNukes
         internal class Layer
         {
             public readonly ParticleSystem ps;
+            public readonly ParticleSystemRenderer rend;
             public readonly float[] r0, r1, r2, r3;
             readonly ParticleSystem.Particle[] buf;
             readonly int count;
@@ -2734,6 +2735,7 @@ namespace BDNukes
                 }
 
                 var rend = go.GetComponent<ParticleSystemRenderer>();
+                this.rend = rend;
                 rend.sharedMaterial = mat;
                 rend.renderMode = ParticleSystemRenderMode.Billboard;
                 if (stretch > 0f)
@@ -2774,7 +2776,7 @@ namespace BDNukes
             /// <summary>Hides (or shows) the whole layer without touching its particles.</summary>
             public void SetVisible(bool on)
             {
-                var r = ps.GetComponent<ParticleSystemRenderer>();
+                var r = rend;
                 if (r.enabled != on) r.enabled = on;
             }
 
