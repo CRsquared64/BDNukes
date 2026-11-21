@@ -133,15 +133,17 @@ namespace BDNukes
         {
             kills.Clear();
             var vessels = FlightGlobals.VesselsLoaded;
+            var activeVessel = FlightGlobals.ActiveVessel;
             for (int vi = 0; vi < vessels.Count; vi++)
             {
                 var v = vessels[vi];
                 if (v == null || v.state == Vessel.State.DEAD) continue;
+                if (v.parts.Count == 0) continue;
                 float rate = RateAt(v);
-                if (v == FlightGlobals.ActiveVessel) ActiveRate = rate;
+                bool active = v == activeVessel;
+                if (active) ActiveRate = rate;
                 if (rate < 1e-4f) continue;
                 float dose = rate * dt / 3600f;
-                bool active = v == FlightGlobals.ActiveVessel;
 
                 for (int pi = 0; pi < v.parts.Count; pi++)
                 {
