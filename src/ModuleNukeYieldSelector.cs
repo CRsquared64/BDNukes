@@ -94,7 +94,7 @@ namespace BDNukes
             for (int i = 0; i < values.Length; i++) labels[i] = FormatYield(values[i]);
         }
 
-        int DefaultIndex() => defaultIndex >= 0 && defaultIndex < values.Length ? defaultIndex : values.Length - 1;
+        int DefaultIndex() => values.Length == 0 ? 0 : (defaultIndex >= 0 && defaultIndex < values.Length ? defaultIndex : values.Length - 1);
 
         public static string FormatYield(float kt)
         {
@@ -137,17 +137,22 @@ namespace BDNukes
             float y = values[yieldIndex];
             float yMax = 0f;
             foreach (float v in values) yMax = Mathf.Max(yMax, v);
+            if (yMax <= 0f) yMax = 1f;
             float thermal = thermalRadiusAtMax * Mathf.Pow(y / yMax, 1f / 3f);
-            SetField(nuke, "yield", y);
-            SetField(nuke, "thermalRadius", thermal);
-            SetField(nuke, "fluence", y);
-            appliedIndex = yieldIndex;
+            bool ok = SetField(nuke, "yield", y);
+            ok &= SetField(nuke, "thermalRadius", thermal);
+            ok &= SetField(nuke, "fluence", y);
+            if (ok) appliedIndex = yieldIndex;
         }
 
-        static void SetField(PartModule pm, string name, float value)
+        static bool SetField(PartModule pm, string name, float value)
         {
             if (!pm.Fields.SetValue(name, value))
+            {
                 Debug.LogWarning("[BDNukes]: Could not set " + pm.moduleName + "." + name);
+                return false;
+            }
+            return true;
         }
 
         public void Update()
