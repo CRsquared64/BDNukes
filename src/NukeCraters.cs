@@ -1,11 +1,5 @@
-using System;
-using System.Collections;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.Globalization;
-using System.Reflection;
 using UnityEngine;
-using Debug = UnityEngine.Debug;
 
 namespace BDNukes
 {
@@ -200,25 +194,6 @@ namespace BDNukes
         /// <summary>The body's craters (read-only use: the scatter refresh redoes Parallax scatters over them).</summary>
         internal static List<NukeCrater> For(string body) => byBody.TryGetValue(body, out var l) ? l : null;
 
-        /// <summary>Craters added or removed since the body's terrain was last built (by seed).</summary>
-        static List<NukeCrater> Changed(string body)
-        {
-            var now = ListFor(body);
-            applied.TryGetValue(body, out var had);
-            var diff = new List<NukeCrater>();
-            var nowSeeds = new HashSet<int>();
-            foreach (var c in now) nowSeeds.Add(c.seed);
-            var hadSeeds = new HashSet<int>();
-            if (had != null)
-                foreach (var c in had)
-                {
-                    hadSeeds.Add(c.seed);
-                    if (!nowSeeds.Contains(c.seed)) diff.Add(c);
-                }
-            foreach (var c in now) if (!hadSeeds.Contains(c.seed)) diff.Add(c);
-            return diff;
-        }
-
         /// <summary>
         /// Crater size for a burst: a contact burst makes a crater of ~52 m * W^0.294 radius (W in kt: ~125 m at
         /// 20 kt, ~400 m at 1 Mt, ~1.3 km at 50 Mt), a bit over real dry-soil figures so it reads at game scale.
@@ -326,7 +301,9 @@ namespace BDNukes
             if (body != null) Rebuild(body);
         }
 
-        /// <summary>The finest terrain mesh spacing on a body: a cube face split 2^maxLevel times, cacheRes segments per quad.</summary>
+        /// <summary>
+        /// The finest terrain mesh spacing on a body: a cube face split 2^maxLevel times, cacheRes segments per quad.
+        /// </summary>
         public static double VertexSpacing(PQS pqs)
         {
             if (pqs == null) return 0d;
@@ -369,7 +346,7 @@ namespace BDNukes
         }
 
         /// <summary>
-        /// Rebuilds the terrain so the built quads pick up a change to these craters.
+        /// Rebuilds the terrain so the built terrain picks up a change to these craters.
         /// Partial (the default): the visible quads touching the craters are rebuilt on the spot, a few ms; the
         /// hidden ones (coarser parents, cached children) are marked unbuilt, and PQ.SetVisible rebuilds a quad that
         /// isn't built when it next comes into view, so the crater is there at every zoom level.
@@ -472,14 +449,51 @@ namespace BDNukes
         {
             var body = FlightGlobals.currentMainBody;
             if (body == null || body.pqsController == null || !body.pqsController.isActive) return;
-            if (pending.TryGetValue(body.bodyName, out int p) && p > 0) return;
-            Rebuild(body);
+            // Only recheck if the body has changed or craters have changed since last check
+            if (checkedBody != body.bodyName)
+            {
+                checkedBody = body.bodyName;
+                seenRebuild = NukeCraters.lastRebuild;
+                if (AnySitesChanged(body.bodyName)) Refresh(body, null);
+                return;
+            }
+            if (seenRebuild != NukeCraters.lastRebuild)
+            {
+                seenRebuild = NukeCraters.lastRebuild;
+                // only the ground around the crater that was just dug changed
+                var c = NukeCraters.lastRebuildCrater;
+                if (c != null && c.body == body.bodyName) Refresh(body, null, c);
+                else Refresh(body, null);
+            }
+        }
+
+        // Cache body change check
+        static string checkedBody;
+
+        static bool AnySitesChanged(string bodyName)
+        {
+            var now = ListFor(bodyName);
+            applied.TryGetValue(bodyName, out var had);
+            if (had == null || had.Count != now.Count) return true;
+            var nowSeeds = new HashSet<int>();
+            foreach (var c in now) nowSeeds.Add(c.seed);
+            var hadSeeds = new HashSet<int>();
+            if (had != null)
+                foreach (var c in had)
+                {
+                    hadSeeds.Add(c.seed);
+                    if (!nowSeeds.Contains(c.seed)) return true;
+                }
+            foreach (var c in now) if (!hadSeeds.Contains(c.seed)) return true;
+            return false;
         }
 
         public static void Load(ConfigNode node)
         {
             foreach (var l in byBody.Values) l.Clear();
             pending.Clear();
+            checkedBody = null;
+            seenRebuild = null;
             int n = 0;
             foreach (var cn in node.GetNodes("CRATER"))
             {
@@ -503,55 +517,6 @@ namespace BDNukes
         {
             foreach (var l in byBody.Values)
                 foreach (var c in l) node.AddNode(c.Save());
-        }
-
-        public static string Status() =>
-            Count + " craters. Finest terrain spacing here: ~" +
-            (FlightGlobals.currentMainBody != null ? VertexSpacing(FlightGlobals.currentMainBody.pqsController).ToString("F0", CultureInfo.InvariantCulture) : "?") +
-            " m. Last rebuild: " + lastRebuild;
-    }
-
-    /// <summary>Keeps the craters in the save and runs the delayed terrain rebuilds.</summary>
-    [KSPScenario(ScenarioCreationOptions.AddToAllGames, GameScenes.FLIGHT, GameScenes.SPACECENTER, GameScenes.TRACKSTATION)]
-    public class NukeCraterScenario : ScenarioModule
-    {
-        static NukeCraterScenario instance;
-        float nextStaleCheck;
-
-        public override void OnAwake()
-        {
-            base.OnAwake();
-            instance = this;
-        }
-
-        void OnDestroy()
-        {
-            if (instance == this) instance = null;
-        }
-
-        public override void OnLoad(ConfigNode node) { NukeCraters.Load(node); NukePersistence.Load(node); }
-
-        public override void OnSave(ConfigNode node) { NukeCraters.Save(node); NukePersistence.Save(node); }
-
-        void Update()
-        {
-            NukePersistence.Tick();
-            if (HighLogic.LoadedScene != GameScenes.FLIGHT && HighLogic.LoadedScene != GameScenes.SPACECENTER) return;
-            if (Time.unscaledTime < nextStaleCheck) return;
-            nextStaleCheck = Time.unscaledTime + 1f;
-            NukeCraters.CheckStale();
-        }
-
-        internal static void ScheduleRebuild(CelestialBody body, NukeCrater c, float delay)
-        {
-            if (instance != null) instance.StartCoroutine(instance.RebuildLater(body, c, delay));
-            else NukeCraters.RebuildDue(body, c);
-        }
-
-        IEnumerator RebuildLater(CelestialBody body, NukeCrater c, float delay)
-        {
-            if (delay > 0f) yield return new WaitForSeconds(delay);
-            NukeCraters.RebuildDue(body, c);
         }
     }
 }
