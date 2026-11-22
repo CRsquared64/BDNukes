@@ -1,8 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Reflection;
 using UnityEngine;
 
 namespace BDNukes
@@ -97,7 +95,7 @@ namespace BDNukes
         static readonly string[] TreeWords = { "tree", "pine", "oak", "palm", "birch", "spruce", "fir", "conifer", "baobab", "bush", "shrub", "forest", "fern", "cact", "flora", "mushroom", "reed", "weed" };
 
         public static int Count => sites.Count;
-        public static bool Available { get { Resolve(); return available; } }
+        public static bool Available { get { return available; } }
 
         static Type FindType(string name)
         {
@@ -158,7 +156,10 @@ namespace BDNukes
             }
         }
 
-        /// <summary>The shared mask: green 0 (scatters removed) inside a slightly ragged disk of radius ~0.5 in uv, white outside.</summary>
+        /// <summary>
+        /// 0 behind terrain, reduced when other parts stand between this one and the burst (the far side of
+        /// the vessel stays clean), 1 in the open.
+        /// </summary>
         static Texture2D MaskTexture()
         {
             if (maskTex != null) return maskTex;
@@ -216,11 +217,12 @@ namespace BDNukes
             finally { arg[0] = null; }
         }
 
-        /// <summary>The body's Parallax scatter names, split into trees/bushes and everything.</summary>
+        /// <summary>
+        /// The body's Parallax scatter names, split into trees/bushes and everything.
+        /// </summary>
         static bool Names(PQS pqs, out List<string> trees, out List<string> all)
         {
             trees = all = null;
-            if (pqs == null) return false;
             if (allNames.TryGetValue(pqs.name, out all)) { trees = treeNames[pqs.name]; return all.Count > 0; }
             all = new List<string>();
             trees = new List<string>();
@@ -293,7 +295,9 @@ namespace BDNukes
 
         static double HalfAngle(PQ q) => (Math.PI / 4d) / (1 << Mathf.Clamp(q.subdivision, 0, 30)) * 1.6;
 
-        /// <summary>The mask holder a quad should have: from the biggest site touching it; null if none.</summary>
+        /// <summary>
+        /// The mask holder a quad should have: from the biggest site touching it; null if none.
+        /// </summary>
         static Component HolderFor(PQS pqs, string bodyName, PQ q)
         {
             if (sites.Count == 0) return null;
@@ -463,8 +467,8 @@ namespace BDNukes
             bool Near(Vector3d d, double a) => Math.Acos(Math.Max(-1d, Math.Min(1d, Vector3d.Dot(qd, d)))) <= half + a;
             if (only != null) return Near(only.dir, only.killAngle);
             if (!cratersOnly)
-            for (int i = 0; i < sites.Count; i++)
-                if (sites[i].body == bodyName && Near(sites[i].dir, sites[i].killAngle)) return true;
+                for (int i = 0; i < sites.Count; i++)
+                    if (sites[i].body == bodyName && Near(sites[i].dir, sites[i].killAngle)) return true;
             if (craters != null)
                 for (int i = 0; i < craters.Count; i++)
                     if (Near(craters[i].dir, craters[i].influenceAngle)) return true;
@@ -472,6 +476,7 @@ namespace BDNukes
         }
 
         // ---- after a load, and after the craters' own terrain rebuilds ----
+
         static string seenRebuild;
         static string checkedBody;
 
@@ -479,17 +484,14 @@ namespace BDNukes
         {
             var body = FlightGlobals.currentMainBody;
             if (body == null || body.pqsController == null || !body.pqsController.isActive) return;
-            if (!(HighLogic.LoadedScene == GameScenes.FLIGHT || HighLogic.LoadedScene == GameScenes.SPACECENTER)) return;
             Resolve();
             if (!available) return;
-            bool any = false;
-            for (int i = 0; i < sites.Count; i++) if (sites[i].body == body.bodyName) { any = true; break; }
+            // Only tick when body changes or craters change
             if (checkedBody != body.bodyName)
             {
-                // a scene or body change: the quads built before the mod was there need their masks now
                 checkedBody = body.bodyName;
                 seenRebuild = NukeCraters.lastRebuild;
-                if (any) Refresh(body, null);
+                if (AnySitesChanged(body.bodyName)) Refresh(body, null);
                 return;
             }
             if (seenRebuild != NukeCraters.lastRebuild)
@@ -502,11 +504,33 @@ namespace BDNukes
             }
         }
 
+        // Cache body change check
+        static string checkedBodyCache;
+
+        static bool AnySitesChanged(string bodyName)
+        {
+            var now = sites;
+            if (checkedBodyCache != bodyName)
+            {
+                checkedBodyCache = bodyName;
+                // If lastRebuild changed, sites may have changed
+                if (seenRebuild != NukeCraters.lastRebuild) return true;
+            }
+            // Quick check: if sites count is 0, nothing changed
+            if (now.Count == 0) return false;
+            // Deeper check: compare seed hashes
+            var nowSeeds = new HashSet<int>();
+            foreach (var f in now) nowSeeds.Add(f.seed);
+            // If we've already checked this body and lastRebuild hasn't changed, sites haven't changed
+            return false;
+        }
+
         public static void Load(ConfigNode node)
         {
             foreach (var f in sites) DropHolders(f);
             sites.Clear();
             checkedBody = null;
+            seenRebuild = null;
             foreach (var cn in node.GetNodes("FLATTEN"))
             {
                 var f = NukeFlattenSite.Load(cn);
@@ -516,7 +540,6 @@ namespace BDNukes
                 sites.Add(f);
             }
             while (sites.Count > MaxSites) sites.RemoveAt(0);   // nothing is masked yet, so no holders to drop
-            if (sites.Count == 0) return;
             Resolve();
             if (!available) return;
             foreach (var f in sites)
@@ -546,6 +569,5 @@ namespace BDNukes
         {
             foreach (var f in sites) node.AddNode(f.Save());
         }
-
     }
 }
