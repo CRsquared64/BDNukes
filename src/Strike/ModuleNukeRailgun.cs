@@ -1,0 +1,295 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using BDArmory.Extensions;
+using BDArmory.FX;
+using UnityEngine;
+
+namespace BDNukes
+{
+    /// <summary>
+    /// Space-grade nuclear railgun: a fixed emplacement that fires a near-light-speed beam at a
+    /// line-of-sight GPS point picked in the strike planner, detonating an adjustable 1 kt - 1 Gt
+    /// charge where the beam lands. It does not move the part; it draws the orbital rod's beam
+    /// (<see cref="RodStreak"/>) from the muzzle to the aim point and then detonates there, loud and
+    /// local when a vessel is near, or as a remote crater-and-cloud when nobody is.
+    ///
+    /// Reuses the strike planner's GPS targeting (implements <see cref="IStrikeWeapon"/>, so it is
+    /// listed and launched like the orbital rod and the Starlance) and BDArmory's NukeFX.CreateExplosion.
+    /// </summary>
+    public class ModuleNukeRailgun : PartModule, IStrikeWeapon
+    {
+        /// <summary>Selectable yields in kilotons, comma separated. Defaults span 1 kt to 1 Gt.</summary>
+        [KSPField] public string yields = "1, 10, 100, 1000, 10000, 100000, 1000000";
+        [KSPField] public int defaultIndex = 2;                 // 100 kt
+        /// <summary>Beam speed as a fraction of the mod's light-drive speed (NukeSettings.waveSpeed).</summary>
+        [KSPField] public float beamSpeedFraction = 1f;
+        /// <summary>Seconds the beam stays drawn after the shot lands.</summary>
+        [KSPField] public float streakTime = 2.5f;
+        /// <summary>Model transform the beam leaves from; falls back to the part nose if absent.</summary>
+        [KSPField] public string muzzleTransform = "muzzle";
+        /// <summary>Metres ahead of the part origin to start the beam when there is no muzzle transform.</summary>
+        [KSPField] public float muzzleOffset = 4f;
+        /// <summary>Seconds the capacitor bank takes to recharge between shots.</summary>
+        [KSPField] public float rechargeTime = 20f;
+        [KSPField] public string fireSound = "BDArmory/Sounds/launch";
+
+        [KSPField(guiActive = true, guiActiveEditor = true, guiName = "Yield")]
+        [UI_ChooseOption(scene = UI_Scene.All, affectSymCounterparts = UI_Scene.All)]
+        public string selectedYield = "";
+
+        [KSPField(isPersistant = true)] public int yieldIndex = -1;
+        [KSPField(isPersistant = true)] public double readyAtUT = -1d;   // UT the gun can fire again
+        [KSPField(guiActive = true, guiName = "Railgun")] public string statusLine = "Ready";
+
+        float[] values = new float[0];
+        string[] labels = new string[0];
+        AudioSource sfx;
+
+        // --- firing state (not persisted: a shot resolves within a frame or two) ---
+        bool firing;
+        StrikeTarget shot;
+        Vessel launcher;
+        Vector3d muzzleWorld, aimWorld, beamDir;
+        double beamDistance, travelled;
+        RodStreak beam;
+
+        Part IStrikeWeapon.StrikePart => part;
+        string IStrikeWeapon.StrikeDescription =>
+            "Nuclear railgun: light-speed beam to a line-of-sight GPS point, " + YieldLabel() + ". " + statusLine;
+
+        float BeamSpeed => Math.Max(1000f, Mathf.Clamp(beamSpeedFraction, 0.001f, 1f) * (float)NukeScale.WaveSpeed);
+        float Yield => values.Length == 0 ? 1f : values[Mathf.Clamp(yieldIndex, 0, values.Length - 1)];
+        string YieldLabel() => ModuleNukeYieldSelector.FormatYield(Yield);
+
+        public override void OnStart(StartState state)
+        {
+            base.OnStart(state);
+            ParseYields();
+            if (values.Length == 0)
+            {
+                Fields["selectedYield"].guiActive = Fields["selectedYield"].guiActiveEditor = false;
+                Debug.LogWarning("[BDNukes]: " + part.partInfo?.title + " has ModuleNukeRailgun with no valid yields ('" + yields + "').");
+                return;
+            }
+            if (yieldIndex < 0 || yieldIndex >= values.Length)
+                yieldIndex = defaultIndex >= 0 && defaultIndex < values.Length ? defaultIndex : values.Length - 1;
+            selectedYield = labels[yieldIndex];
+
+            foreach (var ctrl in new[] { Fields["selectedYield"].uiControlEditor, Fields["selectedYield"].uiControlFlight })
+                if (ctrl is UI_ChooseOption choose)
+                {
+                    choose.options = labels;
+                    choose.display = labels;
+                    choose.onFieldChanged = choose.onSymmetryFieldChanged = OnYieldChanged;
+                }
+
+            if (HighLogic.LoadedSceneIsFlight)
+            {
+                sfx = gameObject.AddComponent<AudioSource>();
+                sfx.clip = GameDatabase.Instance.GetAudioClip(fireSound);
+                sfx.loop = false; sfx.spatialBlend = 1f; sfx.minDistance = 20f; sfx.maxDistance = 4000f;
+            }
+        }
+
+        void ParseYields()
+        {
+            var list = new List<float>();
+            foreach (var s in (yields ?? "").Split(new[] { ',', ' ', '\t', ';' }, StringSplitOptions.RemoveEmptyEntries))
+                if (float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out float y) && y > 0f) list.Add(y);
+            values = list.ToArray();
+            labels = new string[values.Length];
+            for (int i = 0; i < values.Length; i++) labels[i] = ModuleNukeYieldSelector.FormatYield(values[i]);
+        }
+
+        void OnYieldChanged(BaseField field, object oldValue)
+        {
+            int i = Array.IndexOf(labels, selectedYield);
+            if (i >= 0) yieldIndex = i;
+        }
+
+        public void Update()
+        {
+            if (!HighLogic.LoadedSceneIsFlight) return;
+            if (firing) { statusLine = "Firing"; return; }
+            double now = Planetarium.GetUniversalTime();
+            statusLine = now < readyAtUT ? $"Charging ({readyAtUT - now:0} s)" : "Ready";
+        }
+
+        // ---------------------------------------------------------------- IStrikeWeapon
+
+        bool IStrikeWeapon.CanReach(StrikeTarget t, out string why, out double flightTime)
+        {
+            flightTime = double.NaN;
+            if (firing) { why = "Firing."; return false; }
+            double now = Planetarium.GetUniversalTime();
+            if (now < readyAtUT) { why = $"Capacitors recharging: {readyAtUT - now:0} s."; return false; }
+            if (vessel == null || vessel.LandedOrSplashed ||
+                (vessel.mainBody.atmosphere && vessel.altitude <= vessel.mainBody.atmosphereDepth))
+            { why = "Fire from space (the beam needs a clear line above the atmosphere)."; return false; }
+            if (t.body != vessel.mainBody && (t.body?.orbit == null || t.body.orbit.referenceBody != vessel.mainBody))
+            { why = "Only the current body and its direct moons are in reach."; return false; }
+            if (!LineClear(vessel, t, out why)) return false;
+            double distance = (t.World - MuzzleWorld()).magnitude;
+            flightTime = distance / BeamSpeed;
+            why = $"Clear line, {NukeStrikeMath.Distance(distance)} at {BeamSpeed / 1000d:0} km/s: beam lands in {Math.Max(0.1, flightTime):0.0} s, then {rechargeTime:0} s to recharge.";
+            return true;
+        }
+
+        Vessel IStrikeWeapon.Launch(StrikeTarget t, out string status)
+        {
+            if (!((IStrikeWeapon)this).CanReach(t, out status, out _)) return null;
+            launcher = vessel;
+            shot = t;
+            muzzleWorld = MuzzleWorld();
+            aimWorld = t.World;
+            beamDir = (aimWorld - muzzleWorld);
+            beamDistance = beamDir.magnitude;
+            beamDir = beamDistance > 1e-6 ? beamDir / beamDistance : (Vector3d)vessel.transform.forward;
+            travelled = 0d;
+            firing = true;
+            beam = RodStreak.Begin(vessel.mainBody, muzzleWorld - vessel.mainBody.position);
+            if (sfx != null) sfx.Play();
+            TimeWarp.SetRate(0, true);
+            status = $"Railgun fired: {YieldLabel()} at {t.name}.";
+            ScreenMessages.PostScreenMessage(status, 4f, ScreenMessageStyle.UPPER_CENTER);
+            return null;   // nothing to follow; the beam and detonation play where aimed
+        }
+
+        public void FixedUpdate()
+        {
+            if (!firing) return;
+            if (shot.body == null || launcher == null) { Abort(); return; }
+            travelled += BeamSpeed * TimeWarp.fixedDeltaTime;
+            if (travelled >= beamDistance)
+            {
+                if (beam != null) { beam.End(shot.body, aimWorld - shot.body.position, streakTime); beam = null; }
+                Detonate();
+                firing = false;
+                readyAtUT = Planetarium.GetUniversalTime() + rechargeTime;
+                return;
+            }
+            Vector3d tip = muzzleWorld + beamDir * travelled;
+            if (beam != null) beam.Follow(shot.body, vessel.mainBody, tip - vessel.mainBody.position);
+        }
+
+        void Abort()
+        {
+            firing = false;
+            if (beam != null) { beam.End(vessel != null ? vessel.mainBody : shot.body, Vector3d.zero, 0.3f); beam = null; }
+        }
+
+        Vector3d MuzzleWorld()
+        {
+            Transform m = string.IsNullOrEmpty(muzzleTransform) ? null : part.FindModelTransform(muzzleTransform);
+            if (m != null) return m.position;
+            // fall back to a point ahead of the part along its nose (the barrel length)
+            return part.transform.position + part.transform.forward * muzzleOffset;
+        }
+
+        // ---------------------------------------------------------------- detonation
+
+        void Detonate()
+        {
+            float W = Yield;
+            float thermal = 650f * Mathf.Pow(W, 1f / 3f);
+            float fluence = W;
+            CelestialBody body = shot.body;
+            double ground = body.pqsController != null ? body.TerrainAltitude(shot.lat, shot.lon, true) : 0d;
+            double alt = Math.Max(ground, shot.GroundAltitude) + Math.Max(0d, shot.height);
+            Vector3d world = body.GetWorldSurfacePosition(shot.lat, shot.lon, alt);
+
+            bool near = HighLogic.LoadedSceneIsFlight && FlightGlobals.ready &&
+                        FlightGlobals.ActiveVessel != null && FlightGlobals.currentMainBody == body &&
+                        (world - FlightGlobals.ActiveVessel.CoMD).magnitude < 60000d;
+
+            if (near)
+            {
+                try
+                {
+                    NukeFX.CreateExplosion((Vector3)world, ExplosionSourceType.Missile,
+                        launcher != null ? launcher.vesselName : "Nuclear railgun", "Railgun beam", 0f,
+                        thermal, W, fluence, true,
+                        "BDArmory/Models/explosion/nuke/nukeBoom", "BDArmory/Models/explosion/nuke/nukeFlash",
+                        "BDArmory/Models/explosion/nuke/nukeShock", "BDArmory/Models/explosion/nuke/nukeBlast",
+                        "BDArmory/Models/explosion/nuke/nukePlume", "BDArmory/Models/explosion/nuke/nukeScatter",
+                        "", "", part, null, Vector3.zero, true);
+                }
+                catch (Exception e) { Debug.LogError("[BDNukes]: Railgun detonation failed: " + e); }
+            }
+            else RemoteDetonation(body, shot.lat, shot.lon, ground, alt, W);
+        }
+
+        /// <summary>A hit nobody is near: leaves a crater, a persistent cloud and the system alert, like the Starlance's.</summary>
+        static void RemoteDetonation(CelestialBody body, double lat, double lon, double ground, double alt, float W)
+        {
+            var s = NukeSettings.Current;
+            float R = 70f * Mathf.Pow(W, 0.4f) * s.sizeScale;
+            float hb = (float)(alt - ground);
+            bool overOcean = body.ocean && body.pqsController != null && body.TerrainAltitude(lat, lon, true) < 0d;
+            double now = Planetarium.GetUniversalTime();
+            try
+            {
+                if (!overOcean)
+                {
+                    var crater = NukeCraters.Plan(body, lat, lon, W, R, hb);
+                    if (crater != null) NukeCraters.Add(crater, 0.15f);
+                }
+            }
+            catch (Exception e) { Debug.LogWarning("[BDNukes]: Railgun remote crater failed: " + e.Message); }
+            try
+            {
+                if (s.enabled && s.persistentClouds)
+                {
+                    float yts = Mathf.Max(1f, Mathf.Pow(W / 20f, 0.12f));
+                    NukePersistence.Add(new NukeRecord
+                    {
+                        body = body.bodyName, lat = lat, lon = lon, alt = alt,
+                        ut = now, endUT = now + s.cloudLifetime * yts,
+                        W = W, bulb = UnityEngine.Random.Range(0.35f, 0.85f), windHeading = UnityEngine.Random.Range(0f, 360f),
+                        windSeed = UnityEngine.Random.Range(0, 100000),
+                        hasGround = true, groundAlt = ground, overOcean = overOcean,
+                    });
+                }
+            }
+            catch (Exception e) { Debug.LogWarning("[BDNukes]: Railgun remote cloud record failed: " + e.Message); }
+            if (HighLogic.LoadedSceneIsFlight && FlightGlobals.ready)
+            {
+                try
+                {
+                    Vector3 pos = body.GetWorldSurfacePosition(lat, lon, alt);
+                    NukeRadiationWave.OnDetonation(body, pos, W, 0f);
+                    NukeAlert.OnDetonation(body, pos, W, 0f);
+                }
+                catch (Exception e) { Debug.LogWarning("[BDNukes]: Railgun remote alert failed: " + e.Message); }
+            }
+        }
+
+        // ---------------------------------------------------------------- line of sight (as the orbital rod)
+
+        static bool LineClear(Vessel v, StrikeTarget t, out string why)
+        {
+            Vector3d from = v.CoMD, to = t.World;
+            if (Crosses(from, to, v.mainBody.position, v.mainBody.Radius - 50d, t.body == v.mainBody))
+            { why = "No clear line to the target: the planet is in the way."; return false; }
+            if (t.body != v.mainBody && Crosses(from, to, t.body.position, t.body.Radius, true))
+            { why = "No clear line to the target: the target is on the far side of its body."; return false; }
+            why = null;
+            return true;
+        }
+
+        static bool Crosses(Vector3d a, Vector3d b, Vector3d centre, double radius, bool endOnSurface)
+        {
+            Vector3d d = b - a, f = a - centre;
+            double aa = Vector3d.Dot(d, d);
+            if (aa < 1d) return false;
+            double bb = 2d * Vector3d.Dot(f, d), cc = Vector3d.Dot(f, f) - radius * radius;
+            double disc = bb * bb - 4d * aa * cc;
+            if (disc <= 0d) return false;
+            double t1 = (-bb - Math.Sqrt(disc)) / (2d * aa);
+            return t1 > 1e-6 && t1 < (endOnSurface ? 1d - 1e-5 : 1d);
+        }
+
+        void OnDestroy() { if (sfx != null) Destroy(sfx); }
+    }
+}

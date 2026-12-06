@@ -3,6 +3,7 @@
 ## Unreleased - v2
 
 ### Added
+- **Nuclear Railgun**: a fictional space-grade orbital emplacement. Mount it on a platform, pick a line-of-sight point on the body below (or a direct moon) in the strike planner, and it fires a near-light-speed beam that detonates an adjustable 1 kt - 1 Gt charge where it lands. No ballistic flight to intercept - if it can see the target, it can hit it. Reuses the strike planner's GPS targeting and the orbital rod's beam.
 - **Gigaton Device**: a fictional future-tech warhead that dials from 100 Mt (twice the Tsar Bomba) up to a full gigaton. At maximum yield the thermal radius reaches 65 km and the cloud leaves the atmosphere - built to be delivered from orbit, not dropped from a plane.
 - Yields of a gigaton or more now read as "Gt" in the yield selector, the detonation alert and the radiation-front warning, instead of four-digit megatons.
 
