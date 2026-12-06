@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 
 namespace BDNukes
@@ -33,9 +32,6 @@ namespace BDNukes
         const float SmokeRiseTime = 50f; // s for a smoke puff to climb its column
         Light fireLight;
         bool firesDone;
-
-        // Cache Random instance to avoid per-frame allocations
-        static readonly System.Random rngCache = new System.Random();
 
         public static int BaseParticles(bool fires) => fires ? 40 * 2 + 10 * PuffsPerColumn : 0;
 
@@ -237,7 +233,7 @@ namespace BDNukes
 
         void BuildFires(int seed)
         {
-            rngCache.Init(seed);
+            var rng = new System.Random(seed);
             nFires = Mathf.Max(4, Mathf.RoundToInt(40 * p.particleScale));
             nCols = Mathf.Clamp(Mathf.RoundToInt(10 * p.particleScale), 2, 16);
             nCols = Mathf.Min(nCols, nFires);
@@ -254,14 +250,14 @@ namespace BDNukes
                 // the sea doesn't burn: try a few spots, give up on this fire if they're all water
                 for (int tries = 0; tries < 4 && water; tries++)
                 {
-                    float r = Mathf.Lerp(r0, r1, Mathf.Sqrt(rngCache.NextDouble()));
-                    float a = rngCache.NextDouble() * 2f * Mathf.PI;
+                    float r = Mathf.Lerp(r0, r1, Mathf.Sqrt((float)rng.NextDouble()));
+                    float a = (float)rng.NextDouble() * 2f * Mathf.PI;
                     g = GroundPoint(Mathf.Cos(a) * r, Mathf.Sin(a) * r, out water);
                 }
                 firePos[i] = g;
-                fireSize[i] = water ? 0f : baseSize * (0.6f + 0.8f * rngCache.NextDouble());
-                fireIgnite[i] = rngCache.NextDouble() * 6f;
-                if (i < nCols) colHeight[i] = Mathf.Clamp(0.25f * p.rOuter, 200f, 6000f) * (0.6f + 0.6f * rngCache.NextDouble());
+                fireSize[i] = water ? 0f : baseSize * (0.6f + 0.8f * (float)rng.NextDouble());
+                fireIgnite[i] = (float)rng.NextDouble() * 6f;
+                if (i < nCols) colHeight[i] = Mathf.Clamp(0.25f * p.rOuter, 200f, 6000f) * (0.6f + 0.6f * (float)rng.NextDouble());
             }
             fireGlow = new NukeCinematic.Layer(transform, "Fires", NukeAssets.Glow, nFires * 2, seed + 1, false);
             smoke = new NukeCinematic.Layer(transform, "FireSmoke", NukeAssets.Smoke, nCols * PuffsPerColumn, seed + 2, false);
@@ -331,7 +327,7 @@ namespace BDNukes
                 float ang = r1 * 2f * Mathf.PI;
                 // the puff at height u left the fire u * SmokeRiseTime ago, so the wind has carried it that far
                 Vector3 pos = firePos[c] + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * (0.3f * size * u)
-                          + new Vector3(0f, u * h + 0.3f * fireSize[c], 0f) + drift * (u * SmokeRiseTime);
+                              + new Vector3(0f, u * h + 0.3f * fireSize[c], 0f) + drift * (u * SmokeRiseTime);
                 Color col = new Color(0.21f, 0.2f, 0.19f) * light + new Color(1f, 0.42f, 0.12f) * (0.45f * lv * Mathf.Pow(1f - u, 3f) * night);
                 col.a = Mathf.Clamp01(0.55f * lv * SS(0f, 0.08f, u) * (1f - SS(0.6f, 1f, u)));
                 smoke.Set(i, pos, size, col, r3 * 360f);

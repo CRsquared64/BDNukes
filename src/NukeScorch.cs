@@ -19,9 +19,6 @@ namespace BDNukes
         const int PartMask = 1 << 0;      // part colliders
         const int SceneryMask = 1 << 15;  // terrain and buildings
 
-        // Cache per-vessel renderer data to avoid per-frame allocations
-        static readonly Dictionary<int, CachedVesselData> vesselDataCache = new Dictionary<int, CachedVesselData>();
-
         /// <summary>Scorches every loaded vessel in sight of a burst at <paramref name="burst"/>.</summary>
         public static void Flash(Vector3 burst, float W, float R, float delay)
         {
@@ -42,22 +39,11 @@ namespace BDNukes
                 if (vessel == null || vessel.parts == null) continue;
                 if ((vessel.CoMD - (Vector3d)burst).sqrMagnitude > (double)rMax * rMax * 1.2) continue;
 
-                int vesselId = vessel.GetHashCode();
-                var vData = GetVesselData(vesselId);
-
                 for (int i = 0; i < vessel.parts.Count; i++)
                 {
                     var part = vessel.parts[i];
                     if (part == null) continue;
-
-                    // Cache renderer lookup per-part
-                    List<Renderer> rends;
-                    if (!vData.rendererCache.TryGetValue(part, out rends))
-                    {
-                        rends = BurnRenderers(part);
-                        vData.rendererCache[part] = rends;
-                    }
-
+                    var rends = BurnRenderers(part);
                     if (rends.Count == 0) continue;
 
                     Vector3 c = Centre(rends);
@@ -128,27 +114,78 @@ namespace BDNukes
             for (int i = 1; i < rends.Count; i++) b.Encapsulate(rends[i].bounds);
             return b.center;
         }
+    }
 
-        // Cached vessel data to avoid per-frame lookups
-        class CachedVesselData
-        {
-            public readonly Dictionary<Part, List<Renderer>> rendererCache = new Dictionary<Part, List<Renderer>>();
-        }
+    /// <summary>
+    /// Keeps a part's scorch applied: re-written in LateUpdate after stock code has set its property blocks,
+    /// taking the darker of the stock _BurnColor (heat shield char) and the scorch.
+    /// </summary>
+    public class NukeScorchPart : MonoBehaviour
+    {
+        static readonly Color Char = new Color(0.2f, 0.17f, 0.15f, 1f);
+        const float MaxDarkness = 0.85f;
 
-        static CachedVesselData GetVesselData(int vesselHashCode)
+        Part part;
+        Renderer[] rends;
+        Color[] written;    // what this component last left in each renderer's block
+        Color[] stockCol;   // the stock value it was darkened from
+        MaterialPropertyBlock block;
+        float prev;     // scorch already reached before the newest flash
+        float target;   // scorch after the newest flash
+        double start;
+        float ramp;
+
+        internal void Add(Part p, List<Renderer> r, float fluence, double startTime, float rampTime)
         {
-            if (!vesselDataCache.TryGetValue(vesselHashCode, out var data))
+            part = p;
+            if (rends == null || rends.Length != r.Count)
             {
-                data = new CachedVesselData();
-                vesselDataCache[vesselHashCode] = data;
+                rends = r.ToArray();
+                written = new Color[rends.Length];
+                stockCol = new Color[rends.Length];
             }
-            return data;
+            if (block == null) block = new MaterialPropertyBlock();
+            prev = Current();
+            target = 1f - (1f - target) * (1f - fluence); // several flashes add up
+            start = startTime;
+            ramp = rampTime;
         }
 
-        // Clean up stale cache entries
-        internal static void CleanCache()
+        float Current() => Mathf.Lerp(prev, target, ramp > 0f ? Mathf.Clamp01((float)(NukeFXManager.FxTime - start) / ramp) : 1f);
+
+        void LateUpdate()
         {
-            vesselDataCache.Clear();
+            if (rends == null || part == null) return;
+            float k = Current();
+            if (k <= 0f) return;
+            Color scorch = Color.Lerp(Color.white, Char, k * MaxDarkness);
+            int id = NukeScorch.BurnColorID;
+
+            // share the value with the part's own block, so stock writes of part.mpb carry it too
+            if (part.mpb != null) part.mpb.SetColor(id, scorch);
+
+            for (int i = 0; i < rends.Length; i++)
+            {
+                var r = rends[i];
+                if (r == null) continue;
+                r.GetPropertyBlock(block);
+                Color cur = block.GetColor(id);
+
+                // whatever the stock code wants: its own block value, or the material's
+                Color stock;
+                bool unset = cur.r <= 0f && cur.g <= 0f && cur.b <= 0f && cur.a <= 0f;
+                if (cur == written[i] && !unset) stock = stockCol[i];
+                else if (!unset && cur != scorch) stock = cur;  // part.mpb carrying our own value is not stock
+                else stock = r.sharedMaterial != null ? r.sharedMaterial.GetColor(id) : Color.white;
+                stockCol[i] = stock;
+
+                Color c = new Color(Mathf.Min(stock.r, scorch.r), Mathf.Min(stock.g, scorch.g),
+                    Mathf.Min(stock.b, scorch.b), Mathf.Max(stock.a, scorch.a));
+                written[i] = c;
+                if (c == cur) continue;
+                block.SetColor(id, c);
+                r.SetPropertyBlock(block);
+            }
         }
     }
 }
