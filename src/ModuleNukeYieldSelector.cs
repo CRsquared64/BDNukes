@@ -98,6 +98,7 @@ namespace BDNukes
 
         public static string FormatYield(float kt)
         {
+            if (kt >= 1000000f) return (kt / 1000000f).ToString("0.##", CultureInfo.InvariantCulture) + " Gt";
             if (kt >= 1000f) return (kt / 1000f).ToString("0.##", CultureInfo.InvariantCulture) + " Mt";
             return kt.ToString("0.###", CultureInfo.InvariantCulture) + " kt";
         }
