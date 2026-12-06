@@ -15,7 +15,7 @@ namespace BDNukes
         public double speed;         // m/s
         public double pulse;         // s the front takes to pass a point
         public double maxRadius;     // m; dropped once it gets this far
-        public int announcedMask;   // bitset for vessel IDs (up to 64 vessels)
+        public readonly HashSet<Guid> announced = new HashSet<Guid>();
 
         static string F(double v) => v.ToString("R", CultureInfo.InvariantCulture);
 
@@ -242,14 +242,13 @@ namespace BDNukes
         {
             double arrive = w.ut0 + r / w.speed;
             double left = arrive - now;
-            int shift = ((int)(v.id.GetHashCode()) & 31);   // bitfield, lower bits for smaller IDs first
-            if (left < -w.pulse || ((w.announcedMask >> shift) & 1) != 0) return;   // too old or already warned
+            if (left < -w.pulse || w.announced.Contains(v.id)) return;
             double peak = PeakRate(w, r) * shield;
-            if (peak < 0.002d) { w.announcedMask |= (1 << shift); return; }   // skip warnings for tiny peaks
+            if (peak < 0.002d) { w.announced.Add(v.id); return; }   // too faint to matter
             float warp = TimeWarp.fetch != null ? TimeWarp.CurrentRate : 1f;
             // look ahead by a few real seconds of the current warp rate
             if (left > Math.Max(30d, 6d * warp)) return;
-            w.announcedMask |= (1 << shift);   // mark as warned to avoid spam
+            w.announced.Add(v.id);
             if (warp > 1f && NukeSettings.Current.waveStopWarp) TimeWarp.SetRate(0, true);
             string near = w.body;
             ScreenMessages.PostScreenMessage(string.Format(CultureInfo.InvariantCulture,
