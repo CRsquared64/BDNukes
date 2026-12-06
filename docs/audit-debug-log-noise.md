@@ -80,5 +80,3 @@ Scope: all `Debug.Log` / `Debug.LogWarning` / `Debug.LogError` / `Debug.LogExcep
 3. Demote Starlance lifecycle `Debug.Log` calls to verbose-only; keep `Error`/`Warning` for failures.
 4. In catch blocks, log `e.Message` (not full `e`) unless verbose.
 5. Keep editor build logs but prefix with a consistent `[BDNukes]` tag (already mostly consistent).
-EOF
-echo done
