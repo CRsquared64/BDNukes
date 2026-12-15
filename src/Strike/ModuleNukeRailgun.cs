@@ -33,7 +33,8 @@ namespace BDNukes
         /// <summary>Seconds the capacitor bank takes to recharge between shots.</summary>
         [KSPField] public float rechargeTime = 20f;
         /// <summary>Degrees per second the craft slews while the planner is aiming the railgun.</summary>
-        [KSPField] public float slewRate = 12f;
+        [KSPField] public float slewRate = 24f;
+        [KSPField] public bool orientAwayFromMount = true;
         [KSPField] public string fireSound = "BDArmory/Sounds/launch";
 
         [KSPField(guiActive = true, guiActiveEditor = true, guiName = "Yield")]
@@ -61,8 +62,10 @@ namespace BDNukes
         // --- aiming state (the planner keeps calling AimAt while the launch button is armed) ---
         bool aiming;
         StrikeTarget aimTarget;
+        Vessel aimVessel;
+        bool restoreSas;
         /// <summary>How close the barrel must be to the aim line before the shot is considered aligned.</summary>
-        const float AimTolerance = 0.25f;
+        [KSPField] public float aimTolerance = 2f;
 
         Part IStrikeWeapon.StrikePart => part;
         string IStrikeWeapon.StrikeDescription =>
@@ -75,6 +78,15 @@ namespace BDNukes
         public override void OnStart(StartState state)
         {
             base.OnStart(state);
+            // Legacy surface-mounted craft can have their old barrel axis facing
+            // into the mounting vessel. Rotate the model and its muzzle together.
+            if (orientAwayFromMount && part.parent != null)
+            {
+                Vector3 outward = part.transform.position - part.parent.transform.position;
+                var model = part.FindModelTransform(ModuleProceduralModel.RootName);
+                if (model != null && outward.sqrMagnitude > 0.01f && Vector3.Dot(MuzzleForward(), outward.normalized) < -0.5f)
+                    model.localRotation *= Quaternion.Euler(0f, 180f, 0f);
+            }
             ParseYields();
             if (values.Length == 0)
             {
@@ -159,10 +171,12 @@ namespace BDNukes
             beamDir = beamDistance > 1e-6 ? beamDir / beamDistance : (Vector3d)vessel.transform.forward;
             travelled = 0d;
             firing = true;
-            aiming = false;
+            StopAiming();
             // capacitor charge first: the muzzle glow builds and the hum rises, then the beam fires
             NukeAssets.Init();
             beam = RailgunBeam.Charge(vessel.mainBody, muzzleWorld - vessel.mainBody.position);
+            var muzzle = string.IsNullOrEmpty(muzzleTransform) ? null : part.FindModelTransform(muzzleTransform);
+            beam.AttachMuzzle(muzzle != null ? muzzle : part.transform, muzzle != null ? Vector3.zero : Vector3.forward * muzzleOffset);
             chargeStartUT = Planetarium.GetUniversalTime();
             if (chargeSfx == null) chargeSfx = gameObject.AddComponent<AudioSource>();
             chargeSfx.clip = NukeAssets.ChargeHum;
@@ -184,8 +198,8 @@ namespace BDNukes
         {
             get
             {
-                if (!aiming || firing || vessel == null || !aimTarget.Valid) return false;
-                return Quaternion.Angle(vessel.GetTransform().rotation, AimRotation(aimTarget)) < AimTolerance;
+                if (!aiming || firing || vessel == null || vessel.packed || !aimTarget.Valid) return false;
+                return Vector3.Angle(MuzzleForward(), (Vector3)(aimTarget.World - MuzzleWorld())) <= Mathf.Clamp(aimTolerance, 0.1f, 10f);
             }
         }
 
@@ -200,6 +214,14 @@ namespace BDNukes
         void IStrikeAimer.AimAt(StrikeTarget target)
         {
             if (firing || vessel == null || !target.Valid) return;
+            if (!aiming || aimVessel != vessel)
+            {
+                RestoreAimControl();
+                aimVessel = vessel;
+                restoreSas = vessel.ActionGroups[KSPActionGroup.SAS];
+                vessel.ActionGroups.SetGroup(KSPActionGroup.SAS, false);
+                TimeWarp.SetRate(0, true);
+            }
             aimTarget = target;
             aiming = true;
         }
@@ -209,29 +231,39 @@ namespace BDNukes
         {
             aiming = false;
             aimTarget = default;
+            RestoreAimControl();
         }
 
-        /// <summary>
-        /// The vessel rotation that puts the barrel on the target: the minimum rotation from the current
-        /// orientation that turns the part's forward axis onto the muzzle-to-target line.
-        /// </summary>
-        Quaternion AimRotation(StrikeTarget t)
+        void RestoreAimControl()
         {
-            Vector3d dir = t.World - MuzzleWorld();
-            if (dir.sqrMagnitude < 1e-12) dir = (Vector3d)vessel.transform.forward;
-            Vector3 want = dir.normalized;
-            Quaternion delta = Quaternion.FromToRotation(part.transform.forward, want);
-            return delta * vessel.GetTransform().rotation;
+            if (aimVessel != null && restoreSas)
+                aimVessel.ActionGroups.SetGroup(KSPActionGroup.SAS, true);
+            aimVessel = null;
+            restoreSas = false;
+        }
+
+        Vector3 MuzzleForward()
+        {
+            var muzzle = string.IsNullOrEmpty(muzzleTransform) ? null : part.FindModelTransform(muzzleTransform);
+            return muzzle != null ? muzzle.forward : part.transform.forward;
         }
 
         void SlewTowardTarget()
         {
-            if (!aiming || firing || vessel == null || !aimTarget.Valid) return;
-            Quaternion want = AimRotation(aimTarget);
-            float angle = Quaternion.Angle(vessel.GetTransform().rotation, want);
-            if (angle <= AimTolerance) return;
-            float step = Mathf.Min(angle, Mathf.Max(0.1f, slewRate) * TimeWarp.fixedDeltaTime);
-            vessel.SetRotation(Quaternion.Slerp(vessel.GetTransform().rotation, want, step / angle));
+            if (!aiming || firing || vessel == null || vessel.packed || !aimTarget.Valid) return;
+            vessel.ActionGroups.SetGroup(KSPActionGroup.SAS, false);
+            Vector3 forward = MuzzleForward();
+            Vector3 wanted = ((Vector3)(aimTarget.World - MuzzleWorld())).normalized;
+            float angle = Vector3.Angle(forward, wanted);
+            Vector3 axis = Vector3.Cross(forward, wanted);
+            // An exactly backwards barrel still needs a definite turn axis.
+            if (axis.sqrMagnitude < 1e-10f && Vector3.Dot(forward, wanted) < 0f)
+                axis = Vector3.Cross(forward, part.transform.up);
+            Vector3 angularVelocity = axis.normalized * Mathf.Min(Mathf.Max(0.1f, slewRate), angle * 2f) * Mathf.Deg2Rad;
+            // Rotate the physical craft rather than teleporting its transforms, which the
+            // rigidbodies/SAS can undo on the next physics tick.
+            foreach (var p in vessel.parts)
+                if (p.rb != null) p.rb.angularVelocity = angularVelocity;
         }
 
         public void FixedUpdate()
@@ -244,14 +276,26 @@ namespace BDNukes
             double chargeAge = Planetarium.GetUniversalTime() - chargeStartUT;
             if (chargeAge < ChargeTime)
             {
-                if (beam != null) beam.SetCharge((float)(chargeAge / ChargeTime));
+                muzzleWorld = MuzzleWorld();
+                if (beam != null)
+                {
+                    beam.MoveMuzzle(muzzleWorld - vessel.mainBody.position);
+                    beam.SetCharge((float)(chargeAge / ChargeTime));
+                }
                 return;
             }
 
             // the beam fires: switch from the charging glow to the beam itself
             if (beam != null && beam.charging)
             {
-                beam = RailgunBeam.Begin(vessel.mainBody, muzzleWorld - vessel.mainBody.position);
+                // Both launcher and target move during the two-second charge.
+                muzzleWorld = MuzzleWorld();
+                aimWorld = shot.World;
+                beamDir = aimWorld - muzzleWorld;
+                beamDistance = beamDir.magnitude;
+                beamDir = beamDistance > 1e-6 ? beamDir / beamDistance : (Vector3d)part.transform.forward;
+                beam.MoveMuzzle(muzzleWorld - vessel.mainBody.position);
+                beam.StartFiring();
                 if (sfx != null) sfx.Play();
             }
 
@@ -385,6 +429,6 @@ namespace BDNukes
             return t1 > 1e-6 && t1 < (endOnSurface ? 1d - 1e-5 : 1d);
         }
 
-        void OnDestroy() { if (sfx != null) Destroy(sfx); if (chargeSfx != null) Destroy(chargeSfx); }
+        void OnDestroy() { RestoreAimControl(); if (sfx != null) Destroy(sfx); if (chargeSfx != null) Destroy(chargeSfx); }
     }
 }
