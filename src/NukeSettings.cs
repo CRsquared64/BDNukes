@@ -285,7 +285,7 @@ namespace BDNukes
         }
         // ---- end high-altitude effects ----
         // ---- player tools: range overlay, cinematic camera, replay ----
-        public bool cinematicCamera = false;         // the camera flies out to frame and orbit nearby detonations
+        public bool cinematicCamera = true;          // the camera eases out to frame and orbit nearby detonations (Alt+F6 toggles)
         public float cinematicCameraDistance = 3.5f; // camera distance in cloud sizes (the larger of cap radius and half the cloud height)
         public float cinematicCameraOrbitPeriod = 240f; // s for one full orbit around the cloud
         public float cinematicCameraRange = 60000f;  // m: detonations further than this (or 25 cloud sizes, if more) from the active vessel are ignored
