@@ -17,7 +17,7 @@ namespace BDNukes
     /// Reuses the strike planner's GPS targeting (implements <see cref="IStrikeWeapon"/>, so it is
     /// listed and launched like the orbital rod and the Starlance) and BDArmory's NukeFX.CreateExplosion.
     /// </summary>
-    public class ModuleNukeRailgun : PartModule, IStrikeWeapon
+    public class ModuleNukeRailgun : PartModule, IStrikeWeapon, IStrikeAimer
     {
         /// <summary>Selectable yields in kilotons, comma separated. Defaults span 1 kt to 1 Gt.</summary>
         [KSPField] public string yields = "1, 10, 100, 1000, 10000, 100000, 1000000";
@@ -32,6 +32,8 @@ namespace BDNukes
         [KSPField] public float muzzleOffset = 4f;
         /// <summary>Seconds the capacitor bank takes to recharge between shots.</summary>
         [KSPField] public float rechargeTime = 20f;
+        /// <summary>Degrees per second the craft slews while the planner is aiming the railgun.</summary>
+        [KSPField] public float slewRate = 12f;
         [KSPField] public string fireSound = "BDArmory/Sounds/launch";
 
         [KSPField(guiActive = true, guiActiveEditor = true, guiName = "Yield")]
@@ -53,6 +55,12 @@ namespace BDNukes
         Vector3d muzzleWorld, aimWorld, beamDir;
         double beamDistance, travelled;
         RodStreak beam;
+
+        // --- aiming state (the planner keeps calling AimAt while the launch button is armed) ---
+        bool aiming;
+        StrikeTarget aimTarget;
+        /// <summary>How close the barrel must be to the aim line before the shot is considered aligned.</summary>
+        const float AimTolerance = 0.25f;
 
         Part IStrikeWeapon.StrikePart => part;
         string IStrikeWeapon.StrikeDescription =>
@@ -112,8 +120,9 @@ namespace BDNukes
         {
             if (!HighLogic.LoadedSceneIsFlight) return;
             if (firing) { statusLine = "Firing"; return; }
+            if (((IStrikeAimer)this).Aiming == false && aiming) { statusLine = "Aligning"; return; }
             double now = Planetarium.GetUniversalTime();
-            statusLine = now < readyAtUT ? $"Charging ({readyAtUT - now:0} s)" : "Ready";
+            statusLine = now < readyAtUT ? $"Charging ({readyAtUT - now:0} s)" : ((IStrikeAimer)this).Aiming ? "Aligned" : "Ready";
         }
 
         // ---------------------------------------------------------------- IStrikeWeapon
@@ -148,6 +157,7 @@ namespace BDNukes
             beamDir = beamDistance > 1e-6 ? beamDir / beamDistance : (Vector3d)vessel.transform.forward;
             travelled = 0d;
             firing = true;
+            aiming = false;
             beam = RodStreak.Begin(vessel.mainBody, muzzleWorld - vessel.mainBody.position);
             if (sfx != null) sfx.Play();
             TimeWarp.SetRate(0, true);
@@ -156,8 +166,66 @@ namespace BDNukes
             return null;   // nothing to follow; the beam and detonation play where aimed
         }
 
+        // ---------------------------------------------------------------- IStrikeAimer
+
+        /// <summary>True once the barrel is within tolerance of the aim line.</summary>
+        bool IStrikeAimer.Aiming
+        {
+            get
+            {
+                if (!aiming || firing || vessel == null || !aimTarget.Valid) return false;
+                return Quaternion.Angle(vessel.GetTransform().rotation, AimRotation(aimTarget)) < AimTolerance;
+            }
+        }
+
+        /// <summary>Why the beam cannot reach this target (null when the line is clear).</summary>
+        string IStrikeAimer.Obstruction(StrikeTarget target)
+        {
+            if (vessel == null || !target.Valid) return null;
+            return LineClear(vessel, target, out string why) ? null : why;
+        }
+
+        /// <summary>Starts (or redirects) the slew toward the target. Called every frame while the launch is armed.</summary>
+        void IStrikeAimer.AimAt(StrikeTarget target)
+        {
+            if (firing || vessel == null || !target.Valid) return;
+            aimTarget = target;
+            aiming = true;
+        }
+
+        /// <summary>Stops slewing (the shot fired, was cancelled, or the target changed).</summary>
+        public void StopAiming()
+        {
+            aiming = false;
+            aimTarget = default;
+        }
+
+        /// <summary>
+        /// The vessel rotation that puts the barrel on the target: the minimum rotation from the current
+        /// orientation that turns the part's forward axis onto the muzzle-to-target line.
+        /// </summary>
+        Quaternion AimRotation(StrikeTarget t)
+        {
+            Vector3d dir = t.World - MuzzleWorld();
+            if (dir.sqrMagnitude < 1e-12) dir = (Vector3d)vessel.transform.forward;
+            Vector3 want = dir.normalized;
+            Quaternion delta = Quaternion.FromToRotation(part.transform.forward, want);
+            return delta * vessel.GetTransform().rotation;
+        }
+
+        void SlewTowardTarget()
+        {
+            if (!aiming || firing || vessel == null || !aimTarget.Valid) return;
+            Quaternion want = AimRotation(aimTarget);
+            float angle = Quaternion.Angle(vessel.GetTransform().rotation, want);
+            if (angle <= AimTolerance) return;
+            float step = Mathf.Min(angle, Mathf.Max(0.1f, slewRate) * TimeWarp.fixedDeltaTime);
+            vessel.SetRotation(Quaternion.Slerp(vessel.GetTransform().rotation, want, step / angle));
+        }
+
         public void FixedUpdate()
         {
+            SlewTowardTarget();
             if (!firing) return;
             if (shot.body == null || launcher == null) { Abort(); return; }
             travelled += BeamSpeed * TimeWarp.fixedDeltaTime;
