@@ -16,6 +16,7 @@ namespace BDNukes
         public static AudioClip Rumble;   // long rolling rumble
         public static AudioClip StockBoom;
         public static AudioClip Roar;     // blast wind and afterwind close to ground zero
+        public static AudioClip ChargeHum; // railgun capacitor charge: a rising, shimmering hum
         public static Material Bolt;      // additive soft line for lightning (LineRenderer)
         public static AudioClip Geiger;   // one Geiger-counter click
 
@@ -44,6 +45,7 @@ namespace BDNukes
             Rumble = MakeRumble();
             Roar = MakeRoar();
             Geiger = MakeGeigerClick();
+            ChargeHum = MakeChargeHum();
             StockBoom = GameDatabase.Instance != null ? GameDatabase.Instance.GetAudioClip("BDArmory/Models/explosion/nuke/nukeBoom") : null;
         }
 
@@ -524,6 +526,36 @@ namespace BDNukes
             }
             Normalize(data, 0.9f);
             var clip = AudioClip.Create("bdnukesGeiger", n, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>
+        /// The railgun's capacitor charge: a hum that climbs in pitch and brightness over ~2 s, with a
+        /// shimmering overtone and a little capacitor whine, so the charge phase has a rising sound.
+        /// </summary>
+        static AudioClip MakeChargeHum()
+        {
+            float length = 2.2f;
+            int n = (int)(SampleRate * length);
+            var data = new float[n];
+            var rng = new System.Random(9182);
+            float phase = 0f, phase2 = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SampleRate;
+                float u = t / length;                       // 0..1 over the charge
+                float freq = 70f + 260f * u * u;            // rising, accelerating
+                phase += 2f * Mathf.PI * freq / SampleRate;
+                phase2 += 2f * Mathf.PI * freq * 2.01f / SampleRate;
+                float white = (float)rng.NextDouble() * 2f - 1f;
+                // fundamental + a slightly detuned overtone + faint whine, swelling as it charges
+                float s = Mathf.Sin(phase) + 0.4f * Mathf.Sin(phase2) + 0.15f * white;
+                float env = Mathf.Clamp01(t / 0.15f) * (0.35f + 0.65f * u);   // fade in, then swell
+                data[i] = s * env * 0.5f;
+            }
+            Normalize(data, 0.85f);
+            var clip = AudioClip.Create("bdnukesChargeHum", n, 1, SampleRate, false);
             clip.SetData(data, 0);
             return clip;
         }

@@ -54,7 +54,9 @@ namespace BDNukes
         Vessel launcher;
         Vector3d muzzleWorld, aimWorld, beamDir;
         double beamDistance, travelled;
-        RodStreak beam;
+        RailgunBeam beam;
+        AudioSource chargeSfx;
+        double chargeStartUT;
 
         // --- aiming state (the planner keeps calling AimAt while the launch button is armed) ---
         bool aiming;
@@ -158,13 +160,22 @@ namespace BDNukes
             travelled = 0d;
             firing = true;
             aiming = false;
-            beam = RodStreak.Begin(vessel.mainBody, muzzleWorld - vessel.mainBody.position);
-            if (sfx != null) sfx.Play();
+            // capacitor charge first: the muzzle glow builds and the hum rises, then the beam fires
+            NukeAssets.Init();
+            beam = RailgunBeam.Charge(vessel.mainBody, muzzleWorld - vessel.mainBody.position);
+            chargeStartUT = Planetarium.GetUniversalTime();
+            if (chargeSfx == null) chargeSfx = gameObject.AddComponent<AudioSource>();
+            chargeSfx.clip = NukeAssets.ChargeHum;
+            chargeSfx.loop = false; chargeSfx.spatialBlend = 1f; chargeSfx.minDistance = 20f; chargeSfx.maxDistance = 4000f;
+            chargeSfx.Play();
             TimeWarp.SetRate(0, true);
-            status = $"Railgun fired: {YieldLabel()} at {t.name}.";
+            status = $"Railgun charging: {YieldLabel()} at {t.name}.";
             ScreenMessages.PostScreenMessage(status, 4f, ScreenMessageStyle.UPPER_CENTER);
             return null;   // nothing to follow; the beam and detonation play where aimed
         }
+
+        /// <summary>Seconds the capacitor takes to charge before the beam fires.</summary>
+        const float ChargeTime = 2f;
 
         // ---------------------------------------------------------------- IStrikeAimer
 
@@ -228,23 +239,39 @@ namespace BDNukes
             SlewTowardTarget();
             if (!firing) return;
             if (shot.body == null || launcher == null) { Abort(); return; }
+
+            // the charge phase: the muzzle glow builds and the hum rises, no beam yet
+            double chargeAge = Planetarium.GetUniversalTime() - chargeStartUT;
+            if (chargeAge < ChargeTime)
+            {
+                if (beam != null) beam.SetCharge((float)(chargeAge / ChargeTime));
+                return;
+            }
+
+            // the beam fires: switch from the charging glow to the beam itself
+            if (beam != null && beam.charging)
+            {
+                beam = RailgunBeam.Begin(vessel.mainBody, muzzleWorld - vessel.mainBody.position);
+                if (sfx != null) sfx.Play();
+            }
+
             travelled += BeamSpeed * TimeWarp.fixedDeltaTime;
             if (travelled >= beamDistance)
             {
-                if (beam != null) { beam.End(shot.body, aimWorld - shot.body.position, streakTime); beam = null; }
+                if (beam != null) { beam.Impact(shot.body, aimWorld - shot.body.position, Yield, streakTime); beam = null; }
                 Detonate();
                 firing = false;
                 readyAtUT = Planetarium.GetUniversalTime() + rechargeTime;
                 return;
             }
             Vector3d tip = muzzleWorld + beamDir * travelled;
-            if (beam != null) beam.Follow(shot.body, vessel.mainBody, tip - vessel.mainBody.position);
+            if (beam != null) beam.Follow(shot.body, tip - vessel.mainBody.position);
         }
 
         void Abort()
         {
             firing = false;
-            if (beam != null) { beam.End(vessel != null ? vessel.mainBody : shot.body, Vector3d.zero, 0.3f); beam = null; }
+            if (beam != null) { beam.Impact(vessel != null ? vessel.mainBody : shot.body, Vector3d.zero, 0.001f, 0.3f); beam = null; }
         }
 
         Vector3d MuzzleWorld()
@@ -358,6 +385,6 @@ namespace BDNukes
             return t1 > 1e-6 && t1 < (endOnSurface ? 1d - 1e-5 : 1d);
         }
 
-        void OnDestroy() { if (sfx != null) Destroy(sfx); }
+        void OnDestroy() { if (sfx != null) Destroy(sfx); if (chargeSfx != null) Destroy(chargeSfx); }
     }
 }
