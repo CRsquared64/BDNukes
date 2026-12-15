@@ -97,6 +97,42 @@ namespace BDNukes
         static Shader plumeShader;
         static bool plumeTried;
 
+        static Shader beamShader;
+        static bool beamTried;
+
+        /// <summary>
+        /// The BDNukes/Beam railgun beam shader from the shader bundle, or null without it (bundle missing, not
+        /// built for this platform, or unsupported GPU). RailgunBeam falls back to its plain additive line material.
+        /// </summary>
+        public static Shader BeamShader
+        {
+            get
+            {
+                if (beamTried) return beamShader;
+                beamTried = true;
+                try
+                {
+                    if (!NukeVolumetric.Available) { } // loads the bundle (and its shaders) on first use
+                    beamShader = Shader.Find("BDNukes/Beam");
+                    if (beamShader == null)
+                        foreach (var b in AssetBundle.GetAllLoadedAssetBundles())
+                        {
+                            if (b == null || !b.name.StartsWith("bdnukes")) continue;
+                            foreach (var sh in b.LoadAllAssets<Shader>())
+                                if (sh.name == "BDNukes/Beam") { beamShader = sh; break; }
+                            if (beamShader != null) break;
+                        }
+                    if (beamShader != null && !beamShader.isSupported) beamShader = null;
+                }
+                catch (System.Exception e)
+                {
+                    beamShader = null;
+                    Debug.LogWarning("[BDNukes]: Couldn't load the beam shader: " + e.Message);
+                }
+                return beamShader;
+            }
+        }
+
         /// <summary>
         /// The BDNukes/Plume exhaust shader from the shader bundle, or null without it (bundle missing, not built for
         /// this platform, or unsupported GPU). The bundle itself is loaded by NukeVolumetric.
