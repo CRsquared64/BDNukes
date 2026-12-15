@@ -45,8 +45,8 @@ namespace BDNukes
             rb.muzzleRel = rb.tipRel = muzzleRel;
             rb.flickerSeed = Random.value * 100f;
 
-            rb.core = MakeLine(go, "core", NukeAssets.Bolt);
-            rb.halo = MakeLine(go, "halo", NukeAssets.Bolt);
+            rb.core = MakeLine(go, "core", BeamMaterial());
+            rb.halo = MakeLine(go, "halo", BeamMaterial());
             rb.core.startColor = rb.core.endColor = new Color(0.85f, 0.95f, 1f, 1f);
             rb.halo.startColor = rb.halo.endColor = new Color(0.45f, 0.7f, 1f, 0.5f);
 
@@ -65,6 +65,23 @@ namespace BDNukes
             lr.receiveShadows = false;
             lr.startWidth = lr.endWidth = 1f;
             return lr;
+        }
+
+        static Material beamMat;
+
+        /// <summary>
+        /// The material for the beam lines: the BDNukes/Beam shader from the bundle when it is available (a soft
+        /// round filament with energy running along it), and the plain additive bolt line when it is not, so the
+        /// beam still draws on a machine without the shader bundle. Shared by the core and the halo — they are
+        /// told apart by their vertex colours, not their materials.
+        /// </summary>
+        static Material BeamMaterial()
+        {
+            if (beamMat != null) return beamMat;
+            var sh = NukeAssets.BeamShader;
+            if (sh == null) return NukeAssets.Bolt;   // no bundle: fall back to the plain additive line
+            beamMat = new Material(sh) { name = "BDNukesBeam", renderQueue = 3200 };
+            return beamMat;
         }
 
         static GameObject MakeSprite(GameObject go, string name, Color col)

@@ -162,6 +162,7 @@ public static class BDNukesBuild
         Directory.CreateDirectory(outDir);
         var names = new System.Collections.Generic.List<string> { ShaderPath, "Assets/Shaders/BDNukesCoverageHole.shader", "Assets/Shaders/BDNukesVolumeComposite.shader", "Assets/Shaders/BDNukesCloudShadow.shader", "Assets/Shaders/BDNukesShockDistortion.shader", "Assets/Shaders/BDNukesFireLight.shader", "Assets/Shaders/BDNukesPartDepth.shader", "Assets/Shaders/BDNukesWaterWave.shader", NoisePath };
         names.Add("Assets/Shaders/BDNukesPlume.shader"); // ModuleNukePlume exhaust
+        names.Add("Assets/Shaders/BDNukesBeam.shader");   // railgun beam (RailgunBeam)
         names.AddRange(BDNukesSimImport.ImportAll());
         var build = new AssetBundleBuild { assetBundleName = BundleName, assetNames = names.ToArray() };
         var manifest = BuildPipeline.BuildAssetBundles(outDir, new[] { build },
