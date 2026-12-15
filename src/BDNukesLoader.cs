@@ -80,6 +80,8 @@ namespace BDNukes
 
                 if (!settings.enabled) return;
 
+                if (VolumetricExplosionsPresent(settings)) return;   // VE draws its own cloud; don't layer ours over it
+
                 NukeCinematic.Spawn(position, Yield, delay, ModuleNukeCloudProfile.FromPart(nukePart));
 
                 if (settings.replaceStockVisuals)
@@ -91,6 +93,21 @@ namespace BDNukes
             {
                 Debug.LogError("[BDNukes]: Error spawning nuke cinematic: " + e);
             }
+        }
+
+        /// <summary>
+        /// True when the VolumetricExplosions mod is loaded and the settings say it should own the
+        /// cinematic (auto: yes when VE is present; volumetric: always; bdnukes: never).
+        /// </summary>
+        static bool VolumetricExplosionsPresent(NukeSettings settings)
+        {
+            string mode = (settings.volumetricExplosionsCompat ?? "auto").Trim().ToLowerInvariant();
+            if (mode == "bdnukes") return false;
+            if (mode == "volumetric") return true;
+            foreach (var asm in AssemblyLoader.loadedAssemblies)
+                if (asm != null && asm.name != null && asm.name.IndexOf("VolumetricExplosions", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return true;
+            return false;
         }
 
         /// <summary>

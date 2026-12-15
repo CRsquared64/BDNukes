@@ -69,6 +69,12 @@ namespace BDNukes
     {
         public bool enabled = true;
         public bool replaceStockVisuals = true;
+        /// <summary>
+        /// How to handle the VolumetricExplosions mod when it is installed: auto suppresses the BDNukes
+        /// cinematic cloud so the two mods' effects do not layer over each other, bdnukes forces it on,
+        /// volumetric forces it off.
+        /// </summary>
+        public string volumetricExplosionsCompat = "auto";
         public float sizeScale = 1f;
         public float cloudHeightScale = 0.6f;
         public float cloudRiseTime = 90f;
@@ -390,6 +396,7 @@ namespace BDNukes
         {
             n.TryGetValue("enabled", ref enabled);
             n.TryGetValue("replaceStockVisuals", ref replaceStockVisuals);
+            n.TryGetValue("volumetricExplosionsCompat", ref volumetricExplosionsCompat);
             n.TryGetValue("sizeScale", ref sizeScale);
             n.TryGetValue("cloudHeightScale", ref cloudHeightScale);
             n.TryGetValue("cloudRiseTime", ref cloudRiseTime);
