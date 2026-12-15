@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using BDArmory.Extensions;
 using BDArmory.FX;
 using HarmonyLib;
@@ -97,7 +98,8 @@ namespace BDNukes
 
         /// <summary>
         /// True when the VolumetricExplosions mod is loaded and the settings say it should own the
-        /// cinematic (auto: yes when VE is present; volumetric: always; bdnukes: never).
+        /// cinematic (auto: yes when VE is present and will actually draw BDArmory's explosions;
+        /// volumetric: always; bdnukes: never).
         /// </summary>
         static bool VolumetricExplosionsPresent(NukeSettings settings)
         {
@@ -105,9 +107,43 @@ namespace BDNukes
             if (mode == "bdnukes") return false;
             if (mode == "volumetric") return true;
             foreach (var asm in AssemblyLoader.loadedAssemblies)
-                if (asm != null && asm.name != null && asm.name.IndexOf("VolumetricExplosions", StringComparison.OrdinalIgnoreCase) >= 0)
-                    return true;
+            {
+                if (asm == null || asm.assembly == null || asm.name == null ||
+                    asm.name.IndexOf("VolumetricExplosions", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                // Only VE 0.10.0 and later catch BDArmory explosions and lay them out as their own.
+                // 0.9.x only replaces the stock ExplosionManager prefabs, which BDArmory never uses,
+                // so suppressing the cinematic there would leave the nuke with no cloud at all.
+                return VolumetricExplosionsCatchesBdArmory(asm);
+            }
             return false;
+        }
+
+        /// <summary>
+        /// True when the loaded VolumetricExplosions build catches BDArmory explosions and that catch is
+        /// switched on. VE 0.10.0+ carries a static bool CatchBDArmory (or BDArmory on the earliest 0.10
+        /// builds); 0.9.x has neither and leaves BDArmory's explosions to whoever else will draw them.
+        /// Anything unexpected reads as "not caught", so the BDNukes cinematic stays.
+        /// </summary>
+        static bool VolumetricExplosionsCatchesBdArmory(AssemblyLoader.LoadedAssembly ve)
+        {
+            try
+            {
+                Type settingsType = ve.assembly.GetType("VolumetricExplosions.Settings", false);
+                if (settingsType == null) return false;
+                foreach (string name in new[] { "CatchBDArmory", "BDArmory" })
+                {
+                    PropertyInfo prop = settingsType.GetProperty(name, BindingFlags.Public | BindingFlags.Static);
+                    if (prop != null && prop.PropertyType == typeof(bool)) return (bool)prop.GetValue(null, null);
+                    FieldInfo field = settingsType.GetField(name, BindingFlags.Public | BindingFlags.Static);
+                    if (field != null && field.FieldType == typeof(bool)) return (bool)field.GetValue(null);
+                }
+                return false;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[BDNukes]: could not read VolumetricExplosions' BDArmory switch: " + e.Message + "; keeping the BDNukes cinematic.");
+                return false;
+            }
         }
 
         /// <summary>
