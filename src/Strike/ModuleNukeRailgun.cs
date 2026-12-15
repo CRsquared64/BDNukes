@@ -34,6 +34,7 @@ namespace BDNukes
         [KSPField] public float rechargeTime = 20f;
         /// <summary>Degrees per second the craft slews while the planner is aiming the railgun.</summary>
         [KSPField] public float slewRate = 24f;
+        [KSPField] public bool orientAwayFromMount = true;
         [KSPField] public string fireSound = "BDArmory/Sounds/launch";
 
         [KSPField(guiActive = true, guiActiveEditor = true, guiName = "Yield")]
@@ -77,6 +78,15 @@ namespace BDNukes
         public override void OnStart(StartState state)
         {
             base.OnStart(state);
+            // Legacy surface-mounted craft can have their old barrel axis facing
+            // into the mounting vessel. Rotate the model and its muzzle together.
+            if (orientAwayFromMount && part.parent != null)
+            {
+                Vector3 outward = part.transform.position - part.parent.transform.position;
+                var model = part.FindModelTransform(ModuleProceduralModel.RootName);
+                if (model != null && outward.sqrMagnitude > 0.01f && Vector3.Dot(MuzzleForward(), outward.normalized) < -0.5f)
+                    model.localRotation *= Quaternion.Euler(0f, 180f, 0f);
+            }
             ParseYields();
             if (values.Length == 0)
             {
