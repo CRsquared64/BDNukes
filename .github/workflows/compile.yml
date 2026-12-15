@@ -1,0 +1,28 @@
+name: compile
+
+# Compiles the mod against the real KSP install on this PC and fails on any error.
+# Runs on the self-hosted runner registered on Callum's machine (it has the KSP
+# DLLs the project references), so every merge request has to pass it before merging.
+
+on:
+  pull_request:
+  push:
+    branches: [main, work/v2-audit-cleanup]
+
+jobs:
+  build:
+    name: build
+    runs-on: [self-hosted, linux]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build BDNukes
+        shell: bash
+        run: |
+          export PATH="$HOME/.dotnet:$PATH"
+          # KSPDir points at the real install so the project finds the KSP, BDArmory
+          # and Harmony reference DLLs; SkipInstall keeps CI from touching the live
+          # GameData install.
+          dotnet build src/BDNukes.csproj -c Release \
+            -p:KSPDir="/mnt/4tb/Games/steamapps/common/Kerbal Space Program" \
+            -p:SkipInstall=true
