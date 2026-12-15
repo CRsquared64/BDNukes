@@ -18,6 +18,7 @@ namespace BDNukes
         ApplicationLauncherButton button;
         Texture2D icon;
         bool show, uiHidden, locked;
+        bool aftermathDialog;
         Vector2 scroll;
         string status = "";
         float statusUntil;
@@ -82,8 +83,36 @@ namespace BDNukes
             }
             GUI.skin = HighLogic.Skin;
             rect = GUILayout.Window(windowId, rect, DrawWindow, "BDNukes", GUILayout.Width(340f));
+            if (aftermathDialog) DrawAftermathDialog();
             Vector2 mouse = Event.current.mousePosition;
-            SetLock(rect.Contains(mouse));
+            SetLock(rect.Contains(mouse) || aftermathDialog);
+        }
+
+        /// <summary>
+        /// The first-run greeting: what the aftermath does, shown once the first time it is switched on.
+        /// </summary>
+        void DrawAftermathDialog()
+        {
+            var w = Mathf.Min(420f, Screen.width * 0.8f);
+            GUILayout.Window(windowId + 1, new Rect((Screen.width - w) * 0.5f, Screen.height * 0.3f, w, 10f), id =>
+            {
+                GUILayout.Label("BDNukes: aftermath", "bluetext");
+                GUILayout.Space(6f);
+                GUILayout.Label("From now on, detonations leave lasting marks on this save:");
+                GUILayout.Label("• big bursts on a world with air start a winter there");
+                GUILayout.Label("• craters stay dug, and debris from airless worlds stays in orbit");
+                GUILayout.Label("• it all survives reloads and scene changes");
+                GUILayout.Space(8f);
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Got it")) aftermathDialog = false;
+                if (GUILayout.Button("Turn aftermath off"))
+                {
+                    NukeSettings.Current.aftermath = false;
+                    aftermathDialog = false;
+                }
+                GUILayout.EndHorizontal();
+            }, "Aftermath", GUILayout.Width(w));
+            GUI.DragWindow(new Rect(0f, 0f, w, 20f));
         }
 
         void DrawWindow(int id)
@@ -199,6 +228,17 @@ namespace BDNukes
             s.craterPartialRebuild = Toggle("Fast partial terrain rebuild (off: full rebuild, freezes)", s.craterPartialRebuild);
             GUILayout.Label(NukeCraters.Status());
             if (GUILayout.Button("Fill in all craters")) NukeCraters.ClearAll();
+
+            GUILayout.Space(6f);
+            GUILayout.Label("Aftermath");
+            bool am = Toggle("Persistent consequences (winters, craters, debris rings)", s.aftermath);
+            if (am && !s.aftermathFirstRun)
+            {
+                s.aftermathFirstRun = true;
+                aftermathDialog = true;
+            }
+            if (NukeAftermath.WinterActive(FlightGlobals.currentMainBody))
+                GUILayout.Label("A winter is running on " + FlightGlobals.currentMainBody.bodyName + ".");
 
             GUILayout.Space(6f);
             GUILayout.Label("Fallout radiation");

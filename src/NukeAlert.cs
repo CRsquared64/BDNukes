@@ -101,6 +101,7 @@ namespace BDNukes
                 catch (Exception) { r.agl = -1d; }
                 records.Add(r);
                 while (records.Count > MaxRecords) records.RemoveAt(0);
+                NukeAftermath.Record(body, pos, W, delay);   // permanent consequences, if the aftermath is on
                 if (!s.blastAlert) return;
                 Current = r;
                 AlertStarted = Time.unscaledTime;
