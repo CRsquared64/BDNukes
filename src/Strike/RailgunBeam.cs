@@ -12,6 +12,8 @@ namespace BDNukes
     internal class RailgunBeam : MonoBehaviour
     {
         CelestialBody body;
+        Transform liveMuzzle;
+        Vector3 liveMuzzleOffset;
         Vector3d muzzleRel, tipRel;
         LineRenderer core, halo;
         GameObject muzzleGlow, impactFlare;
@@ -37,6 +39,8 @@ namespace BDNukes
             return rb;
         }
 
+        public void AttachMuzzle(Transform muzzle, Vector3 offset) { liveMuzzle = muzzle; liveMuzzleOffset = offset; }
+
         static RailgunBeam Create(CelestialBody body, Vector3d muzzleRel)
         {
             var go = new GameObject("BDNukes railgun beam");
@@ -57,7 +61,9 @@ namespace BDNukes
 
         static LineRenderer MakeLine(GameObject go, string name, Material mat)
         {
-            var lr = go.AddComponent<LineRenderer>();
+            var line = new GameObject(name);
+            line.transform.SetParent(go.transform, false);
+            var lr = line.AddComponent<LineRenderer>();
             lr.sharedMaterial = mat;
             lr.positionCount = 2;
             lr.useWorldSpace = true;
@@ -126,6 +132,12 @@ namespace BDNukes
             charge = Mathf.Clamp01(t01);
         }
 
+        /// <summary>Reuses the charge effect when the shot fires.</summary>
+        public void StartFiring() { charging = false; }
+
+        /// <summary>Keeps the charge glow on an orbiting launcher.</summary>
+        public void MoveMuzzle(Vector3d rel) { muzzleRel = rel; if (charging) tipRel = rel; }
+
         /// <summary>The beam tip is here (relative to the body it is flying over).</summary>
         public void Follow(CelestialBody over, Vector3d rel) { tipRel = rel; }
 
@@ -148,7 +160,7 @@ namespace BDNukes
         void LateUpdate()
         {
             if (body == null) { Destroy(gameObject); return; }
-            Vector3 a = (Vector3)(body.position + muzzleRel);
+            Vector3 a = liveMuzzle != null ? liveMuzzle.TransformPoint(liveMuzzleOffset) : (Vector3)(body.position + muzzleRel);
 
             // fade once the shot has landed
             float k = 1f;
