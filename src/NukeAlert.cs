@@ -101,6 +101,7 @@ namespace BDNukes
                 catch (Exception) { r.agl = -1d; }
                 records.Add(r);
                 while (records.Count > MaxRecords) records.RemoveAt(0);
+                NukeAftermath.Record(body, pos, W, delay);   // permanent consequences, if the aftermath is on
                 if (!s.blastAlert) return;
                 Current = r;
                 AlertStarted = Time.unscaledTime;
@@ -144,7 +145,8 @@ namespace BDNukes
             foreach (var r in records) node.AddNode(r.Save());
         }
 
-        internal static string Yield(float W) => W >= 1000f ? (W / 1000f).ToString("0.##", CultureInfo.InvariantCulture) + " Mt"
+        internal static string Yield(float W) => W >= 1000000f ? (W / 1000000f).ToString("0.##", CultureInfo.InvariantCulture) + " Gt"
+                                               : W >= 1000f ? (W / 1000f).ToString("0.##", CultureInfo.InvariantCulture) + " Mt"
                                                             : W.ToString(W < 1f ? "0.###" : "0.#", CultureInfo.InvariantCulture) + " kt";
 
         internal static string Distance(double m)

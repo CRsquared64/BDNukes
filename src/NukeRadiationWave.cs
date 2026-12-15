@@ -257,7 +257,8 @@ namespace BDNukes
                 8f, ScreenMessageStyle.UPPER_CENTER);
         }
 
-        static string FormatYield(float W) => W >= 1000f ? (W / 1000f).ToString("0.#", CultureInfo.InvariantCulture) + " Mt"
+        static string FormatYield(float W) => W >= 1000000f ? (W / 1000000f).ToString("0.##", CultureInfo.InvariantCulture) + " Gt"
+                                            : W >= 1000f ? (W / 1000f).ToString("0.#", CultureInfo.InvariantCulture) + " Mt"
                                                          : W.ToString("0.#", CultureInfo.InvariantCulture) + " kt";
 
         public static void Load(ConfigNode node)

@@ -69,6 +69,12 @@ namespace BDNukes
     {
         public bool enabled = true;
         public bool replaceStockVisuals = true;
+        /// <summary>
+        /// How to handle the VolumetricExplosions mod when it is installed: auto suppresses the BDNukes
+        /// cinematic cloud so the two mods' effects do not layer over each other, bdnukes forces it on,
+        /// volumetric forces it off.
+        /// </summary>
+        public string volumetricExplosionsCompat = "auto";
         public float sizeScale = 1f;
         public float cloudHeightScale = 0.6f;
         public float cloudRiseTime = 90f;
@@ -183,6 +189,9 @@ namespace BDNukes
         public int maxCraters = 100;               // per body; the oldest is filled in beyond this
         public bool craterPartialRebuild = true;
         public bool protectSites = true;           // craters leave the space centre and other built-up sites' ground alone   // rebuild only the quads near the crater; off = RebuildSphere (multi-second freeze)
+        // ---- aftermath: what a detonation leaves behind permanently (NukeAftermath) ----
+        public bool aftermath = false;            // persistent consequences: winters, permanent craters, debris rings
+        public bool aftermathFirstRun = false;    // the first-run dialog has been shown
         // photo mode (Alt+F7 cycles normal / slow motion / frozen)
         public float photoModeSlowRate = 0.25f;    // effects speed in slow motion (1 = normal)
         // thermal scorch on craft
@@ -279,7 +288,7 @@ namespace BDNukes
         }
         // ---- end high-altitude effects ----
         // ---- player tools: range overlay, cinematic camera, replay ----
-        public bool cinematicCamera = false;         // the camera flies out to frame and orbit nearby detonations
+        public bool cinematicCamera = true;          // the camera eases out to frame and orbit nearby detonations (Alt+F6 toggles)
         public float cinematicCameraDistance = 3.5f; // camera distance in cloud sizes (the larger of cap radius and half the cloud height)
         public float cinematicCameraOrbitPeriod = 240f; // s for one full orbit around the cloud
         public float cinematicCameraRange = 60000f;  // m: detonations further than this (or 25 cloud sizes, if more) from the active vessel are ignored
@@ -390,6 +399,7 @@ namespace BDNukes
         {
             n.TryGetValue("enabled", ref enabled);
             n.TryGetValue("replaceStockVisuals", ref replaceStockVisuals);
+            n.TryGetValue("volumetricExplosionsCompat", ref volumetricExplosionsCompat);
             n.TryGetValue("sizeScale", ref sizeScale);
             n.TryGetValue("cloudHeightScale", ref cloudHeightScale);
             n.TryGetValue("cloudRiseTime", ref cloudRiseTime);
@@ -489,6 +499,8 @@ namespace BDNukes
             n.TryGetValue("maxCraters", ref maxCraters);
             n.TryGetValue("craterPartialRebuild", ref craterPartialRebuild);
             n.TryGetValue("protectSites", ref protectSites);
+            n.TryGetValue("aftermath", ref aftermath);
+            n.TryGetValue("aftermathFirstRun", ref aftermathFirstRun);
 
             string vq = n.GetValue("volumetricQuality");
             if (!string.IsNullOrEmpty(vq))

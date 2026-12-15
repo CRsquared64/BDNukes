@@ -492,7 +492,9 @@ Sample Cloud(float3 p, bool detail)
         float top = _Skirt.x * lerp(0.85, 0.3, rr) * lerp(0.6, 1.3, nb);
         float sd = max(rr - 1.0, (sp.y - top) / max(_Skirt.x, 1.0)) + (0.5 - n) * 1.6;
         // fade out before the 1.5 radius cut-off, so the rim is soft and round, never a hard edge
-        dustDen = saturate(-sd / 0.3) * _Skirt.y * lerp(0.6, 1.0, nb) * smoothstep(1.5, 1.15, rr);
+        float edgeWisps = smoothstep(0.16, 0.78, n + 0.20 * nb);
+        dustDen = saturate(-sd / 0.43) * _Skirt.y * lerp(0.56, 1.0, nb)
+            * (1.0 - smoothstep(0.78, 1.43, rr)) * lerp(0.42, 1.0, edgeWisps);
         s.dustUp = saturate(sp.y / max(top, 1.0));
         s.dustLump = n;
     }
@@ -504,7 +506,8 @@ Sample Cloud(float3 p, bool detail)
         float3 vel = float3(gdir.x, 0.05, gdir.y) * _Skirt.w * 2.0;
         float n = smoothstep(0.35, 0.8, FlowNoise(gp, vel, ns * 2.0, per * 0.8, float3(0.8, 0.4, 0.1), 0));
         float tor = length(float2((gr - _Surge.x) / max(_Surge.w, 1.0), gp.y / max(_Surge.y, 1.0))) - 1.0 + (0.5 - n) * 1.2;
-        float surgeDen = saturate(-tor / 0.2) * _Surge.z;
+        float looseEdge = lerp(0.25, 1.0, smoothstep(0.10, 0.76, n));
+        float surgeDen = saturate(-tor / 0.38) * _Surge.z * looseEdge;
         if (surgeDen > dustDen)
         {
             s.dustUp = saturate(gp.y / max(_Surge.y, 1.0));
@@ -684,7 +687,8 @@ float CloudCheap(float3 p)
         {
             float top = _Skirt.x * lerp(0.85, 0.3, rr);
             float sd = max(rr - 1.0, (sp.y - top) / max(_Skirt.x, 1.0));
-            occ = max(occ, saturate(-sd / 0.3 + 0.1) * _Skirt.y * 0.8);
+            occ = max(occ, saturate(-sd / 0.43 + 0.1) * _Skirt.y * 0.66
+                * (1.0 - smoothstep(0.78, 1.43, rr)));
         }
     }
     // base surge: the torus rolling out along the ground
@@ -693,7 +697,7 @@ float CloudCheap(float3 p)
         float3 gp = Stretch(p - float3(_SkirtCenter.x, _GroundY.x, _SkirtCenter.z), _WindFlow.w * 0.5);
         float gr = length(gp.xz);
         float tor = length(float2((gr - _Surge.x) / max(_Surge.w, 1.0), gp.y / max(_Surge.y, 1.0))) - 1.0;
-        occ = max(occ, saturate(-tor / 0.2 + 0.1) * _Surge.z * 0.8);
+        occ = max(occ, saturate(-tor / 0.38 + 0.1) * _Surge.z * 0.55);
     }
     // velum: the drooping lens, with its torn sheets averaged out (tear ~0.5) and the same rim thinning
     if (_Velum.z > 0.001)

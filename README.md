@@ -73,7 +73,7 @@ Open it from its toolbar button in flight. It lists the strike weapons on the ac
 3. Optionally follow the weapon in with the camera, then use the button to go back to the launcher.
 
 Starlance needs a designator: another craft with a probe core or antenna already orbiting the target body.
-
+
 
 ## Bomb bays
 Eight hollow fuselage sections that work like cargo bays: put a weapon inside, then open the belly doors to drop it. They are on the **Bomb Bays** page of the BDNukes tab and under Payload. Every bay carries at least two of the nuclear bombs.

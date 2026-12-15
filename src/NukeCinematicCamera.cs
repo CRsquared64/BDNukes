@@ -77,6 +77,8 @@ namespace BDNukes
         GameObject pivot;
         bool active;
         float desiredDist, endTime, graceUntil;
+        float startDist;            // the camera's distance when the takeover began: eased to desiredDist, not snapped
+        const float DistEaseTime = 2.5f;
 
         // the camera as it was
         FlightCamera.Modes savedMode;
@@ -159,8 +161,9 @@ namespace BDNukes
             fc.maxDistance = Mathf.Max(savedMaxDist, desiredDist * 1.25f);
             fc.SetTargetTransform(pivot.transform);
             fc.setModeImmediate(FlightCamera.Modes.FREE);
-            fc.SetDistance(desiredDist);
-            fc.camPitch = Mathf.Clamp(0.12f, fc.minPitch, fc.maxPitch);
+            // ease out from wherever the camera is instead of snapping: a hard SetDistance here is what
+            // flung the view across the map when a big cloud appeared
+            startDist = Mathf.Max(fc.Distance, fc.minDistance);
             active = true;
             graceUntil = Time.unscaledTime + 0.4f;
             // follow the rise and a while after; never longer than the cloud
@@ -254,7 +257,10 @@ namespace BDNukes
             }
 
             pivot.transform.position = target.CameraFocus();
-            fc.SetDistance(desiredDist);
+            // ease the distance out to the framing distance over a couple of seconds
+            float ease = 1f - Mathf.Exp(-Time.unscaledDeltaTime / (DistEaseTime / 3f));
+            startDist = Mathf.Lerp(startDist, desiredDist, ease);
+            fc.SetDistance(startDist);
             fc.camHdg += Time.unscaledDeltaTime * 2f * Mathf.PI / Mathf.Max(20f, s.cinematicCameraOrbitPeriod);
             // ease to a low, slightly raised view of the cloud
             fc.camPitch = Mathf.Lerp(fc.camPitch, Mathf.Clamp(0.12f, fc.minPitch, fc.maxPitch), 1f - Mathf.Exp(-Time.unscaledDeltaTime));

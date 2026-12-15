@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
@@ -249,6 +250,17 @@ namespace BDNukes
         static Shader partDepthShader;
         static Material partDepthMat;
         static readonly System.Collections.Generic.List<Renderer> occluders = new System.Collections.Generic.List<Renderer>();
+        static readonly HashSet<Renderer> extraOccluders = new HashSet<Renderer>();
+
+        // Scripted aircraft and other scene models do not have a Vessel or a Part.
+        // Let their owner opt those meshes into the same cloud depth pass.
+        public static void RegisterDepthOccluder(Renderer renderer)
+        {
+            if (renderer is MeshRenderer || renderer is SkinnedMeshRenderer)
+                extraOccluders.Add(renderer);
+        }
+
+        public static void UnregisterDepthOccluder(Renderer renderer) => extraOccluders.Remove(renderer);
 
         /// <summary>The loaded vessels' visible part renderers, drawn into BDNukes' own depth so the cloud stops at them.</summary>
         static void GatherOccluders()
@@ -256,6 +268,10 @@ namespace BDNukes
             occluders.Clear();
             if (partDepthShader == null || !partDepthShader.isSupported) return;
             if (partDepthMat == null) partDepthMat = new Material(partDepthShader);
+            extraOccluders.RemoveWhere(r => r == null);
+            foreach (var r in extraOccluders)
+                if (r.enabled && r.gameObject.activeInHierarchy)
+                    occluders.Add(r);
             var vessels = FlightGlobals.VesselsLoaded;
             if (vessels == null) return;
             foreach (var v in vessels)

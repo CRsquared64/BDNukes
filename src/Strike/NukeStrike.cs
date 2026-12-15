@@ -37,6 +37,7 @@ namespace BDNukes
         Plan followedPlan;
         GameObject pivot;
         float savedMaxDist = -1f;
+        float watchDist = -1f;        // the distance the terminal camera eases out to (-1: not watching)
 
         internal static bool TryGetPlan(MissileBase m, out Plan p)
         {
@@ -166,6 +167,12 @@ namespace BDNukes
             if (pivot != null)
             {
                 pivot.transform.position = followedPlan.target.World;
+                // ease the distance out instead of snapping to it (the snap is what flung the view)
+                if (watchDist > 0f && fc.Distance < watchDist)
+                {
+                    float ease = 1f - Mathf.Exp(-Time.unscaledDeltaTime / 0.8f);
+                    fc.SetDistance(Mathf.Lerp(fc.Distance, watchDist, ease));
+                }
                 return;
             }
             if (followed == null || !followed.loaded || followed.mainBody != followedPlan.target.body || MapView.MapIsEnabled) return;
@@ -193,7 +200,9 @@ namespace BDNukes
             fc.maxDistance = Mathf.Max(fc.maxDistance, distance * 1.5f);
             fc.SetTargetTransform(pivot.transform);
             fc.setModeImmediate(FlightCamera.Modes.FREE);
-            fc.SetDistance(distance);
+            // ease out from the current distance rather than snapping (Update does the easing)
+            watchDist = distance;
+            if (fc.Distance < distance) fc.SetDistance(Mathf.Min(fc.Distance * 2f, distance));
             fc.camPitch = Mathf.Clamp(pitch, fc.minPitch, fc.maxPitch);
         }
 
@@ -205,6 +214,7 @@ namespace BDNukes
             pivot = null;
             followed = null;
             followedPlan = null;
+            watchDist = -1f;
             var fc = FlightCamera.fetch;
             if (fc != null && savedMaxDist > 0f) fc.maxDistance = savedMaxDist;
             savedMaxDist = -1f;

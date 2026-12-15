@@ -79,11 +79,11 @@ namespace BDNukes
         const float HempMinAlt = 30000f, HempMaxAlt = 400000f, HempCeiling = 20000f;
         const int MaxShells = 64;
 
-        static readonly List<NukeBeltShell> shells = new List<NukeBeltShell>();
+        static readonly List<NukeBeltShell> shells = new List<NukeBeltShell>(64);
         internal static List<NukeBeltShell> Shells => shells;
 
         struct PendingEMP { public CelestialBody body; public double lat, lon, alt; public float W; public float fireTime; }
-        static readonly List<PendingEMP> pendingEMP = new List<PendingEMP>();
+        static readonly List<PendingEMP> pendingEMP = new List<PendingEMP>(64);
 
         static double Now => Planetarium.fetch != null ? Planetarium.GetUniversalTime() : 0d;
 

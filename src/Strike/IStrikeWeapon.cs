@@ -32,4 +32,24 @@ namespace BDNukes
         /// <summary>Starts the attack. Returns the vessel to follow with the camera (or null), and a status line.</summary>
         Vessel Launch(StrikeTarget target, out string status);
     }
+
+    /// <summary>
+    /// A weapon that has to point before it can fire (the railgun): the planner keeps calling AimAt while its
+    /// launch button is armed, and the module slews the craft until the barrel is on the target. Obstruction
+    /// reports why the line is blocked so the window can flag the target instead of letting the user fire blind.
+    /// </summary>
+    internal interface IStrikeAimer
+    {
+        /// <summary>True once the barrel is within tolerance of the aim line.</summary>
+        bool Aiming { get; }
+
+        /// <summary>Why the beam cannot reach this target (null when the line is clear), e.g. "the planet is in the way".</summary>
+        string Obstruction(StrikeTarget target);
+
+        /// <summary>Starts (or redirects) the slew toward the target. Called every frame while the launch is armed.</summary>
+        void AimAt(StrikeTarget target);
+
+        /// <summary>Stops slewing (the shot fired, was cancelled, or the target changed).</summary>
+        void StopAiming();
+    }
 }

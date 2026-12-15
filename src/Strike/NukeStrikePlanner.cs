@@ -265,6 +265,7 @@ namespace BDNukes
             if (!show) { picking = false; return; }
             if (Time.time > nextScan) { nextScan = Time.time + 1f; ScanWeapons(); }
             if (target.Valid && Time.time > nextAssess) { nextAssess = Time.time + 0.5f; Assess(); }
+            UpdateAiming();
             if (!picking || !Input.GetMouseButtonDown(0)) return;
             Vector2 gm = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
             if (rect.Contains(gm)) return;
@@ -363,11 +364,34 @@ namespace BDNukes
             if (reachable) assessment += " Flight time: " + NukeStrikeMath.Duration(flightTime) + ".";
         }
 
+        /// <summary>
+        /// While the launch button is armed, keep telling a weapon that has to point before it can fire
+        /// (the railgun) where to slew; stop it the moment the arm window closes or the target changes.
+        /// While the barrel is still moving the arm window stays open, so the user can confirm as soon
+        /// as it is aligned instead of having to re-arm.
+        /// </summary>
+        void UpdateAiming()
+        {
+            var w = Current;
+            if (w == null || !(w.vehicle is IStrikeAimer aimer)) return;
+            if (target.Valid && Time.time < confirmUntil)
+            {
+                aimer.AimAt(target);
+                if (!aimer.Aiming) confirmUntil = Time.time + 4f;
+            }
+            else aimer.StopAiming();
+        }
+
         void Launch()
         {
             var w = Current;
             Assess();
             if (w == null || !target.Valid || !reachable) return;
+            if (w.vehicle is IStrikeAimer aimer && !aimer.Aiming)
+            {
+                assessment = "The barrel is not on the target yet: hold the launch button armed until it says aligned.";
+                return;
+            }
             target.height = Height();
             if (w.icbm != null) NukeStrike.LaunchBda(w.icbm, target, follow);
             else
@@ -423,8 +447,11 @@ namespace BDNukes
             }
             if (screen.z <= 0) return;
             var old = GUI.color;
-            GUI.color = new Color(1f, 0.3f, 0.2f, 1f);
-            GUI.Label(new Rect(screen.x - 9, Screen.height - screen.y - 12, 300, 24), "⊕ " + target.name);
+            var w = Current;
+            bool blocked = w?.vehicle is IStrikeAimer aimer && aimer.Obstruction(target) != null;
+            GUI.color = blocked ? new Color(1f, 0.75f, 0.1f) : new Color(1f, 0.3f, 0.2f, 1f);
+            GUI.Label(new Rect(screen.x - 9, Screen.height - screen.y - 12, 300, 24),
+                (blocked ? "⊘ " : "⊕ ") + target.name + (blocked ? " (blocked)" : ""));
             GUI.color = old;
         }
 
@@ -526,6 +553,13 @@ namespace BDNukes
             if (target.Valid)
             {
                 GUILayout.Label($"Target: {target.name}, {NukeStrikeMath.LatLon(target.lat, target.lon)} on {target.body.bodyName}");
+                if (w.vehicle is IStrikeAimer aimer)
+                {
+                    string blocked = aimer.Obstruction(target);
+                    if (blocked != null) GUILayout.Label(blocked);
+                    else if (Time.time < confirmUntil)
+                        GUILayout.Label(aimer.Aiming ? "Barrel aligned." : "Aligning the barrel on the target...");
+                }
                 GUILayout.Label(assessment);
             }
             else GUILayout.Label("Pick a target.");
