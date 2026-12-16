@@ -1060,7 +1060,7 @@ namespace BDNukes
             vs.roughness = SS(0.05f * tauG, 0.6f * tauG, t) * Mathf.Lerp(0.85f, 1f, prof.turbulence);
             float dt = Mathf.Max(1e-3f, Time.deltaTime);
             vs.growthRate = prevScale > 1f ? Mathf.Clamp((vs.capScale - prevScale) / dt / vs.capScale, 0f, 1f) : 0f;
-            vs.rollRate = (0.35f * Mathf.Exp(-t / tauRise) + 0.03f) * prof.rollSpeed;
+            vs.rollRate = (0.35f * Mathf.Exp(-t / tauRise) + 0.07f) * prof.rollSpeed;   // the vortex keeps turning after the rise
 
             // ---- fire: white-hot, cooling through yellow and orange, burning through soot ----
             float heatK = (t < 0.5f ? 1.3f : 1f) * Mathf.Exp(-Mathf.Max(0f, x - 0.35f) / 0.85f);
@@ -1279,7 +1279,7 @@ namespace BDNukes
             // dusty clouds (low yields, surface bursts) are dark grey-brown smoke, not pale cotton
             vs.capAlbedo = CapColor(0f) * 0.8f * Mathf.Lerp(1f, 0.6f, prof.dustiness * groundFactor);
             // a small burst's column is sunlit dust and debris, light tan, hardly any soot
-            vs.capAlbedo = Color.Lerp(vs.capAlbedo, new Color(0.80f, 0.70f, 0.56f), 0.75f * column);
+            vs.capAlbedo = Color.Lerp(vs.capAlbedo, new Color(0.62f, 0.54f, 0.44f), 0.8f * column);   // dusty tan-grey: a small burst's head is dust, not ice
             // a big cap is mostly ice and condensed water above the dust (the dirt rides in the stem and the cap's
             // underside): pale grey-white from above, not charcoal, even from a surface burst
             vs.capAlbedo = Color.Lerp(vs.capAlbedo, CondWhite * 0.88f, 0.5f * SS(100f, 2000f, W) * (1f - column));
@@ -1291,7 +1291,10 @@ namespace BDNukes
                 vs.dustAlbedo = new Color(0.86f, 0.88f, 0.91f);
                 vs.stemAlbedo = Color.Lerp(vs.stemAlbedo, new Color(0.82f, 0.84f, 0.88f), 0.7f);
             }
-            vs.condAlbedo = CondWhite;
+            // a small burst's cap is dust and soot, not a bright ice cloud: the condensed part takes the cap's own tone,
+            // so the head blends into the column instead of sitting on it as a white ball
+            vs.condAlbedo = Color.Lerp(CondWhite, Color.Lerp(vs.capAlbedo, CondWhite, 0.25f), 0.85f * column * (overOcean ? 0f : 1f));
+            vs.stemAlbedo = Color.Lerp(vs.stemAlbedo, vs.capAlbedo, 0.35f * column);
             vs.hazeCol = hazeCol;
             vs.haze = haze;
             // the baked fluid simulation is the fireball while it burns and rolls up, then hands over to the cap

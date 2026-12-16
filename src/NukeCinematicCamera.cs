@@ -13,6 +13,7 @@ namespace BDNukes
         internal float Life => life;
         internal float RiseTime => riseTime;
         internal float FireballRadius => R;
+        internal bool OverWater => waterFx;
 
         /// <summary>The burst point now (safe across floating-origin shifts: worked out from lat/lon/alt).</summary>
         internal Vector3 BurstWorld => body.GetWorldSurfacePosition(lat, lon, alt);
@@ -267,7 +268,9 @@ namespace BDNukes
             fc.SetDistance(startDist);
             fc.camHdg += Time.unscaledDeltaTime * 2f * Mathf.PI / Mathf.Max(20f, s.cinematicCameraOrbitPeriod);
             // ease to a low, slightly raised view of the cloud
-            fc.camPitch = Mathf.Lerp(fc.camPitch, Mathf.Clamp(0.12f, fc.minPitch, fc.maxPitch), 1f - Mathf.Exp(-Time.unscaledDeltaTime));
+            // a low start, drifting up as the cloud climbs; over the sea a higher view so the surface and the wave front show
+            float pitchGoal = (target.OverWater ? 0.3f : 0.12f) + 0.1f * Mathf.Clamp01(Mathf.Max(0f, target.Age) / 90f);
+            fc.camPitch = Mathf.Lerp(fc.camPitch, Mathf.Clamp(pitchGoal, fc.minPitch, fc.maxPitch), 1f - Mathf.Exp(-Time.unscaledDeltaTime));
         }
     }
 }
