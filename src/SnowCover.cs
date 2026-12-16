@@ -19,7 +19,7 @@ namespace BDNukes
         Material material;
         float nextScan;
         string terrain;
-        Vector3 eye;
+        Vector3 eye, anchorUp, east, north;
         CelestialBody body;
         bool active;
 
@@ -35,6 +35,16 @@ namespace BDNukes
 
         void Scan()
         {
+            // Project onto a local tangent plane. A fixed world-space projection
+            // collapses to stripes at some longitudes, including the Space Center.
+            Vector3 up = ((Vector3d)eye - body.position).normalized;
+            if (Vector3.Dot(up, anchorUp) < .98f)
+            {
+                anchorUp = up;
+                east = Vector3.Cross(Mathf.Abs(up.y) < .97f ? Vector3.up : Vector3.right, up).normalized;
+                north = Vector3.Cross(up, east);
+                terrain = null;
+            }
             nearby.Clear();
             foreach (var q in body.pqsController.quads) if (q != null) stack.Push(q);
             while (stack.Count > 0)
@@ -72,11 +82,11 @@ namespace BDNukes
                 double h = radial.magnitude - body.Radius;
                 Vector3 up = radial.normalized;
                 verts[i] += inverse.MultiplyVector(up*lift);
-                Vector3 p = (Vector3)radial * .0025f;
-                float noise = Mathf.PerlinNoise(p.x+p.y, p.z-p.y);
+                var p = new Vector2((float)Vector3d.Dot(radial, east), (float)Vector3d.Dot(radial, north)) * .0025f;
+                float noise = Mathf.PerlinNoise(p.x, p.y);
                 float alpha = Mathf.Clamp01((float)h*.25f)*(.7f+.3f*noise);
                 colors.Add(new Color(.82f,.91f,1,alpha));
-                uv.Add(new Vector2(p.x+p.y,p.z-p.y));
+                uv.Add(p);
             }
             var mesh = new Mesh { name = "BDNukes snow" };
             mesh.SetVertices(verts);

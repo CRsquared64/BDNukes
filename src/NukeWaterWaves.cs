@@ -20,10 +20,23 @@ namespace BDNukes
     /// </summary>
     internal class NukeWaterWaves : MonoBehaviour
     {
-        const int NA = 256;           // segments around
-        const int NRW = 112;          // rows across the wave band
+        const int NA = 192;           // segments around
+        const int NRW = 64;          // rows across the wave band
         const int NRS = 24;           // rows across the shock ring band
         const int GA = 128, GR = 96; // sea-depth grid (around x out)
+        static readonly Vector2[] bearings = Bearings();
+        static Vector2[] Bearings()
+        {
+            var directions = new Vector2[NA+1];
+            for (int i = 0; i < NA; ++i)
+            {
+                float a = i * 2f * Mathf.PI / NA;
+                directions[i] = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+            }
+            directions[NA] = directions[0];
+            return directions;
+        }
+
         const float MaxLife = 900f;
 
         CelestialBody body;
@@ -234,7 +247,12 @@ namespace BDNukes
         {
             float th = Mathf.Atan2(sinT, cosT);
             if (th < 0f) th += 2f * Mathf.PI;
-            float fa = th / (2f * Mathf.PI) * GA, fr = r / gridStep - 0.5f;
+            SampleGrid(r, th / (2f * Mathf.PI) * GA, out depth, out open);
+        }
+
+        void SampleGrid(float r, float fa, out float depth, out float open)
+        {
+            float fr = r / gridStep - 0.5f;
             if (fr >= GR - 1) { depth = 1000f; open = 1f; return; }
             int a0 = (int)fa % GA, a1 = (a0 + 1) % GA;
             fr = Mathf.Max(0f, fr);
@@ -378,16 +396,20 @@ namespace BDNukes
             {
                 float fj = j / (float)NRW;
                 float r = g4 / Mathf.Lerp(phIn, phOut, fj);
+                // Each vertex on a row has the same phase, spherical radius and
+                // dispersion. Only depth and land shadow vary with bearing.
+                float phi = r / bodyR, sp = Mathf.Sin(phi), cp = Mathf.Cos(phi), half = Mathf.Sin(phi*.5f);
+                float drop = -2 * half * half * bodyR;
                 float edge = Mathf.Clamp01(fj * 6f) * Mathf.Clamp01((1f - fj) * 12f);
                 for (int i = 0; i <= NA; i++, idx++)
                 {
-                    float th = i * 2f * Mathf.PI / NA;
-                    float c = Mathf.Cos(th), s = Mathf.Sin(th);
-                    SampleSea(r, c, s, out float depth, out float open);
+                    float c = bearings[i].x, s = bearings[i].y;
+                    SampleGrid(r, i * (GA / (float)NA), out float depth, out float open);
                     Wave(r, depth, open, out float eta, out _, out float slope, out _, out float foam);
                     // drawn just above the sea so the ocean doesn't swallow the troughs: their depth shows in the light
                     float h = 0.35f + Mathf.Max(eta, 0.12f * eta);
-                    Vector3 p = SpherePoint(r, c, s, h, out Vector3 nUp);
+                    Vector3 nUp = new Vector3(sp*s, cp, sp*c);
+                    Vector3 p = new Vector3(nUp.x*bodyR, drop, nUp.z*bodyR) + nUp*h;
                     Vector3 outward = new Vector3(s, 0f, c);
                     wv[idx] = p;
                     wn[idx] = (nUp - outward * slope).normalized;
@@ -429,9 +451,8 @@ namespace BDNukes
                 float r = Mathf.Lerp(rIn, rOut, 1f - (1f - fj) * (1f - fj));
                 for (int i = 0; i <= NA; i++, idx++)
                 {
-                    float th = i * 2f * Mathf.PI / NA;
-                    float c = Mathf.Cos(th), s = Mathf.Sin(th);
-                    SampleSea(r, c, s, out float depth, out _);
+                    float c = bearings[i].x, s = bearings[i].y;
+                    SampleGrid(r, i * (GA / (float)NA), out float depth, out _);
                     Ring(r, out float slick, out float foam);
                     Vector3 p = SpherePoint(r, c, s, 0.3f, out Vector3 nUp);
                     sv[idx] = p;
