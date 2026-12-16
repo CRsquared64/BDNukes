@@ -79,6 +79,7 @@ namespace BDNukes
                 if (body == null || W <= 0f) return;
                 double alt = body.GetAltitude(pos);
                 double ut = Now + Mathf.Max(0f, delay);
+                NukeAftermath.Record(body, pos, W, delay);   // permanent consequences, if the aftermath is on
                 // MIRV warheads and salvos: one alert per salvo (same body, within 30 s), keeping the biggest yield
                 for (int i = records.Count - 1; i >= 0; i--)
                 {
@@ -101,7 +102,6 @@ namespace BDNukes
                 catch (Exception) { r.agl = -1d; }
                 records.Add(r);
                 while (records.Count > MaxRecords) records.RemoveAt(0);
-                NukeAftermath.Record(body, pos, W, delay);   // permanent consequences, if the aftermath is on
                 if (!s.blastAlert) return;
                 Current = r;
                 AlertStarted = Time.unscaledTime;

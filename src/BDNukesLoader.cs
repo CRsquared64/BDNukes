@@ -81,7 +81,23 @@ namespace BDNukes
 
                 if (!settings.enabled) return;
 
-                if (VolumetricExplosionsPresent(settings)) return;   // VE draws its own cloud; don't layer ours over it
+                if (VolumetricExplosionsPresent(settings))
+                {
+                    // VE owns the cloud. It does not run the cinematic terrain pass.
+                    var body = FlightGlobals.currentMainBody;
+                    if (NukeAftermath.Enabled && NukeAftermath.Options.scars && body?.pqsController != null && Yield > 0)
+                    {
+                        double lat = body.GetLatitude(position), lon = body.GetLongitude(position);
+                        double ground = body.TerrainAltitude(lat, lon, true);
+                        if (!body.ocean || ground >= 0)
+                        {
+                            var crater = NukeCraters.Plan(body, lat, lon, Yield, 70 * Mathf.Pow(Yield, .4f) * settings.sizeScale,
+                                Mathf.Max(0, (float)(body.GetAltitude(position) - ground)));
+                            if (crater != null) NukeCraters.Add(crater, delay + .15f);
+                        }
+                    }
+                    return;
+                }
 
                 NukeCinematic.Spawn(position, Yield, delay, ModuleNukeCloudProfile.FromPart(nukePart));
 

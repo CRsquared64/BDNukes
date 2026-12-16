@@ -189,9 +189,6 @@ namespace BDNukes
         public int maxCraters = 100;               // per body; the oldest is filled in beyond this
         public bool craterPartialRebuild = true;
         public bool protectSites = true;           // craters leave the space centre and other built-up sites' ground alone   // rebuild only the quads near the crater; off = RebuildSphere (multi-second freeze)
-        // ---- aftermath: what a detonation leaves behind permanently (NukeAftermath) ----
-        public bool aftermath = false;            // persistent consequences: winters, permanent craters, debris rings
-        public bool aftermathFirstRun = false;    // the first-run dialog has been shown
         // photo mode (Alt+F7 cycles normal / slow motion / frozen)
         public float photoModeSlowRate = 0.25f;    // effects speed in slow motion (1 = normal)
         // thermal scorch on craft
@@ -499,8 +496,6 @@ namespace BDNukes
             n.TryGetValue("maxCraters", ref maxCraters);
             n.TryGetValue("craterPartialRebuild", ref craterPartialRebuild);
             n.TryGetValue("protectSites", ref protectSites);
-            n.TryGetValue("aftermath", ref aftermath);
-            n.TryGetValue("aftermathFirstRun", ref aftermathFirstRun);
 
             string vq = n.GetValue("volumetricQuality");
             if (!string.IsNullOrEmpty(vq))
