@@ -19,3 +19,36 @@ Check(Strength(100000, 1000) < Strength(100000, 50000), "severity");
 Check(Snow(true, true, 288), "Kerbin-like snowfall");
 Check(!Snow(false, false, 210), "dry planet");
 Check(!Snow(true, false, 420), "hot non-oxygenated ocean planet");
+
+var timer = System.Diagnostics.Stopwatch.StartNew();
+var slices = BDNukes.WinterDensity.Bake();
+Check(slices.Length == 24, "cloud depth");
+const int size = BDNukes.WinterDensity.Size;
+double change = 0, contrast = 0, boundary = 0, opacity = 0, top = 0, bottom = 0;
+int holes = 0;
+for (int p = 0; p < size * size; ++p)
+{
+    double through = 1;
+    int i = p * 4 + 3;
+    for (int k = 0; k < slices.Length; ++k)
+    {
+        byte value = slices[k][i];
+        through *= 1 - value / 255d * .32;
+        if (k > 0)
+        {
+            change += Math.Abs(value - slices[k-1][i]);
+            contrast += Math.Abs(value - slices[k-1][(i + size * 100) % (size * size * 4)]);
+        }
+        if (p % size == 0) boundary += Math.Abs(value - slices[k][i+(size-1)*4]);
+    }
+    top += slices[20][i-3];
+    bottom += slices[3][i-3];
+    opacity += 1 - through;
+    if (through > .35) ++holes;
+}
+opacity /= size * size;
+Console.WriteLine($"Baked in {timer.ElapsedMilliseconds} ms, mean opacity {opacity:F2}, thin sky {holes*100d/(size*size):F1}%");
+Check(change < contrast * .65, "density is coherent between neighbouring slices");
+Check(boundary / (size * slices.Length) < 15, "periodic field has no hard seam");
+Check(top > bottom * 1.4, "upper deck lights the denser underside indirectly");
+Check(opacity > .55 && opacity < .98 && holes > 100, "broken storm deck retains lighter gaps");

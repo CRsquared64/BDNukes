@@ -100,6 +100,8 @@ The first time you open a save after updating, choose **Enable Aftermath** or **
 - Airless worlds get an expanding band of visual fragments. The fragments have no collision physics or individual vessel entries.
 - **Asteroid destruction** starts off. If enabled, a nearby large event can permanently remove a lone stock asteroid. Active vessels, attached craft and crewed vessels are excluded. Disabling Aftermath hides climate effects and leaves terrain and destroyed objects as they are.
 
+The storm deck, ash and sea spray use a shared 3D density field. A background task generates it once, then the renderer blends curved sections from back to front as the camera moves. Upper layers shade the ones underneath. Low quality uses 12 sections per volume and the other presets use 24. This renderer works without the optional explosion shader bundle.
+
 These effects use gameplay approximations. Winter changes local visuals without modifying the stock temperature model. Map view and distant scaled-space planet meshes retain their original appearance.
 
 ## Effects

@@ -5,5 +5,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/AftermathClimate.cs" Link="AftermathClimate.cs" />
+    <Compile Include="../../src/WinterDensity.cs" Link="WinterDensity.cs" />
   </ItemGroup>
 </Project>

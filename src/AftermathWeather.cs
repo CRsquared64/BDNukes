@@ -10,8 +10,9 @@ namespace BDNukes
     internal sealed class AftermathWeather : MonoBehaviour
     {
         GameObject root;
-        Layer flakes, clouds, mist, rocks;
+        Layer flakes, rocks;
         SnowCover cover;
+        WinterVolume volume;
         LineRenderer bolt;
         Mesh shard;
         Material rockMaterial;
@@ -67,10 +68,10 @@ namespace BDNukes
                 NukeAssets.Init();
                 root = new GameObject("BDNukes_Aftermath");
                 root.transform.position = eye;
-                clouds = new Layer(root.transform, "Storm", NukeAssets.Smoke, 100, 739, false);
-                mist = new Layer(root.transform, "Haze", NukeAssets.Mist, 48, 278, false);
+                volume = root.AddComponent<WinterVolume>();
                 cover = root.AddComponent<SnowCover>();
             }
+            volume.Site = site;
             root.SetActive(true);
             up = ((Vector3d)eye - body.position).normalized;
             east = Vector3.Cross(body.transform.up, up);
@@ -82,8 +83,8 @@ namespace BDNukes
             bool snow = winter > .01f && alt < 6500 && NukeAftermath.Options.snow &&
                 AftermathClimate.Snow(body.ocean, body.atmosphereContainsOxygen, body.GetTemperature(0));
             Snow(clock, snow ? winter : 0);
-            cover.Draw(body, eye, snow ? winter : 0, daylight);
-            Sky(clock, winter, site, site == null ? 0 : (float)(now - site.ut), (float)alt);
+            cover.Draw(body, eye, snow ? winter : 0, daylight * (1-.23f*winter));
+            Storm(now, winter, (float)alt);
             Ring(ring, now);
         }
 
@@ -108,57 +109,12 @@ namespace BDNukes
             flakes.End(n);
         }
 
-        void Sky(float t, float winter, AftermathRecord site, float age, float alt)
+        void Storm(double t, float winter, float alt)
         {
-            clouds.Begin();
-            mist.Begin();
-            int c = 0, m = 0;
-            float pulse = t % 14.7f;
+            float pulse = (float)(t % 14.7);
             bool flash = winter > .33f && (pulse < .09f || pulse > .17f && pulse < .28f);
             if (bolt != null) bolt.enabled = flash;
-            if (winter > 0)
-            {
-                float baseHeight = Mathf.Min(2800, (float)body.atmosphereDepth * .18f) - alt;
-                bool dusty = !body.atmosphereContainsOxygen;
-                var shade = dusty ? new Color(.49f,.31f,.21f) : new Color(.23f,.29f,.37f);
-                for (int i = 0; i < 58; i++)
-                {
-                    float a = 2.4f*i + .003f*t, r = Mathf.Sqrt(clouds.r0[i])*13500;
-                    Vector3 v = (east*Mathf.Cos(a)+north*Mathf.Sin(a))*r + up*(baseHeight+clouds.r1[i]*1700);
-                    var color = shade * (daylight*(.66f+.7f*clouds.r2[i]) + (flash ? 1.1f : 0));
-                    color.a = winter*.58f;
-                    clouds.Set(c++, v, 4800+4300*clouds.r3[i], color, a*57);
-                }
-                for (int i = 0; i < 18; ++i)
-                {
-                    float a = i*2.4f;
-                    Vector3 v = (east*Mathf.Cos(a)+north*Mathf.Sin(a))*4200 + up*(baseHeight-1900);
-                    var fog = Color.Lerp(shade, Color.white, .52f)*daylight;
-                    fog.a = .3f*winter;
-                    mist.Set(m++, v, 8200, fog, 0);
-                }
-                if (flash) Lightning(baseHeight, Mathf.Floor(t/14.7f));
-            }
-            if (site != null)
-            {
-                bool sea = site.kind == "sea";
-                Vector3 center = (Vector3)body.GetWorldSurfacePosition(site.lat, site.lon, sea ? 0 : site.alt) - eye;
-                float scale = Mathf.Clamp(Mathf.Pow(site.W / 1000, .28f), .35f, 3);
-                float fade = Mathf.Clamp01(age/(sea ? 3 : 75)) * Mathf.Clamp01(1-age/(float)(site.endUT-site.ut));
-                float spread = scale*(sea ? 250+Mathf.Min(age,120)*12 : 750+Mathf.Min(age,2400)*3);
-                for (int i = 0; i < 42; i++)
-                {
-                    float a = i*2.4f + age*.001f, h = clouds.r1[i];
-                    float drift = sea ? 0 : Mathf.Min(age,3600)*(1+3*h);
-                    Vector3 v = center + (east*Mathf.Cos(a)+north*Mathf.Sin(a))*spread*clouds.r0[i] +
-                        up*spread*(.12f+h*(sea ? .75f : .42f)) + east*drift;
-                    var col = (sea ? new Color(.8f,.89f,.94f) : Color.Lerp(new Color(.38f,.29f,.22f),new Color(.16f,.16f,.18f),h))*daylight;
-                    col.a = fade*(sea ? .27f : .22f);
-                    clouds.Set(c++, v, spread*(.55f+clouds.r2[i]), col, a*57);
-                }
-            }
-            clouds.End(c);
-            mist.End(m);
+            if (flash) Lightning(Mathf.Min(2800, (float)body.atmosphereDepth * .18f) - alt, (float)(Math.Floor(t/14.7)%65536));
         }
 
         void Lightning(float height, float seed)
