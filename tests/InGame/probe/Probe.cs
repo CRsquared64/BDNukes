@@ -18,6 +18,11 @@ void Free(double la,double lo,float east,float up,float lk){clat=la;clon=lo;calt
 Type NF=>AppDomain.CurrentDomain.GetAssemblies().SelectMany(x=>{try{return x.GetTypes();}catch{return new Type[0];}}).First(t=>t.FullName=="BDArmory.FX.NukeFX");
 void Nuke(double la,double lo,float h,float kt,float radius=3000f,bool seaRef=false){var m=NF.GetMethod("CreateExplosion",SF);var pos=(Vector3)b.GetWorldSurfacePosition(la,lo,seaRef?h:b.TerrainAltitude(la,lo,true)+h);
 var args=m.GetParameters().Select(p=>{switch(p.Name){case"position":return (object)pos;case"Yield":return kt;case"blastRadius":return radius;case"thermalShock":return 1f;case"sourceVesselName":case"sourceWeaponName":return "ClaudeTest";default:return p.ParameterType.IsValueType?Activator.CreateInstance(p.ParameterType):(p.ParameterType==typeof(string)?"":null);}}).ToArray();m.Invoke(null,args);Log("nuke "+kt+"kt at "+la.ToString("F3")+","+lo.ToString("F3")+" h="+h);}
+void Wipe(){Records.Clear();
+ // persistent clouds: the mod restores every recorded cloud at each new blast, so clear its own record lists too
+ try{var pt=T("NukePersistence");foreach(var fn in new[]{"records","recent"}){var f=pt.GetField(fn,SF);var l=f!=null?f.GetValue(null) as IList:null;if(l!=null)l.Clear();}}catch(Exception e){Log("wipe persistence: "+e.Message);}
+try{Call(T("NukeCraters"),"ClearAll");}catch{}
+ foreach(var go in FindObjectsOfType<GameObject>()){var n=go.name;if(n=="BDNukes_Detonation"||n=="BDNukes_WaterWaves"||n=="BDNukes_Fallout"||n=="BDNukes_GroundEffects"||n=="BDNukes_DebrisTrails"||n=="BDNukes_Firestorm"||n=="BDNukes_FalloutFootprint"||n=="BDNukes_Aftermath"||n=="BDNukes_Alarm")Destroy(go);}}
 double OffLon(double la,double meters)=>meters/(b.Radius*Math.Cos(la*Math.PI/180))*180/Math.PI;
 IEnumerator Warp(double seconds){double t0=Planetarium.GetUniversalTime();TimeWarp.fetch.WarpTo(t0+seconds);float w=Time.realtimeSinceStartup;while(Planetarium.GetUniversalTime()<t0+seconds-1&&Time.realtimeSinceStartup-w<60)yield return null;TimeWarp.SetRate(0,true);yield return new WaitForSecondsRealtime(1);Log("warped "+(Planetarium.GetUniversalTime()-t0).ToString("F0")+"s");}
 IEnumerator Start(){
@@ -117,27 +122,29 @@ Nuke(la,lo2,40,5000f,3000f);
 foreach(var t in new[]{3f,8f,20f,40f}){yield return new WaitForSecondsRealtime(t);Snap("161-ring-t"+t);}
 yield return Warp(1800);yield return new WaitForSecondsRealtime(2);Snap("162-ring-warp300");
 yield return Warp(1200);yield return new WaitForSecondsRealtime(2);Snap("163-ring-warp1200");yield return Warp(600);yield return new WaitForSecondsRealtime(2);Snap("164-ring-warp3600");foreach(var r in Records){var T=r.GetType();Log("  rec "+string.Join(" ",new[]{"kind","ut","endUT","W"}.Select(n=>n+"="+(T.GetField(n)!=null?T.GetField(n).GetValue(r):"?")).ToArray())+" now="+Planetarium.GetUniversalTime().ToString("F0"));}Log("DONE");yield break;}
-if(stage=="M"){ // every yield, one environment, a shot 90 s after each burst. matrix.txt: env;kt kt kt...
-SetOpt("chosen",true);SetOpt("enabled",true);{var NS=T("NukeSettings");var cur=NS.GetProperty("Current",SF)?.GetValue(null)??NS.GetField("Current",SF).GetValue(null);cur.GetType().GetField("blastAlert").SetValue(cur,false);cur.GetType().GetField("cinematicSlowMo").SetValue(cur,false);
+if(stage=="M"){ // every yield in every environment, one session. matrix.txt: "land air water;kt kt kt". A shot at the blast, +5, +30, +60, +90 s.
+SetOpt("chosen",true);SetOpt("enabled",true);
+{var NS=T("NukeSettings");var cur=NS.GetProperty("Current",SF)?.GetValue(null)??NS.GetField("Current",SF).GetValue(null);cur.GetType().GetField("blastAlert").SetValue(cur,false);cur.GetType().GetField("cinematicSlowMo").SetValue(cur,false);
  // quality: "game" (default) keeps the player's own settings and adaptive quality; "full" forces full resolution, 128 steps, no adaptive drop
  var ct=cur.GetType();if(File.Exists(dir+"quality.txt")&&File.ReadAllText(dir+"quality.txt").Trim()=="full"){ct.GetField("volumetricQuality").SetValue(cur,Enum.Parse(ct.GetField("volumetricQuality").FieldType,"Custom"));
  ct.GetField("volumetricResolution").SetValue(cur,1);ct.GetField("volumetricSteps").SetValue(cur,128);ct.GetField("adaptivePerformance").SetValue(cur,false);}
- Log("quality: "+ct.GetField("volumetricQuality").GetValue(cur)+" res="+ct.GetField("volumetricResolution").GetValue(cur)+" steps="+ct.GetField("volumetricSteps").GetValue(cur)+" adaptive="+ct.GetField("adaptivePerformance").GetValue(cur));}string[] mp=File.ReadAllText(dir+"matrix.txt").Trim().Split(';');string env=mp[0];float[] kts=Array.ConvertAll(mp[1].Split(' '),float.Parse);
-for(int k=0;k<40;k++){var up=((Vector3)v.GetWorldPos3D()-(Vector3)b.position).normalized;var sd=((Vector3)(Planetarium.fetch.Sun.position-b.position)).normalized;if(Vector3.Dot(up,sd)>0.5f)break;yield return Warp(900);}
-Log("MATRIX "+env+" sun dot="+Vector3.Dot(((Vector3)v.GetWorldPos3D()-(Vector3)b.position).normalized,((Vector3)(Planetarium.fetch.Sun.position-b.position)).normalized));
-foreach(float kt in kts){
- Records.Clear();try{Call(T("NukeCraters"),"ClearAll");}catch{}
- foreach(var o in FindObjectsOfType(T("NukeCinematic")))Destroy(((Component)o).gameObject);foreach(var o in FindObjectsOfType(T("NukeWaterWaves")))Destroy(((Component)o).gameObject);
- yield return new WaitForSecondsRealtime(2);
- float R=70f*Mathf.Pow(kt,0.4f);float H=Mathf.Min(4500f*Mathf.Pow(kt,0.25f)+1500f,90000f);float dist=Mathf.Max(1500f,1.0f*H);double la=v.latitude,lo=v.longitude+OffLon(v.latitude,dist);
- camFree=false;filming=true;tgt=b.GetWorldSurfacePosition(la,lo,env=="water"?0:b.TerrainAltitude(la,lo,true));camUp=4f+0.9f*dist*dist/(2f*(float)b.Radius);look=0.5f*H-camUp*0.5f;   // rise above the curve of the world so the base of a far cloud shows
- 
- float h=env=="land"?3f:env=="air"?Mathf.Max(800f,2.2f*R):-Mathf.Min(0.5f*R,300f);
- Nuke(la,lo,h,kt,3000f,env=="water");float t0=Time.realtimeSinceStartup;
- foreach(float ts in new[]{1.5f,5f,30f,60f,90f}){while(Time.realtimeSinceStartup-t0<ts)yield return null;Snap("m-"+env+"-"+kt.ToString("0.##")+"kt-t"+(ts<2?"0":ts.ToString("0")));}
- yield return new WaitForSecondsRealtime(1.5f);
- Log("  "+env+" "+kt+"kt done dist="+dist.ToString("F0")+" h="+h.ToString("F0"));}
-Records.Clear();Log("MDONE "+env);yield break;}
+ Log("quality: "+ct.GetField("volumetricQuality").GetValue(cur)+" res="+ct.GetField("volumetricResolution").GetValue(cur)+" steps="+ct.GetField("volumetricSteps").GetValue(cur)+" adaptive="+ct.GetField("adaptivePerformance").GetValue(cur));}string[] mp=File.ReadAllText(dir+"matrix.txt").Trim().Split(';');string[] envs=mp[0].Split(' ');float[] kts=Array.ConvertAll(mp[1].Split(' '),float.Parse);
+foreach(string env in envs){
+ // no reload and no vessel switch: the camera is free, so each environment is just a different site (water: open ocean west of the land probe)
+ v=FlightGlobals.ActiveVessel;b=v.mainBody;double bla=env=="water"?-6.5:v.latitude,blo=env=="water"?-129.7:v.longitude;
+ for(int k=0;k<40;k++){var up=((Vector3)b.GetWorldSurfacePosition(bla,blo,0)-(Vector3)b.position).normalized;var sd=((Vector3)(Planetarium.fetch.Sun.position-b.position)).normalized;if(Vector3.Dot(up,sd)>0.5f)break;yield return Warp(900);}
+ Log("MATRIX "+env+" at lat="+bla.ToString("F2")+" lon="+blo.ToString("F2"));
+ foreach(float kt in kts){
+  Wipe();
+  float R=70f*Mathf.Pow(kt,0.4f);float H=Mathf.Min(4500f*Mathf.Pow(kt,0.25f)+1500f,90000f);float dist=Mathf.Max(1500f,1.0f*H);double la=bla,lo=blo+OffLon(bla,dist);
+  camFree=false;filming=true;tgt=b.GetWorldSurfacePosition(la,lo,env=="water"?0:b.TerrainAltitude(la,lo,true));camUp=4f+0.9f*dist*dist/(2f*(float)b.Radius);look=0.5f*H-camUp*0.5f;
+  float h=env=="land"?3f:env=="air"?Mathf.Max(800f,2.2f*R):-Mathf.Min(0.5f*R,300f);
+  Nuke(la,lo,h,kt,3000f,env=="water");float t0=Time.realtimeSinceStartup;
+  foreach(float ts in new[]{1.5f,5f,30f,60f,90f}){while(Time.realtimeSinceStartup-t0<ts)yield return null;Snap("m-"+env+"-"+kt.ToString("0.##")+"kt-t"+(ts<2?"0":ts.ToString("0")));}
+  yield return new WaitForSecondsRealtime(1.5f); // let the last screenshot finish before the scene is wiped
+  Log("  "+env+" "+kt+"kt done dist="+dist.ToString("F0")+" h="+h.ToString("F0"));}
+ Wipe();}
+Log("MDONE "+string.Join(" ",envs));yield break;}
 if(stage=="11"){ // crater scar + Fill in all craters
 SetOpt("chosen",true);SetOpt("enabled",true);double la=v.latitude,lo=v.longitude+OffLon(la,4000);double h0=b.TerrainAltitude(la,lo,true);
 camFree=false;filming=true;tgt=b.GetWorldSurfacePosition(la,lo,h0);camUp=250;look=0;yield return new WaitForSecondsRealtime(3);Snap("90-crater-before");

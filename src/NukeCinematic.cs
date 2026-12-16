@@ -569,6 +569,7 @@ namespace BDNukes
 
         void OnDestroy()
         {
+            if (groundTex != null) { Destroy(groundTex); groundTex = null; }
             GameEvents.onGameSceneLoadRequested.Remove(OnSceneChange);
             if (volume != null) volume.Destroy();
             if (shockMat != null) Destroy(shockMat);
@@ -1338,6 +1339,7 @@ namespace BDNukes
             // the sphere is at the lowest ground round the burst, not ground zero's, or the dust over lower ground
             // around it would be sliced off flat
             vs.planetRadius = (float)(body.Radius + System.Math.Max(0d, System.Math.Min(alt + groundY, LowestGroundAround()))) - 8f;
+            if (!overOcean && groundFx) { GroundField(); vs.groundTex = groundTex; vs.groundInfo = groundInfo; }
             vs.deck = DeckForShader();
 
             // quality where it shows: a cloud that's a speck on screen, or one of a salvo, gets fewer steps
@@ -1464,6 +1466,42 @@ namespace BDNukes
         /// The lowest ground (or sea) altitude within the dust's reach of ground zero, sampled once: the volumetric
         /// cloud's ray cut-off sphere sits at it, so a burst on a hillside keeps its skirt down the slope.
         /// </summary>
+        Texture2D groundTex; Vector4 groundInfo; bool groundDone;
+
+        /// <summary>
+        /// The terrain round ground zero as a height field in the cloud's local frame (a small float texture, local y over a
+        /// square), so the dust can stop at the real surface, hills and all. Sampled once: the terrain doesn't change.
+        /// </summary>
+        void GroundField()
+        {
+            if (groundDone) return;
+            groundDone = true;
+            try
+            {
+                if (body.pqsController == null) return;
+                const int N = 40;
+                float ext = Mathf.Clamp(1.5f * capRadius, 6f * R, 12000f);
+                double g0 = alt + groundY;
+                var px = new float[N * N];
+                for (int j = 0; j < N; j++)
+                    for (int i = 0; i < N; i++)
+                    {
+                        float lx = ((i + 0.5f) / N * 2f - 1f) * ext, lz = ((j + 0.5f) / N * 2f - 1f) * ext;
+                        Vector3 wp = transform.TransformPoint(new Vector3(lx, groundY, lz));
+                        double g = body.TerrainAltitude(body.GetLatitude(wp), body.GetLongitude(wp), true);
+                        if (body.ocean && g < 0d) g = 0d;
+                        // the cloud's frame is flat but the planet curves away: the ground d out sits d^2/2R below the burst's level plane
+                        float curve = (lx * lx + lz * lz) / (2f * (float)body.Radius);
+                        px[j * N + i] = groundY + (float)(g - g0) - curve - 2f;   // a hair under the surface so the dust meets it, not hovers
+                    }
+                groundTex = new Texture2D(N, N, TextureFormat.RFloat, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+                groundTex.SetPixels(System.Array.ConvertAll(px, h => new Color(h, 0f, 0f, 0f)));
+                groundTex.Apply(false, false);
+                groundInfo = new Vector4(0f, 0f, ext, 1f);
+            }
+            catch { groundTex = null; }
+        }
+
         double LowestGroundAround()
         {
             if (!double.IsNaN(lowestGround)) return lowestGround;

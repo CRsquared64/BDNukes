@@ -35,6 +35,8 @@ float4 _WindFlow;    // x wind near the ground (m/s), y wind at the cap (m/s), z
 float4 _StemMid;     // xyz bend control point of the stem (quadratic Bezier between base and top)
 float4 _Age;         // x dissipation 0..1 (thinning, fraying), y unused
 float4 _Ember;       // x glow of the burning ring inside the cap's vortex, y its temperature, z core width (x tube)
+sampler2D _GroundTex;   // terrain heights (local y) round the burst
+float4 _GroundInfo;    // xy centre (local x,z), z half-extent, w: 0 = no height field
 float4 _Planet;      // xyz planet centre (local), w radius below which nothing is drawn (the planet hides it)
 float4 _Pileus;
 float4 _Velum;

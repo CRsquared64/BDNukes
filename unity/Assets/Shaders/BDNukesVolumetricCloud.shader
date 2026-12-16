@@ -104,6 +104,37 @@ Shader "BDNukes/VolumetricCloud"
                         if (tp > 0.0) t1 = min(t1, tp);
                     }
                 }
+                // the terrain round the burst, as a height field: nothing is drawn below it. Terrain whose shader leaves no
+                // depth (Parallax) can't hide dust under a slope or hill, so the rays stop at the surface themselves
+                if (_GroundInfo.z > 0.0)
+                {
+                    float tLo = t0, tHi = -1.0;
+                    bool wasAbove = false;
+                    [loop] for (int gi = 0; gi <= 24; gi++)
+                    {
+                        float tt = lerp(t0, t1, gi / 24.0);
+                        float3 q = ro + rd * tt;
+                        float2 gu = (q.xz - _GroundInfo.xy) / (2.0 * _GroundInfo.z) + 0.5;
+                        bool inside = all(gu > 0.0) && all(gu < 1.0);
+                        bool below = inside && q.y < tex2Dlod(_GroundTex, float4(gu, 0, 0)).r;
+                        // only a ray that has been above the ground can hit it: a camera on the ground, or a coarse grid
+                        // reading a little high at the camera, must not cut the whole ray
+                        if (below && wasAbove) { tHi = tt; break; }
+                        if (!below) { wasAbove = true; tLo = tt; }
+                    }
+                    if (tHi > 0.0)
+                    {
+                        [loop] for (int gb = 0; gb < 5; gb++)
+                        {
+                            float tm = 0.5 * (tLo + tHi);
+                            float3 q = ro + rd * tm;
+                            float2 gu = (q.xz - _GroundInfo.xy) / (2.0 * _GroundInfo.z) + 0.5;
+                            bool below = all(gu > 0.0) && all(gu < 1.0) && q.y < tex2Dlod(_GroundTex, float4(gu, 0, 0)).r;
+                            if (below) tHi = tm; else tLo = tm;
+                        }
+                        t1 = min(t1, tHi);
+                    }
+                }
                 if (t1 <= t0) discard;
 
                 int steps = (int)_March.x;
