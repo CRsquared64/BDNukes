@@ -90,7 +90,7 @@ namespace BDNukes
             else f = 0.2f * Mathf.Exp(-(hb - R) / (0.7f * R));
             // a burst in a shallow sea can't throw much water: it digs the bottom instead
             f *= Mathf.Clamp(Mathf.Sqrt(seaDepth / (0.25f * lambda)), 0.25f, 1f);
-            float a0 = f * 1550f * Mathf.Pow(W, 0.54f) / lambda;   // height a wavelength out
+            float a0 = Dramatic * f * 1550f * Mathf.Pow(W, 0.54f) / lambda;   // height a wavelength out
             bool waves = a0 >= 0.4f;
             bool ring = depth <= 0f && hb > 0.25f * R && hb < 12f * R && body.atmosphere;
             if (!waves && !ring) return;
@@ -113,7 +113,7 @@ namespace BDNukes
             kMin = k0 * Mathf.Exp(-2.2f * Spread);
             kMax = k0 * Mathf.Exp(2.2f * Spread);
             cFront = Mathf.Sqrt(gee / (4f * kMin));                 // the leading edge's speed (the longest waves' group speed)
-            A0 = f * 1550f * Mathf.Pow(W, 0.54f);
+            A0 = Dramatic * f * 1550f * Mathf.Pow(W, 0.54f);
             float rFade = A0 / 0.25f;                               // where the waves are down to a quarter metre
             life = waves ? Mathf.Min(MaxLife, rFade / cFront) : 0f;
             float ringEnd = shockRing ? RingEnd() : 0f;
@@ -278,6 +278,9 @@ namespace BDNukes
         // behind them come shorter, steeper and slower ones, so the rings multiply and tighten toward the middle as they
         // spread. Which of them are strong depends on the cavity that made them: a band of wavenumbers around k0.
         const float Spread = 0.55f;   // width of that band (in ln k)
+        // Glasstone's scaling is for the open ocean and is a modest swell by KSP's sizes; it is played up so a big water
+        // burst sends a tsunami that is really seen, not only measured
+        const float Dramatic = 2.4f;
 
         float RIn => Mathf.Max(5f, t * Mathf.Sqrt(gee / (4f * kMax)));
         float ROut => Mathf.Max(10f, t * Mathf.Sqrt(gee / (4f * kMin)));
@@ -302,7 +305,7 @@ namespace BDNukes
             A *= shoal;
             // water can't stand steeper than this: the rest breaks (whitecaps)
             float steep = A * k;
-            if (steep > 0.14f) { A = 0.14f / k; }
+            if (steep > 0.22f) { A = 0.22f / k; }
             float ph = gee * t * t / (4f * r);
             float c = Mathf.Cos(ph), sn = Mathf.Sin(ph);
             float omega = Mathf.Sqrt(gee * k);
@@ -314,6 +317,8 @@ namespace BDNukes
             foam = Mathf.Clamp01((steep - 0.07f) * 8f) * Mathf.Clamp01(c * 1.5f);
             if (eta > 0.78f * dpt) { foam = 1f; eta = 0.78f * dpt + 0.3f * (eta - 0.78f * dpt); }
             foam = Mathf.Max(foam, Mathf.Clamp01(1f - dpt / 6f) * Mathf.Clamp01(Mathf.Abs(eta) / 0.5f));
+            // a big crest runs white along its top: the face of a tsunami, not a smooth swell
+            foam = Mathf.Max(foam, Mathf.Clamp01((eta - 4f) / 9f) * Mathf.Clamp01(c * 2f));
         }
 
         // ---------------------------------------------------------------- the shock ring (air bursts)

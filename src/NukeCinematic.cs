@@ -627,7 +627,7 @@ namespace BDNukes
                     shockDome.transform.SetParent(transform, false);
                 }
             }
-            if (airFx && !underwater && s.volumetricClouds && NukeVolumetric.Available && !merged)
+            if ((airFx || underwater) && s.volumetricClouds && NukeVolumetric.Available && !merged)
             {
                 volume = new NukeVolumetric(transform);
                 foreach (var l in new[] { capSmoke, capDetail, capUpper, fireCore, capGlow, skirt, stem, surge, collars, wilson, machRing })
@@ -911,7 +911,8 @@ namespace BDNukes
             if (shockDome != null) UpdateShockDome();
             if (shock != null) UpdateShock();
             if (wilson != null && volume == null) UpdateWilson();
-            if (waterColumn != null)
+            if (underwater && volume != null) UpdateWaterVolume();
+            else if (waterColumn != null)
             {
                 UpdateWaterColumn();
                 UpdateWaterSpray();
@@ -1240,6 +1241,13 @@ namespace BDNukes
                 }
             }
 
+            FinishVolume();
+        }
+
+        /// <summary>Light, colour, planet and the draw call: shared by the air/ground cloud and the water column.</summary>
+        void FinishVolume()
+        {
+            float column = underwater ? 0.35f : NukeVolumeShapes.Column(W, prof.lowYield);
             // ---- light and colour ----
             vs.sunDir = sunL;
             vs.daylight = daylight;
@@ -1287,7 +1295,7 @@ namespace BDNukes
             vs.hazeCol = hazeCol;
             vs.haze = haze;
             // the baked fluid simulation is the fireball while it burns and rolls up, then hands over to the cap
-            if (s.fluidSim)
+            if (s.fluidSim && !underwater)
             {
                 // a ground burst sits on the ground; an air burst is a free ball (it only meets the ground as dust later)
                 bool onGround = groundFx && hb < 0.5f * R;
@@ -2253,6 +2261,82 @@ namespace BDNukes
         // water, crowned with a cauliflower of spray; the column falls back and the falling water
         // spreads out as a dense white base surge, while ring waves run out across the sea.
         // ----------------------------------------------------------------------------------------
+
+        /// <summary>
+        /// An underwater burst through the volumetric renderer: the hollow Baker column climbing out of the sea, its
+        /// cauliflower head, then the slump into a white base surge rolling out over the water. No fireball, no dust.
+        /// </summary>
+        void UpdateWaterVolume()
+        {
+            float top = ColTop(t);
+            float slumpRaw = Collapse(t);
+            float slump = slumpRaw * slumpRaw;
+            float fade = FadeWater;
+            float grow = 1f - Mathf.Exp(-t / (1.2f * tauCol));
+            vs.groundY = groundY;
+            vs.time = t;
+            vs.windDir = wind.Dir(t); vs.windLow = wind.lowSpeed; vs.windHigh = wind.hiSpeed;
+            vs.shear = 0f; vs.capStretch = 0f; vs.dustStretch = 0f;
+            vs.dissipation = SS(0.5f * lifeWater, lifeWater, t);
+            // fine cauliflower billows sized to the column
+            vs.noiseScale = 1f / (1.6f * colR);
+            vs.extinction = Mathf.Max(2f / R, 18f * vs.noiseScale);
+            vs.flowPeriod = 5f;
+
+            // head: a bulbous dome of spray on top of the column, widening as the column slumps back into it
+            float headTop = top * (1f - 0.55f * slump);
+            vs.capScale = Mathf.Max(1f, colR * (1.5f + 0.5f * grow) * (1f + 1.4f * slump));
+            vs.capCenter = new Vector3(0f, groundY + headTop, 0f);
+            NukeVolumeShapes.Cap(1f, 0.1f, 0.75f, 1f, out vs.ringR, out vs.tube, out vs.dome, out vs.squash);
+            vs.xzSpread = 1f + 0.5f * slump;
+            vs.overhang = 0.5f * (1f - slump);
+            vs.capDensity = fade * SS(0f, 0.25f, t);
+            vs.roughness = 1f;
+            vs.growthRate = 0.15f * (1f - grow);
+            vs.rollRate = 0.25f * Mathf.Exp(-t / tauCol) + 0.04f;
+
+            // no fire under the sea; the spray is lit white
+            vs.fire = 0f; vs.fireTemp = 0f; vs.flicker = 0f; vs.soot = 0f;
+            vs.ember = 0f; vs.emberTemp = 0f; vs.emberWidth = 0f; vs.glow = Color.black; vs.glowRadius = 1f;
+
+            // column: from the sea up to the head, hollow-looking and a touch wider at the top, shedding as it falls
+            float colTopR = colR * (1.15f + 0.6f * slump);
+            vs.stemBase = new Vector3(0f, groundY, 0f);
+            vs.stemTop = new Vector3(0f, groundY + Mathf.Max(R, headTop - 0.4f * vs.capScale), 0f);
+            vs.stemMid = Vector3.Lerp(vs.stemBase, vs.stemTop, 0.5f);
+            vs.stemBaseR = colR * (1.0f + 0.5f * slump);
+            vs.stemTopR = colTopR;
+            vs.stemFlare = 0.5f;
+            vs.stemDustTop = vs.stemTop.y;
+            vs.stemTrailBottom = groundY;
+            vs.stemDensity = 0.95f * fade * SS(0f, 0.3f, t);
+            vs.updraft = 25f * Mathf.Exp(-t / tauCol) + 5f;
+
+            // base surge: forms as the column collapses and rolls out across the sea
+            float ts = tCollapse + 0.25f * tFall;
+            float tt = Mathf.Max(0f, t - ts);
+            float radMax = R * (6f + 8f * depthF) * Mathf.Sqrt(Mathf.Max(0.3f, prof.skirtScale));
+            float radS = colR + (radMax - colR) * (1f - Mathf.Exp(-tt / (25f * yieldTimeScale)));
+            float hS = R * (0.5f + 0.9f * depthF) * (0.4f + 0.6f * (1f - Mathf.Exp(-tt / 10f)));
+            float surgeVis = SS(ts - 2f, ts + 4f, t) * (1f - SS(lifeWater * 0.6f, lifeWater - 5f, t)) * fade;
+            vs.skirtCenter = new Vector3(0f, groundY, 0f);
+            vs.skirtR = Mathf.Max(colR * 1.3f, 0.6f * radS);
+            vs.skirtH = Mathf.Max(0.5f * colR, 1.2f * hS);
+            // a spray collar at the foot of the column from the first second, the surge proper once it falls
+            vs.skirtDensity = Mathf.Max(0.35f * SS(0.2f, 1.5f, t) * (1f - SS(ts, ts + 6f, t)) * fade, 0.8f * surgeVis);
+            vs.skirtThin = 0.3f;
+            vs.outflow = 25f * Mathf.Exp(-tt / 20f) + 2f;
+            vs.surgeR = radS; vs.surgeH = hS; vs.surgeWidth = 0.9f * hS + 0.04f * radS;
+            vs.surgeDensity = 0.5f * surgeVis;
+
+            // everything else of the air burst is off
+            vs.precursorDensity = 0f; vs.machDensity = 0f; vs.groundFire = 0f; vs.plumeDensity = 0f;
+            vs.wilsonDensity = 0f; vs.pileusDensity = 0f; vs.velumDensity = 0f;
+            vs.ring0 = vs.ring1 = vs.ring2 = Vector4.zero;
+            vs.collar0 = vs.collar1 = vs.collar2 = vs.collar3 = vs.collar4 = Vector4.zero;
+            vs.simMix = 0f;
+            FinishVolume();
+        }
 
         void UpdateWaterColumn()
         {
