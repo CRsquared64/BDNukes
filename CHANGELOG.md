@@ -12,6 +12,7 @@
 - `tests/InGame`: a repeatable in-game blast matrix (five key weapons by default, land/air/water, four camera angles plus a sea-level wave camera, screenshots at the blast and +5/30/60/90 s, your own quality settings), documented in its README.
 
 ### Fixed
+- A nuclear round (the M29 Davy Crockett) fired at long range no longer vanishes without a blast: when BDArmory removes a nuclear bullet in flight (its time to live ran out), the fall is flown out to the terrain and the burst goes off where it lands, at the time it would have arrived.
 - The volumetric cloud's dust skirt and stem no longer show through terrain: the cloud now stops at a curvature-corrected height field of the real ground round the burst. This matters most with Parallax and other terrain that writes no depth.
 - Small-yield clouds no longer read as a white ball on a rust stick: a dusty, grey-tan head and a slimmer stem.
 

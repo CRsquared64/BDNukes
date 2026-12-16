@@ -187,6 +187,24 @@ string[] wp=File.Exists(dir+"wd.txt")?File.ReadAllText(dir+"wd.txt").Trim().Spli
 Nuke(la,lo,waterH,waterKt,3000f,true);float t0=Time.realtimeSinceStartup;double minA=99,maxA=-99;int shot=0;float[] when=wp.Length>3?Array.ConvertAll(wp[3].Split(' '),float.Parse):new float[]{30,60,80,90,100,110,125,150};
 while(shot<when.Length){double a=v.altitude;if(a<minA)minA=a;if(a>maxA)maxA=a;if(Time.realtimeSinceStartup-t0>=when[shot]){Snap("110-tsunami-t"+when[shot]);Log("  t="+when[shot]+" vessel alt="+a.ToString("F1")+" range["+minA.ToString("F1")+","+maxA.ToString("F1")+"]");shot++;}yield return null;}
 Log("vessel altitude excursion: "+minA.ToString("F1")+" .. "+maxA.ToString("F1")+" m");Log("DONE");yield break;}
+if(stage=="B"){ // a nuclear round removed in flight must still land and go off (NukeBulletExpiry)
+SetOpt("chosen",true);SetOpt("enabled",true);Wipe();
+var bda=AppDomain.CurrentDomain.GetAssemblies().First(x=>x.GetName().Name=="BDArmory");var pbT=bda.GetType("BDArmory.Bullets.PooledBullet");
+var go=new GameObject("ClaudeFakeBullet");go.SetActive(false);var pb=go.AddComponent(pbT);go.SetActive(true);
+Vector3d up=(v.CoMD-b.position).normalized;Vector3d east=Vector3d.Cross(new Vector3d(0,1,0),up).normalized;Vector3d pos=v.CoMD+up*400d;Vector3d vel=(east*0.7071+up*0.7071)*300d;
+pbT.GetField("nuclear").SetValue(pb,true);pbT.GetField("tntMass").SetValue(pb,0.02f);pbT.GetField("hasDetonated").SetValue(pb,false);pbT.GetField("sourceVesselName").SetValue(pb,"Claude test");
+pbT.GetProperty("currentPosition").SetValue(pb,(Vector3)pos,null);pbT.GetField("currentVelocity").SetValue(pb,(Vector3)vel);
+var ex=typeof(NukeFXManager).Assembly.GetType("BDNukes.NukeBulletExpiry");var args=new object[]{b,pos,vel,0d,0d,0d,0d};
+bool ok=(bool)ex.GetMethod("PredictImpact",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic).Invoke(null,args);
+double la=(double)args[3],lo=(double)args[4],tof=(double)args[6];Log("predicted ok="+ok+" lat="+la.ToString("F4")+" lon="+lo.ToString("F4")+" tof="+tof.ToString("F1")+" ground="+((double)args[5]).ToString("F1")+" from vessel lat="+v.latitude.ToString("F4")+" lon="+v.longitude.ToString("F4"));
+camFree=false;filming=true;Free(la,lo,-1200,40,30);yield return new WaitForSecondsRealtime(2);Snap("B0-before");
+try{pbT.GetMethod("KillBullet").Invoke(pb,null);}catch(Exception e){Log("KillBullet threw (a fake pooled bullet can): "+e.InnerException?.GetType().Name);}
+Log("records after kill="+Records.Count);
+yield return new WaitForSecondsRealtime((float)tof-3f);Snap("B1-just-before");
+yield return new WaitForSecondsRealtime(3.8f);Snap("B2-burst");
+yield return new WaitForSecondsRealtime(3f);Snap("B3-plus3");
+yield return new WaitForSecondsRealtime(8f);Snap("B4-plus11");
+Log("records after burst="+Records.Count);Log("DONE");yield break;}
 Log("unknown stage");
 }
 void OnEnable(){Camera.onPreCull+=Cull;} void OnDisable(){Camera.onPreCull-=Cull;} void Cull(Camera cam){if(FlightCamera.fetch!=null && cam==FlightCamera.fetch.mainCamera) Aim();} void LateUpdate(){Aim();}

@@ -360,7 +360,7 @@ namespace BDNukes
         }
 
         /// <summary>A hit nobody is near: leaves a crater, a persistent cloud and the system alert, like the Starlance's.</summary>
-        static void RemoteDetonation(CelestialBody body, double lat, double lon, double ground, double alt, float W)
+        internal static void RemoteDetonation(CelestialBody body, double lat, double lon, double ground, double alt, float W)
         {
             var s = NukeSettings.Current;
             float R = 70f * Mathf.Pow(W, 0.4f) * s.sizeScale;

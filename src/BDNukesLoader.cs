@@ -56,6 +56,7 @@ namespace BDNukes
             try
             {
                 if (!HighLogic.LoadedSceneIsFlight) return;
+                NukeBulletExpiry.NoteExplosion(position);
                 var settings = NukeSettings.Current;
 
                 // MIRV first, while the model and sound paths are still the originals.
