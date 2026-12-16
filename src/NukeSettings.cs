@@ -343,6 +343,9 @@ namespace BDNukes
         public bool falloutFootprint = true;       // ground bursts leave a downwind fallout hot zone: a faint ground tint and a slow dose, kept in the save
         public float footprintDays = 20f;          // game days the footprint takes to fade away
         public float footprintDose = 1f;           // multiplies the footprint's dose rate (0 = cosmetic only)
+        public bool megaAftermath = true;          // gigaton bursts: ground shock, pressure-wave echoes, ejecta rain (NukeMegaAftermath.cs)
+        public bool worldDamage = true;            // blasts add up per world: scars, magma cracks, a stripped atmosphere, a shattered moon (NukeWorldDamage.cs)
+        public float worldKillScale = 1f;          // x the yield (kt) it takes to wreck each world; 0.1 = ten times easier
         public bool firestorm = true;              // big bursts over land start a firestorm within the thermal radius
         public float firestormMinYield = 10f;      // kt; smaller bursts only get the lingering fires
         public float firestormDuration = 600f;     // s the firestorm burns (yield-scaled)
@@ -528,6 +531,9 @@ namespace BDNukes
             n.TryGetValue("footprintDays", ref footprintDays);
             n.TryGetValue("footprintDose", ref footprintDose);
             n.TryGetValue("firestorm", ref firestorm);
+            n.TryGetValue("megaAftermath", ref megaAftermath);
+            n.TryGetValue("worldDamage", ref worldDamage);
+            n.TryGetValue("worldKillScale", ref worldKillScale);
             n.TryGetValue("firestormMinYield", ref firestormMinYield);
             n.TryGetValue("firestormDuration", ref firestormDuration);
             // ---- end world effects ----
@@ -608,6 +614,7 @@ namespace BDNukes
             footprintDays = Mathf.Clamp(footprintDays, 0.1f, 1000f);
             footprintDose = Mathf.Clamp(footprintDose, 0f, 10f);
             firestormMinYield = Mathf.Max(0f, firestormMinYield);
+            worldKillScale = Mathf.Clamp(worldKillScale, 0.001f, 1000f);
             firestormDuration = Mathf.Clamp(firestormDuration, 30f, 3600f);
             // ---- end world effects ----
         }
@@ -746,6 +753,9 @@ namespace BDNukes
                 n.AddValue("footprintDays", F(footprintDays));
                 n.AddValue("footprintDose", F(footprintDose));
                 n.AddValue("firestorm", B(firestorm));
+                n.AddValue("megaAftermath", B(megaAftermath));
+                n.AddValue("worldDamage", B(worldDamage));
+                n.AddValue("worldKillScale", F(worldKillScale));
                 n.AddValue("firestormMinYield", F(firestormMinYield));
                 n.AddValue("firestormDuration", F(firestormDuration));
                 // ---- end world effects ----

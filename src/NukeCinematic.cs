@@ -408,6 +408,12 @@ namespace BDNukes
                     c, 300f * yieldTimeScale);
             SpawnAftermath();
             if (!restored) NukeWorldEffects.Detonation(body, lat, lon, alt + groundY, W, R, hb, overOcean, airFx && !underwater, falloutK, windHeading, wind, spawnTime, delay, !merged);
+            if (!restored && !merged)
+            {
+                bool touches = !airFx || hb < 3f * R;                       // vacuum or a burst that reaches the ground
+                NukeMega.OnDetonation(body, lat, lon, W, delay, !airFx);
+                if (!underwater) NukeWorldDamage.Add(body, lat, lon, W, touches);
+            }
             if (!restored && !merged && !NukeAftermath.Enabled)
             {
                 try { NukeWaterWaves.Spawn(body, lat, lon, alt, W, R, c, spawnTime, delay); }

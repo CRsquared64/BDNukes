@@ -194,7 +194,7 @@ var go=new GameObject("ClaudeFakeBullet");go.SetActive(false);var pb=go.AddCompo
 Vector3d up=(v.CoMD-b.position).normalized;Vector3d east=Vector3d.Cross(new Vector3d(0,1,0),up).normalized;Vector3d pos=v.CoMD+up*400d;Vector3d vel=(east*0.7071+up*0.7071)*300d;
 pbT.GetField("nuclear").SetValue(pb,true);pbT.GetField("tntMass").SetValue(pb,0.02f);pbT.GetField("hasDetonated").SetValue(pb,false);pbT.GetField("sourceVesselName").SetValue(pb,"Claude test");
 pbT.GetProperty("currentPosition").SetValue(pb,(Vector3)pos,null);pbT.GetField("currentVelocity").SetValue(pb,(Vector3)vel);
-var ex=typeof(NukeFXManager).Assembly.GetType("BDNukes.NukeBulletExpiry");var args=new object[]{b,pos,vel,0d,0d,0d,0d};
+var ex=T("NukeBulletExpiry");var args=new object[]{b,pos,vel,0d,0d,0d,0d};
 bool ok=(bool)ex.GetMethod("PredictImpact",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic).Invoke(null,args);
 double la=(double)args[3],lo=(double)args[4],tof=(double)args[6];Log("predicted ok="+ok+" lat="+la.ToString("F4")+" lon="+lo.ToString("F4")+" tof="+tof.ToString("F1")+" ground="+((double)args[5]).ToString("F1")+" from vessel lat="+v.latitude.ToString("F4")+" lon="+v.longitude.ToString("F4"));
 camFree=false;filming=true;Free(la,lo,-1200,40,30);yield return new WaitForSecondsRealtime(2);Snap("B0-before");
@@ -205,6 +205,24 @@ yield return new WaitForSecondsRealtime(3.8f);Snap("B2-burst");
 yield return new WaitForSecondsRealtime(3f);Snap("B3-plus3");
 yield return new WaitForSecondsRealtime(8f);Snap("B4-plus11");
 Log("records after burst="+Records.Count);Log("DONE");yield break;}
+if(stage=="W"){ // world damage: scars, cracks, quarried ground, stripped air. wd.txt: "killscale;fraction fraction ..." (fractions of the yield that wrecks the world)
+SetOpt("chosen",true);SetOpt("enabled",true);Wipe();
+string[] wd=File.Exists(dir+"wd.txt")?File.ReadAllText(dir+"wd.txt").Trim().Split(';'):new[]{"0.001","0.03 0.09 0.3 0.5"};
+var cur=T("NukeSettings").GetProperty("Current",SF)!=null?T("NukeSettings").GetProperty("Current",SF).GetValue(null,null):T("NukeSettings").GetField("Current",SF).GetValue(null);
+cur.GetType().GetField("worldKillScale").SetValue(cur,float.Parse(wd[0]));cur.GetType().GetField("worldDamage").SetValue(cur,true);
+var wdT=T("NukeWorldDamage");double la=v.latitude,lo=v.longitude+OffLon(v.latitude,6000);Log("threshold(kt) on "+b.name+" = "+Call(wdT,"Threshold",b));
+Free(la,lo,-9000,2500,300);yield return new WaitForSecondsRealtime(3);Snap("w0-local-intact");
+Free(la,lo,-2500000,1500000,0);yield return new WaitForSecondsRealtime(2);Snap("w0-far-intact");
+int k=0;double acc=0;
+foreach(var fs in wd[1].Split(' ')){double f=double.Parse(fs);acc+=f;k++;
+ var mi=wdT.GetMethod("Add",SF);mi.Invoke(null,new object[]{b,la,lo,(float)(f*(double)Call(wdT,"Threshold",b)),true});
+ Log("after +"+fs+" (total "+acc+"): "+Call(wdT,"Status",b));
+ yield return new WaitForSecondsRealtime(6);
+ Free(la,lo,-9000,2500,300);yield return new WaitForSecondsRealtime(2);Snap("w"+k+"-local");
+ Free(la,lo,-30000,15000,0);yield return new WaitForSecondsRealtime(2);Snap("w"+k+"-mid");
+ Free(la,lo,-2500000,1500000,0);yield return new WaitForSecondsRealtime(2);Snap("w"+k+"-far");
+ Free(la,lo,-300,40,100);yield return new WaitForSecondsRealtime(1);Snap("w"+k+"-ground");}
+Log("WDONE");Log("DONE");yield break;}
 Log("unknown stage");
 }
 void OnEnable(){Camera.onPreCull+=Cull;} void OnDisable(){Camera.onPreCull-=Cull;} void Cull(Camera cam){if(FlightCamera.fetch!=null && cam==FlightCamera.fetch.mainCamera) Aim();} void LateUpdate(){Aim();}

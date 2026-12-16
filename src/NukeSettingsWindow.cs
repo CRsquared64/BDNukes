@@ -209,6 +209,17 @@ namespace BDNukes
                 GUILayout.Label("A winter is running on " + FlightGlobals.currentMainBody.bodyName + ".");
 
             GUILayout.Space(6f);
+            GUILayout.Label("World damage");
+            s.worldDamage = Toggle("Blasts add up: scars, magma cracks, quarried ground, stripped air, shattered moons", s.worldDamage);
+            s.megaAftermath = Toggle("Gigaton aftermath: ground shock, pressure-wave echoes, ejecta rain", s.megaAftermath);
+            s.worldKillScale = Mathf.Pow(10f, Slider("Yield to wreck a world (log10 scale, 0 = default)", Mathf.Log10(s.worldKillScale), -2f, 2f, "0.0"));
+            GUILayout.Label(NukeWorldDamage.Status(FlightGlobals.currentMainBody));
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Test: +10% to this world")) NukeWorldDamage.TestAdd(FlightGlobals.currentMainBody, 0.10);
+            if (GUILayout.Button("Reset this world")) NukeWorldDamage.Reset(FlightGlobals.currentMainBody);
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(6f);
             GUILayout.Label("Fallout radiation");
             s.falloutRadiation = Toggle("Radiation hazard (kills kerbals)", s.falloutRadiation);
             s.geigerCounter = Toggle("Geiger counter sound", s.geigerCounter);

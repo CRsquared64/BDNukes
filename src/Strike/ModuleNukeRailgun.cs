@@ -9,7 +9,7 @@ namespace BDNukes
 {
     /// <summary>
     /// Space-grade nuclear railgun: a fixed emplacement that fires a near-light-speed beam at a
-    /// line-of-sight GPS point picked in the strike planner, detonating an adjustable 1 kt - 1 Gt
+    /// line-of-sight GPS point picked in the strike planner, detonating an adjustable 1 kt - 1 Tt
     /// charge where the beam lands. It does not move the part; it draws the orbital rod's beam
     /// (<see cref="RodStreak"/>) from the muzzle to the aim point and then detonates there, loud and
     /// local when a vessel is near, or as a remote crater-and-cloud when nobody is.
@@ -19,8 +19,8 @@ namespace BDNukes
     /// </summary>
     public class ModuleNukeRailgun : PartModule, IStrikeWeapon, IStrikeAimer
     {
-        /// <summary>Selectable yields in kilotons, comma separated. Defaults span 1 kt to 1 Gt.</summary>
-        [KSPField] public string yields = "1, 10, 100, 1000, 10000, 100000, 1000000";
+        /// <summary>Selectable yields in kilotons, comma separated. Defaults span 1 kt to 1 Tt (a world-breaker: see NukeWorldDamage).</summary>
+        [KSPField] public string yields = "1, 10, 100, 1000, 10000, 100000, 1000000, 3000000, 10000000, 100000000, 1000000000";
         [KSPField] public int defaultIndex = 2;                 // 100 kt
         /// <summary>Beam speed as a fraction of the mod's light-drive speed (NukeSettings.waveSpeed).</summary>
         [KSPField] public float beamSpeedFraction = 1f;
@@ -367,6 +367,8 @@ namespace BDNukes
             float hb = (float)(alt - ground);
             bool overOcean = body.ocean && body.pqsController != null && body.TerrainAltitude(lat, lon, true) < 0d;
             double now = Planetarium.GetUniversalTime();
+            try { if (!overOcean) NukeWorldDamage.Add(body, lat, lon, W, hb < 3f * R); }
+            catch (Exception e) { Debug.LogWarning("[BDNukes]: World damage failed: " + e.Message); }
             try
             {
                 if (!overOcean)
