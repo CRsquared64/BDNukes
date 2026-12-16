@@ -55,7 +55,13 @@ namespace BDNukes
             return ReferenceKt * Math.Sqrt(ratio) * NukeSettings.Current.worldKillScale;
         }
 
-        public static bool CanShatter(CelestialBody b) => b != null && b.referenceBody != null && b.referenceBody.referenceBody != null && b.referenceBody != b;
+        /// <summary>Only moons shatter: the parent must be a planet, not the star (the Sun's own parent is itself, not null).</summary>
+        public static bool CanShatter(CelestialBody b)
+        {
+            if (b == null || b.referenceBody == null || b.referenceBody == b) return false;
+            var star = Planetarium.fetch != null ? Planetarium.fetch.Sun : null;
+            return b.referenceBody != star && b.referenceBody.referenceBody != null && b.referenceBody.referenceBody != b.referenceBody;
+        }
 
         public static int Stage(CelestialBody b)
         {
@@ -67,7 +73,7 @@ namespace BDNukes
         {
             double t = Threshold(b);
             if (t <= 0d) return 0;
-            if (r.shattered) return 4;
+            if (r.shattered && CanShatter(b)) return 4;
             double f = r.kt / t;
             int st = 0;
             for (int i = 1; i < StageAt.Length; i++) if (f >= StageAt[i]) st = i;
@@ -377,6 +383,7 @@ namespace BDNukes
                 if (body == null) continue;
                 if (r.stripped > 0f) SetStripped(body, r.stripped);
                 try { SyncRuins(body, r); } catch (Exception e) { Debug.LogWarning("[BDNukes]: Ruin sync failed: " + e.Message); }
+                if (r.shattered && !CanShatter(body)) r.shattered = false;      // a planet wrongly shattered by an early build heals
                 if (r.shattered) ApplyShattered(body, r, false);
             }
         }
