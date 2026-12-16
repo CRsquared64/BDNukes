@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.1.0 - O.D.I.N. ("Oh dear, it's nuclear!")
+
+Includes everything in 2.0.1 below.
+
+### Added
+- **O.D.I.N. orbital defence.** A new *O.D.I.N. Defence Controller* part turns a craft with nuclear railguns into an orbital defence station. Armed, it watches for asteroids on a course for a world, slews a ready railgun onto the nearest one with a clear line and fires. Part menu: armed / standing down, threats only or every asteroid, range, and the charge per shot. A station that is far from the player keeps watch in the background and writes its recharge into the save.
+- **Asteroid panel** in the strike planner (railgun selected, *Asteroids* tab): every asteroid in line of sight with distance, size class and mass, threats in red with the world they will hit and when, blocked ones greyed out. *Map* focuses an asteroid in map view; picking one also sets it as the vessel target so it is marked on the map. *Watch the shot in map view* follows a far shot: the beam is paced to cross in about six seconds however far away, drawn as a bolt across scaled space, and the rock breaks up in a flash with a spray of fragments, then the camera hands back.
+- **World damage.** Blasts now add up on a world, kept in the save. Past shares of a mass-scaled yield (Mun 200 Gt, Minmus ~10 Gt; the settings window shows each world's own figure and a scale slider) a world is scarred (char and ejecta blankets visible from space), fractured (glowing magma cracks run out of every ground zero and the ground inside each zone is quarried into blocks with shafts and rubble), molten (a world-wide magma network, the atmosphere stripped as the damage grows) and, for moons, shattered.
+- **Moon breakup and rings.** A shattered moon glows, goes up in a fireball, tears into 44 great chunks that each fracture into about 150 rocks; the rocks then fly on real Keplerian orbits round the planet and, over a few weeks of game time, collisions settle them into a thin banded ring with gaps, lit by the Sun and cut by the planet's shadow, with a soft dust disc between the rocks. Planets never shatter. *Reset this world* in the settings window puts a shattered moon back.
+- **Gigaton aftermath**: ground shock that rings round the planet, pressure-wave echoes with rumble and crack, and ejecta rain (glowing streaks in air, slow rock arcs on airless worlds).
+- **Nuclear Railgun** yields go up to 1 Tt (3 Gt, 10 Gt, 100 Gt and 1 Tt added).
+- **EMP Backup Circuit** part.
+- Settings window: *World damage* section (toggles, wreck-yield slider, a readout, *Test: +10% to this world*, *Test: blow up this moon*, *Watch the breakup*).
+
+### Fixed
+- Planets could be shattered by an early build (the Sun's parent body is itself, not null, so every planet counted as a moon). Only moons shatter now; a planet marked shattered in a save heals on load.
+
 ## 2.0.1 - 2026-12-16
 
 ### Added

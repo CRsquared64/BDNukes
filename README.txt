@@ -1,4 +1,4 @@
-BDNukes 2.0.0 — Aftermath
+BDNukes 2.1.0 — O.D.I.N.
 Kerbal Space Program 1.12.x
 
 Installation
