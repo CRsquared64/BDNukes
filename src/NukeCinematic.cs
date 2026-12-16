@@ -782,6 +782,29 @@ namespace BDNukes
         float CapScale(float time) => R * (1f + (capRadius / R - 1f) * Rise(time)) * (1f + 0.12f * Mathf.Max(0f, time - riseTime) / riseTime);
         float Glow(float time) => Mathf.Exp(-Mathf.Max(0f, time) / tauGlow);
         float ShockRadius(float time) => R + c * Mathf.Max(0f, time);
+        bool flashInit;
+        float flashClock;
+        int flashFrame = -1;
+
+        /// <summary>
+        /// The white-out as the viewer lives it, in real seconds since the burst: full within a few frames, held a
+        /// moment, then eased out in a couple of seconds (a little longer for a bigger blast), with the afterimage tail
+        /// a quick second decay. Not the physical pulse (FlashIntensity, which the lights use).
+        /// </summary>
+        float ScreenFlash(float tau)
+        {
+            if (tau < 0f) return 0f;
+            float dec = Mathf.Clamp01(Mathf.Log10(1f + W / 10f) / 4f);          // 0 for a small blast .. 1 for ~100 Mt
+            float hold = Mathf.Lerp(0.15f, 0.45f, dec);
+            float fall = Mathf.Lerp(0.45f, 0.95f, dec);
+            float rise = SS(0f, 0.04f, tau);
+            float x = Mathf.Max(0f, tau - hold) / fall;
+            float body = Mathf.Exp(-x * 1.6f) * 0.8f + 0.2f * Mathf.Exp(-x * 0.5f) * (1f - SS(0f, 3.5f, x));
+            float air = rise * body;
+            float vac = rise * Mathf.Exp(-tau / 0.12f);
+            return flashK * Mathf.Lerp(air, vac, vacW);
+        }
+
         float FlashIntensity(float time)
         {
             if (time < 0f) return 0f;
@@ -2775,8 +2798,22 @@ namespace BDNukes
             if (t < 0f || !airFx) return 0f;
             float big = Mathf.Clamp01(Mathf.Log10(Mathf.Max(W, 1f) / 300f) / 2f);
             if (big <= 0f) return 0f;
-            float env = SS(0.2f, 1.5f, t) * (1f - SS(25f, 75f, t));
-            return 0.6f * big * airW * env * Mathf.Clamp01(30f * R / (dist + 1f));
+            // on the real-time clock (slow motion stretches effect time): comes up as the white clears, gone in ~18 s
+            float env = SS(0.15f, 0.8f, flashClock) * (1f - SS(4f, 18f, flashClock));
+            return 0.5f * big * airW * env * Mathf.Clamp01(30f * R / (dist + 1f)) * AtmosphereK;
+        }
+
+        /// <summary>1 in the air, 0 above the atmosphere: a coloured sky or haze over the whole view makes no sense in space.</summary>
+        float AtmosphereK
+        {
+            get
+            {
+                var cam = FlightCamera.fetch != null ? FlightCamera.fetch.mainCamera : null;
+                if (cam == null || body == null || !body.atmosphere) return 0f;
+                float alt = (float)body.GetAltitude(cam.transform.position);
+                float depth = (float)body.atmosphereDepth;
+                return 1f - SS(0.35f * depth, 0.9f * depth, alt);
+            }
         }
 
         /// <summary>Screen flash and warm tint for the overlay, by distance, view direction and line of sight.</summary>
@@ -2802,12 +2839,21 @@ namespace BDNukes
             float stare = SS(0.55f, 0.93f, facing);
             float adapt = Mathf.Lerp(1f, Mathf.Lerp(0.4f, 0.8f, stare), SS(0.3f, 4f, t));
             float reachK = Mathf.Clamp01(Mathf.Pow(reach / (d + 1f), Mathf.Lerp(1.2f, 0.8f, vacW)));
-            flashAmount = FlashIntensity(t) * adapt * reachK * vis;
+            // The screen flash runs on its own real-time clock: slow motion stretches effect time ~4x, which delayed the
+            // peak and dragged the tail out. A restored cloud (scene change, reload) doesn't flash again.
+            if (!flashInit) { flashInit = true; flashClock = (restored && !replay) ? 99f : 0f; }
+            if (flashFrame != Time.frameCount)
+            {
+                flashFrame = Time.frameCount;
+                if (NukeFXManager.FxRate > 0f) flashClock += Time.unscaledDeltaTime;
+            }
+            flashAmount = ScreenFlash(flashClock) * adapt * reachK * vis;
             flashAmount = Mathf.Clamp01(flashAmount * (1f + 2.4f * stare * reachK));
             lastStare = stare * Mathf.Clamp01(1.5f * flashAmount) * reachK;
-            if (airFx) tintAmount = 0.35f * airW * Mathf.Pow(Glow(t), 0.8f) * Mathf.Clamp01(15f * R / (d + 1f)) * vis;
+            if (airFx) tintAmount = 0.35f * airW * Mathf.Pow(Glow(t), 0.8f) * Mathf.Clamp01(15f * R / (d + 1f)) * vis * Mathf.Lerp(1f, 0.3f, SS(1f, 5f, flashClock));
             // bloom: a warm veil that outlasts the flash and reaches further, so a big blast seen from afar still blooms
-            if (airFx) tintAmount = Mathf.Max(tintAmount, 0.22f * airW * Mathf.Exp(-t / (1.5f + 0.5f * Mathf.Sqrt(tauG))) * Mathf.Clamp01(40f * R / (d + 1f)) * vis);
+            if (airFx) tintAmount = Mathf.Max(tintAmount, 0.22f * airW * Mathf.Exp(-flashClock / 2.5f) * Mathf.Clamp01(40f * R / (d + 1f)) * vis);
+            if (airFx) tintAmount *= AtmosphereK;
             lastSkyRed = SkyRedness(d);
             if (hiFx) tintAmount = Mathf.Max(tintAmount, 0.2f * hiW * HiGlow(t) * Mathf.Clamp01(15f * Rh / (d + 1f)) * vis);
         }

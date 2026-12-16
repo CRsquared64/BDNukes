@@ -12,6 +12,7 @@
 - `tests/InGame`: a repeatable in-game blast matrix (five key weapons by default, land/air/water, four camera angles plus a sea-level wave camera, screenshots at the blast and +5/30/60/90 s, your own quality settings), documented in its README.
 
 ### Fixed
+- The white-out flash is immediate and short: it runs on its own real-time clock (full within a few frames, a short hold, gone in about two seconds) instead of the slowed effects clock, which had delayed its peak and held the screen white for ten seconds or more. The red sky and warm haze are shorter (gone in ~18 s) and no longer tint the whole view, UI included, from orbit above the atmosphere.
 - The cinematic camera no longer flies off when your own vessel is destroyed by the blast (a bomb or aircraft in the fireball): it holds the view until the game picks a new vessel, then hands it over at the normal distance instead of the cloud-framing distance (tens of km).
 - A nuclear round (the M29 Davy Crockett) fired at long range no longer vanishes without a blast: when BDArmory removes a nuclear bullet in flight (its time to live ran out), the fall is flown out to the terrain and the burst goes off where it lands, at the time it would have arrived.
 - The volumetric cloud's dust skirt and stem no longer show through terrain: the cloud now stops at a curvature-corrected height field of the real ground round the burst. This matters most with Parallax and other terrain that writes no depth.
