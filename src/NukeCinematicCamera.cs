@@ -77,7 +77,8 @@ namespace BDNukes
         GameObject pivot;
         bool active;
         float desiredDist, endTime, graceUntil;
-        float startDist;            // the camera's distance when the takeover began: eased to desiredDist, not snapped
+        float startDist;            // the camera's distance now: eased from easeFrom to desiredDist, not snapped
+        float easeFrom, easeT;      // where the ease began, and how long it has run
         const float DistEaseTime = 2.5f;
 
         // the camera as it was
@@ -163,7 +164,8 @@ namespace BDNukes
             fc.setModeImmediate(FlightCamera.Modes.FREE);
             // ease out from wherever the camera is instead of snapping: a hard SetDistance here is what
             // flung the view across the map when a big cloud appeared
-            startDist = Mathf.Max(fc.Distance, fc.minDistance);
+            startDist = easeFrom = Mathf.Max(fc.Distance, fc.minDistance);
+            easeT = 0f;
             active = true;
             graceUntil = Time.unscaledTime + 0.4f;
             // follow the rise and a while after; never longer than the cloud
@@ -258,8 +260,10 @@ namespace BDNukes
 
             pivot.transform.position = target.CameraFocus();
             // ease the distance out to the framing distance over a couple of seconds
-            float ease = 1f - Mathf.Exp(-Time.unscaledDeltaTime / (DistEaseTime / 3f));
-            startDist = Mathf.Lerp(startDist, desiredDist, ease);
+            // (smoothstep in log distance: it starts and ends gently however far there is to go, so the view never lurches)
+            easeT += Time.unscaledDeltaTime;
+            float u = Mathf.Clamp01(easeT / DistEaseTime), k = u * u * (3f - 2f * u);
+            startDist = Mathf.Exp(Mathf.Lerp(Mathf.Log(Mathf.Max(1f, easeFrom)), Mathf.Log(Mathf.Max(1f, desiredDist)), k));
             fc.SetDistance(startDist);
             fc.camHdg += Time.unscaledDeltaTime * 2f * Mathf.PI / Mathf.Max(20f, s.cinematicCameraOrbitPeriod);
             // ease to a low, slightly raised view of the cloud
