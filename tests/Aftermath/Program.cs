@@ -52,3 +52,19 @@ Check(change < contrast * .65, "density is coherent between neighbouring slices"
 Check(boundary / (size * slices.Length) < 15, "periodic field has no hard seam");
 Check(top > bottom * 1.4, "upper deck lights the denser underside indirectly");
 Check(opacity > .55 && opacity < .98 && holes > 100, "broken storm deck retains lighter gaps");
+
+var profiles = BDNukes.WinterDensity.Profiles(slices);
+int depth = slices.Length;
+Check(profiles.Length == depth*2, "both vertical cuts available");
+for (int k = 0; k < depth; ++k)
+for (int j = 0; j < depth; ++j)
+{
+    int row = (int)((.5f+.41f*((k+.5f)*2/depth-1))*size);
+    int a = 4*(j*size+size/2);
+    if (profiles[k][a] != slices[j][4*(row*size+size/2)] ||
+        profiles[k+depth][a] != slices[j][4*(size/2*size+row)])
+        throw new Exception("vertical lighting mismatch");
+    if (profiles[k][4*j*size+3] != 0 || profiles[k+depth][4*(j+1)*size-1] != 0)
+        throw new Exception("hard edge on vertical cut");
+}
+Console.WriteLine("PASS profiles preserve light and feather the perimeter");
