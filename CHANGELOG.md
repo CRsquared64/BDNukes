@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.1 - Unreleased
+
+### Changed
+- **Volumetric Explosions**: BDNukes now draws the nukes and Volumetric Explosions draws everything else. Previously `auto` handed nukes to Volumetric Explosions. BDNukes switches off Volumetric Explosions' nuke switch while it owns the nukes; `volumetricExplosionsCompat = volumetric` still hands them back.
+- **Aftermath winter is now cumulative and scales with yield.** Each ground-reaching burst over land adds soot that grows slower than its yield; winter severity follows the body's total soot. A single burst of 100 kt or less no longer starts a winter, one megaton only just dims the sky, 5 Mt is a light winter and 50 Mt a heavy one, while twenty 100 kt or a hundred 10 kt bursts add up to a real overcast. High airbursts add nothing. Before, any 1 Mt burst started a permanent winter at 0.38 severity and the strongest burst replaced the rest instead of adding to them. Existing saves read with the new curve.
+
 ## 2.0.0 - 2026-12-16
 
 ### Added

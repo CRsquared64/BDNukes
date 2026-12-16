@@ -100,11 +100,11 @@ namespace BDNukes
         {
             if (!Enabled || !Options.weather || body == null) return 0;
             double now = Now;
-            float strength = 0;
+            double soot = 0;
             foreach (var r in Records)
                 if (r.kind == "winter" && r.body == body.bodyName && (r.endUT == 0 || now < r.endUT))
-                    strength = Mathf.Max(strength, AftermathClimate.Strength(now - r.ut, r.W));
-            return strength;
+                    soot += AftermathClimate.Soot(r.W) * AftermathClimate.Onset(now - r.ut);
+            return AftermathClimate.Severity(soot);
         }
 
         public static void Load(ConfigNode node)
@@ -153,12 +153,16 @@ namespace BDNukes
                 }
                 else if ((r.kind == "ring" || r.kind == "winter") && r.endUT == 0)
                 {
-                    // One established ring and the strongest winter per body. Keep delayed events separate.
+                    // One established ring per body (the largest), and one established winter per body whose soot is the
+                    // sum of every settled burst. Bursts still building their storm stay separate so their onset is kept.
+                    if (now - r.ut < AftermathClimate.Settled) continue;
                     for (int j = 0; j < i; ++j)
                     {
                         var old = Records[j];
-                        if (old.body != r.body || old.kind != r.kind || old.ut > now || old.endUT != 0) continue;
-                        old.W = Mathf.Max(old.W, r.W);
+                        if (old.body != r.body || old.kind != r.kind || old.endUT != 0 || now - old.ut < AftermathClimate.Settled) continue;
+                        old.W = r.kind == "winter"
+                            ? AftermathClimate.SootToKt(AftermathClimate.Soot(old.W) + AftermathClimate.Soot(r.W))
+                            : Mathf.Max(old.W, r.W);
                         old.ut = Math.Min(old.ut, r.ut);
                         Records.RemoveAt(i);
                         break;
