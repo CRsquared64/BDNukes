@@ -1479,7 +1479,7 @@ namespace BDNukes
             try
             {
                 if (body.pqsController == null) return;
-                const int N = 40;
+                const int N = 64;
                 float ext = Mathf.Clamp(1.5f * capRadius, 6f * R, 12000f);
                 double g0 = alt + groundY;
                 var px = new float[N * N];
@@ -1494,6 +1494,19 @@ namespace BDNukes
                         float curve = (lx * lx + lz * lz) / (2f * (float)body.Radius);
                         px[j * N + i] = groundY + (float)(g - g0) - curve - 2f;   // a hair under the surface so the dust meets it, not hovers
                     }
+                // erode: each cell takes the lowest of its neighbours, so the coarse grid never reads higher than the real surface
+                // and slices the thin dust skirt on a grazing view (a little of it may show through a sharp crest instead)
+                var low = new float[N * N];
+                for (int j = 0; j < N; j++)
+                    for (int i = 0; i < N; i++)
+                    {
+                        float m = float.MaxValue;
+                        for (int dj = -1; dj <= 1; dj++)
+                            for (int di = -1; di <= 1; di++)
+                                m = Mathf.Min(m, px[Mathf.Clamp(j + dj, 0, N - 1) * N + Mathf.Clamp(i + di, 0, N - 1)]);
+                        low[j * N + i] = m - 1f;
+                    }
+                px = low;
                 groundTex = new Texture2D(N, N, TextureFormat.RFloat, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
                 groundTex.SetPixels(System.Array.ConvertAll(px, h => new Color(h, 0f, 0f, 0f)));
                 groundTex.Apply(false, false);
