@@ -1053,7 +1053,7 @@ namespace BDNukes
             float column = NukeVolumeShapes.Column(W, prof.lowYield);
             NukeVolumeShapes.Cap(m, pkT, 0.64f * capYS, Mathf.Max(shapeBulb, column), out vs.ringR, out vs.tube, out vs.dome, out vs.squash);
             vs.squash *= Mathf.Lerp(1f, 1.35f, column * m);
-            vs.xzSpread = Mathf.Lerp(1f, Mathf.Min(capXZS, 1.7f), m) * Mathf.Lerp(1f, 0.65f, column);   // a column's head is barely wider than it
+            vs.xzSpread = Mathf.Lerp(1f, Mathf.Min(capXZS, 1.7f), m) * Mathf.Lerp(1f, 0.9f, column);   // a column's head is barely wider than it
             vs.overhang = Mathf.Max(prof.overhang, 0.45f) * m * (1f - 0.6f * pkT);
             vs.capDensity = FadeOut;
             // smooth at first, turbulent within a second or two (Rayleigh-Taylor), the cap fully churning
@@ -1091,7 +1091,7 @@ namespace BDNukes
                 // the low stem stands nearly upright in the weak low wind and bends over higher up
                 vs.stemMid = new Vector3(Mathf.Lerp(vs.stemBase.x, vs.stemTop.x, 0.1f), groundY + 0.5f * yTop, Mathf.Lerp(vs.stemBase.z, vs.stemTop.z, 0.1f));
                 float columnS = column;
-                float colW = Mathf.Lerp(1f, 0.72f, Mathf.Max(shapeBulb, columnS)) * Mathf.Lerp(1f, 3.4f, columnS);
+                float colW = Mathf.Lerp(1f, 0.72f, Mathf.Max(shapeBulb, columnS)) * Mathf.Lerp(1f, 2.3f, columnS);
                 vs.stemBaseR = StemRadius(0.35f) * colW * Mathf.Lerp(1f, 0.75f, columnS);
                 vs.stemTopR = StemRadius(0.95f) * colW;
                 vs.stemFlare = 1.2f * prof.stemTaper * Mathf.Lerp(1f, 0.5f, columnS);
@@ -1248,6 +1248,7 @@ namespace BDNukes
         void FinishVolume()
         {
             float column = underwater ? 0.35f : NukeVolumeShapes.Column(W, prof.lowYield);
+            vs.capDusty = (overOcean || underwater) ? 0f : column * (1f - 0.5f * SS(1f, 50f, W));
             // ---- light and colour ----
             vs.sunDir = sunL;
             vs.daylight = daylight;

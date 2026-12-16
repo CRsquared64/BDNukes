@@ -154,6 +154,28 @@ public static class BDNukesBuild
         return shader;
     }
 
+    /// <summary>Rebuilds the bundle from the sim textures already under Assets/sim (recovered with BDNukesExtract), so a shader
+    /// change doesn't need the Blender bakes. Same contents as BuildAll.</summary>
+    public static void BuildShaders()
+    {
+        EnsureNoise();
+        LoadShader();
+        string outDir = Path.Combine(RepoRoot, "unity", "Build");
+        Directory.CreateDirectory(outDir);
+        var names = new System.Collections.Generic.List<string> { ShaderPath, "Assets/Shaders/BDNukesCoverageHole.shader", "Assets/Shaders/BDNukesVolumeComposite.shader", "Assets/Shaders/BDNukesCloudShadow.shader", "Assets/Shaders/BDNukesShockDistortion.shader", "Assets/Shaders/BDNukesFireLight.shader", "Assets/Shaders/BDNukesPartDepth.shader", "Assets/Shaders/BDNukesWaterWave.shader", NoisePath };
+        names.Add("Assets/Shaders/BDNukesPlume.shader");
+        names.Add("Assets/Shaders/BDNukesBeam.shader");
+        foreach (var f in Directory.GetFiles(Path.Combine(Application.dataPath, "sim"), "*", SearchOption.AllDirectories))
+            if (f.EndsWith(".asset") || f.EndsWith(".json")) names.Add("Assets/" + f.Substring(Application.dataPath.Length + 1).Replace('\\', '/'));
+        Debug.Log("[BDNukesBuild] bundling " + names.Count + " assets");
+        var build = new AssetBundleBuild { assetBundleName = BundleName, assetNames = names.ToArray() };
+        var manifest = BuildPipeline.BuildAssetBundles(outDir, new[] { build },
+            BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.ForceRebuildAssetBundle,
+            BuildTarget.StandaloneWindows64);
+        if (manifest == null) throw new Exception("bundle build failed");
+        Debug.Log("[BDNukesBuild] bundle written to " + Path.Combine(outDir, BundleName));
+    }
+
     public static void BuildAll()
     {
         EnsureNoise();

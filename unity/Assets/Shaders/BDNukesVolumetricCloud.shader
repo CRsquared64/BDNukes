@@ -200,6 +200,11 @@ Shader "BDNukes/VolumetricCloud"
                         float ao = lerp(1.0, lerp(0.48, 1.12, fold), sm.cap);
                         amb *= ao;
                         direct *= lerp(1.0, lerp(0.72, 1.06, fold), sm.cap);
+                        // a dusty head (small bursts): the multiple-scattering energy that makes ice cloud glow white would
+                        // blow a dust cloud out to cotton, so it takes less direct and sky light, and its lump tops stay tan
+                        float dusty = saturate(_Pileus.w) * sm.cap;
+                        direct *= lerp(1.0, 0.55, dusty);
+                        amb *= lerp(1.0, 0.8, dusty);
                         // ground dust: the bottom of the layer sees little sky (it's under the rest of the dust) and the
                         // folds between its rolling lumps are shaded, so the skirt and surge read as heaped, churning
                         // dust instead of an evenly lit sheet
