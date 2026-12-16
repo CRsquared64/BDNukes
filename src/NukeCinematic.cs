@@ -2705,6 +2705,9 @@ namespace BDNukes
                 if (roarSrc.clip != null && windK > 0.02f) { roarSrc.volume = vol * windK; roarSrc.Play(); }
             }
 
+            // dust wave: only where the shock passes over bare ground near the burst (not over the sea, not from high airbursts)
+            if (!overOcean && hb < 8f * R)
+                NukeFXManager.AddDustVeil(0.5f * Mathf.Clamp01(18f * R / (camDist + R)) * airSound, Color.Lerp(DustDark, DustLight, 0.5f));
             NukeFXManager.Instance.AddShake(closeness * airSound, 1.5f + 3f * closeness);
             NukeFXManager.Instance.AddShake(0.2f * Mathf.Max(closeness, 0.15f) * airSound, 12f);
         }
@@ -2731,6 +2734,8 @@ namespace BDNukes
             float adapt = Mathf.Lerp(1f, 0.4f, SS(0.3f, 4f, t));
             flashAmount = FlashIntensity(t) * adapt * Mathf.Clamp01(Mathf.Pow(reach / (d + 1f), Mathf.Lerp(1.2f, 0.8f, vacW))) * vis;
             if (airFx) tintAmount = 0.35f * airW * Mathf.Pow(Glow(t), 0.8f) * Mathf.Clamp01(15f * R / (d + 1f)) * vis;
+            // bloom: a warm veil that outlasts the flash and reaches further, so a big blast seen from afar still blooms
+            if (airFx) tintAmount = Mathf.Max(tintAmount, 0.22f * airW * Mathf.Exp(-t / (1.5f + 0.5f * Mathf.Sqrt(tauG))) * Mathf.Clamp01(40f * R / (d + 1f)) * vis);
             if (hiFx) tintAmount = Mathf.Max(tintAmount, 0.2f * hiW * HiGlow(t) * Mathf.Clamp01(15f * Rh / (d + 1f)) * vis);
         }
 

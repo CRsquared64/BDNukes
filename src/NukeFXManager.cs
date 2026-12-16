@@ -138,7 +138,10 @@ namespace BDNukes
         /// <summary>Effects speed: 1 normally, photoModeSlowRate in slow motion, 0 when frozen.</summary>
         public static float FxRate =>
             photoMode == PhotoMode.Frozen ? 0f :
-            photoMode == PhotoMode.Slow ? NukeSettings.Current.photoModeSlowRate : 1f;
+            photoMode == PhotoMode.Slow ? NukeSettings.Current.photoModeSlowRate : CinematicRate;
+
+        /// <summary>Set by the cinematic camera: a slow-motion start to a framed blast, easing back to 1.</summary>
+        public static float CinematicRate = 1f;
 
         public void Register(NukeCinematic c) { if (!active.Contains(c)) active.Add(c); }
 
@@ -268,6 +271,16 @@ namespace BDNukes
             if (Input.GetKeyDown(KeyCode.F7) && (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt)))
                 CyclePhotoMode();
             FxTime += GameDeltaTime() * FxRate;
+            veil *= Mathf.Exp(-Time.unscaledDeltaTime / 1.8f);
+        }
+
+        // the shock front reaching the camera kicks up a wave of dust: a brown veil that clears over a couple of seconds
+        static float veil;
+        static Color veilCol = new Color(0.55f, 0.46f, 0.36f);
+        public static void AddDustVeil(float strength, Color col)
+        {
+            veil = Mathf.Min(0.6f, Mathf.Max(veil, strength));
+            veilCol = col;
         }
 
         static double lastUT = -1d;
@@ -356,11 +369,16 @@ namespace BDNukes
             var s = NukeSettings.Current;
             float flash = Mathf.Min(Mathf.Clamp01((1f - clear) * s.screenFlash), s.maxScreenFlash);
             tint = Mathf.Clamp01(tint * s.screenTint);
-            if (flash < 0.003f && tint < 0.003f) return;
+            if (flash < 0.003f && tint < 0.003f && veil < 0.003f) return;
 
             GUI.depth = 1000;
             var rect = new Rect(0, 0, Screen.width, Screen.height);
             var old = GUI.color;
+            if (veil > 0.003f)
+            {
+                GUI.color = new Color(veilCol.r, veilCol.g, veilCol.b, veil);
+                GUI.DrawTexture(rect, white);
+            }
             if (tint > 0.003f)
             {
                 GUI.color = new Color(1f, 0.52f, 0.18f, tint);

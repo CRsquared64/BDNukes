@@ -287,6 +287,9 @@ namespace BDNukes
         // ---- player tools: range overlay, cinematic camera, replay ----
         public bool cinematicCamera = true;          // the camera eases out to frame and orbit nearby detonations (Alt+F6 toggles)
         public float cinematicCameraDistance = 3.5f; // camera distance in cloud sizes (the larger of cap radius and half the cloud height)
+        public bool cinematicSlowMo = true;          // the effects clock runs slow for the first seconds of a blast the cinematic camera frames (physics and warp untouched)
+        public float cinematicSlowMoRate = 0.25f;
+        public float cinematicSlowMoTime = 4f;      // real seconds it takes to ease back to normal speed
         public float cinematicCameraOrbitPeriod = 240f; // s for one full orbit around the cloud
         public float cinematicCameraRange = 60000f;  // m: detonations further than this (or 25 cloud sizes, if more) from the active vessel are ignored
         public int rangeOverlayPoints = 128;         // points per effects-range ring
@@ -304,6 +307,9 @@ namespace BDNukes
             n.TryGetValue("cinematicCamera", ref cinematicCamera);
             n.TryGetValue("cinematicCameraDistance", ref cinematicCameraDistance);
             n.TryGetValue("cinematicCameraOrbitPeriod", ref cinematicCameraOrbitPeriod);
+            n.TryGetValue("cinematicSlowMo", ref cinematicSlowMo);
+            n.TryGetValue("cinematicSlowMoRate", ref cinematicSlowMoRate);
+            n.TryGetValue("cinematicSlowMoTime", ref cinematicSlowMoTime);
             n.TryGetValue("cinematicCameraRange", ref cinematicCameraRange);
             n.TryGetValue("rangeOverlayPoints", ref rangeOverlayPoints);
             n.TryGetEnum("rangeOverlayKey", ref rangeOverlayKey, KeyCode.F8);
@@ -311,6 +317,8 @@ namespace BDNukes
             n.TryGetEnum("replayKey", ref replayKey, KeyCode.F10);
             cinematicCameraDistance = Mathf.Clamp(cinematicCameraDistance, 1.5f, 10f);
             cinematicCameraOrbitPeriod = Mathf.Clamp(cinematicCameraOrbitPeriod, 20f, 3600f);
+            cinematicSlowMoRate = Mathf.Clamp(cinematicSlowMoRate, 0.05f, 1f);
+            cinematicSlowMoTime = Mathf.Clamp(cinematicSlowMoTime, 0.5f, 20f);
             cinematicCameraRange = Mathf.Clamp(cinematicCameraRange, 1000f, 1000000f);
             rangeOverlayPoints = Mathf.Clamp(rangeOverlayPoints, 16, 512);
         }
@@ -320,6 +328,9 @@ namespace BDNukes
             n.AddValue("cinematicCamera", B(cinematicCamera));
             n.AddValue("cinematicCameraDistance", F(cinematicCameraDistance));
             n.AddValue("cinematicCameraOrbitPeriod", F(cinematicCameraOrbitPeriod));
+            n.AddValue("cinematicSlowMo", B(cinematicSlowMo));
+            n.AddValue("cinematicSlowMoRate", F(cinematicSlowMoRate));
+            n.AddValue("cinematicSlowMoTime", F(cinematicSlowMoTime));
             n.AddValue("cinematicCameraRange", F(cinematicCameraRange));
             n.AddValue("rangeOverlayPoints", rangeOverlayPoints.ToString(CultureInfo.InvariantCulture));
             n.AddValue("rangeOverlayKey", rangeOverlayKey.ToString());

@@ -88,7 +88,7 @@ namespace BDNukes
         Transform savedTarget;
         Vessel savedVessel;
         Part savedPart;
-        float savedDist, savedPitch, savedHdg, savedMaxDist;
+        float savedDist, savedPitch, savedHdg, savedMaxDist, slowStart;
 
         public static bool Active => instance != null && instance.active;
 
@@ -156,6 +156,7 @@ namespace BDNukes
             savedMaxDist = fc.maxDistance;
 
             target = c;
+            slowStart = Time.unscaledTime;
             pivot = new GameObject("BDNukes_CinematicCameraPivot");
             pivot.transform.position = c.CameraFocus();
             // a safe distance that frames the whole risen cloud; never inside a few fireball radii
@@ -179,6 +180,7 @@ namespace BDNukes
         {
             if (!active) return;
             active = false;
+            NukeFXManager.CinematicRate = 1f;
             var fc = FlightCamera.fetch;
             if (fc != null)
             {
@@ -260,6 +262,11 @@ namespace BDNukes
             }
 
             pivot.transform.position = target.CameraFocus();
+            {
+                var sm = NukeSettings.Current;
+                float su = Mathf.Clamp01((Time.unscaledTime - slowStart) / sm.cinematicSlowMoTime);
+                NukeFXManager.CinematicRate = sm.cinematicSlowMo ? Mathf.Lerp(sm.cinematicSlowMoRate, 1f, su * su * (3f - 2f * su)) : 1f;
+            }
             // ease the distance out to the framing distance over a couple of seconds
             // (smoothstep in log distance: it starts and ends gently however far there is to go, so the view never lurches)
             easeT += Time.unscaledDeltaTime;
