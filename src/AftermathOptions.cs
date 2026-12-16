@@ -67,7 +67,7 @@ namespace BDNukes
             GUI.skin = HighLogic.Skin;
             float width = Mathf.Min(460, Screen.width - 16);
             GUI.depth = -100;
-            var panel = new Rect((Screen.width-width)/2, Mathf.Max(4, Screen.height/2-180), width, 360);
+            var panel = new Rect((Screen.width-width)/2, Mathf.Max(4, Screen.height/2-208), width, 416);
             Color old = GUI.color;
             GUI.color = new Color(.045f, .064f, .085f, 1);
             GUI.DrawTexture(panel, Texture2D.whiteTexture);
