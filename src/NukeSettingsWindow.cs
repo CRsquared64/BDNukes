@@ -218,6 +218,10 @@ namespace BDNukes
             if (GUILayout.Button("Test: +10% to this world")) NukeWorldDamage.TestAdd(FlightGlobals.currentMainBody, 0.10);
             if (GUILayout.Button("Reset this world")) NukeWorldDamage.Reset(FlightGlobals.currentMainBody);
             GUILayout.EndHorizontal();
+            if (NukeWorldDamage.CanShatter(FlightGlobals.currentMainBody) && GUILayout.Button("Test: blow up this moon (saved: back up your save first)"))
+                NukeWorldDamage.TestShatter(FlightGlobals.currentMainBody);
+            foreach (var wr in NukeWorldDamage.All)
+                if (wr.shattered && GUILayout.Button("Watch " + wr.body + "'s breakup and ring in map view")) NukeMoonDebris.Watch(FlightGlobals.GetBodyByName(wr.body));
 
             GUILayout.Space(6f);
             GUILayout.Label("Fallout radiation");

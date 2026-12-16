@@ -246,12 +246,15 @@ namespace BDNukes
         {
             r.shattered = true;
             r.shatterUT = Planetarium.GetUniversalTime();
-            Say(body.bodyName.ToUpperInvariant() + " HAS BEEN DESTROYED. Its debris spreads into a ring round " + body.referenceBody.bodyName + ".");
+            Say(body.bodyName.ToUpperInvariant() + " HAS BEEN DESTROYED. Watch it come apart; its debris will settle into a ring round " + body.referenceBody.bodyName + ".");
             Debug.Log("[BDNukes]: " + body.bodyName + " shattered; ring forming round " + body.referenceBody.bodyName + ".");
             ApplyShattered(body, r, true);
         }
 
         /// <summary>The world is gone: no surface, no sphere of influence, no vessels on it; a ring in its place. Re-applied on every load.</summary>
+        sealed class BodyBackup { public double soi, hill; public bool solid, atmo; }
+        static readonly Dictionary<string, BodyBackup> originalBody = new Dictionary<string, BodyBackup>();
+
         public static void ApplyShattered(CelestialBody body, NukeWorldRecord r, bool kill)
         {
             try
@@ -262,9 +265,11 @@ namespace BDNukes
                         if (v != null && v.mainBody == body && (v.LandedOrSplashed || v.altitude < body.Radius))
                             try { if (v.loaded) v.Die(); else v.state = Vessel.State.DEAD; } catch { }
                 }
-                if (body.scaledBody != null) body.scaledBody.SetActive(false);
+                if (body.scaledBody != null && !kill) body.scaledBody.SetActive(false);     // a fresh breakup hides it itself, after the fuse
                 if (body.pqsController != null && body.pqsController.gameObject != null) body.pqsController.gameObject.SetActive(false);
                 if (body.afg != null) body.afg.gameObject.SetActive(false);
+                if (!originalBody.ContainsKey(body.bodyName))
+                    originalBody[body.bodyName] = new BodyBackup { soi = body.sphereOfInfluence, hill = body.hillSphere, solid = body.hasSolidSurface, atmo = body.atmosphere };
                 body.hasSolidSurface = false;
                 body.atmosphere = false;
                 body.sphereOfInfluence = Math.Min(body.sphereOfInfluence, body.Radius * 0.05);
@@ -301,6 +306,15 @@ namespace BDNukes
             Add(b, lat, lon, (float)(fraction * Threshold(b)), true);
         }
 
+        /// <summary>Shatters a moon now (a share of 101% of what it takes), from the player's spot or the equator.</summary>
+        public static void TestShatter(CelestialBody b)
+        {
+            if (b == null || !CanShatter(b)) return;
+            NukeMoonDebris.Forget(b.bodyName);
+            TestAdd(b, 1.01d);
+            NukeMoonDebris.Watch(b);
+        }
+
         /// <summary>Forgets the damage (the ruins go, the air comes back). A shattered moon needs a reload.</summary>
         public static void Reset(CelestialBody b)
         {
@@ -314,7 +328,22 @@ namespace BDNukes
                 if (b.afg != null) b.afg.gameObject.SetActive(true);
             }
             NukeWorldVisuals.Invalidate(b.bodyName);
-            Say(was ? b.bodyName + ": reload the save to bring it back" : b.bodyName + ": damage cleared");
+            NukeMoonDebris.Forget(b.bodyName);
+            bool restored = false;
+            if (was && originalBody.TryGetValue(b.bodyName, out var bk))
+            {
+                try
+                {
+                    if (b.scaledBody != null) b.scaledBody.SetActive(true);
+                    if (b.pqsController != null && b.pqsController.gameObject != null) b.pqsController.gameObject.SetActive(true);
+                    b.sphereOfInfluence = bk.soi; b.hillSphere = bk.hill; b.hasSolidSurface = bk.solid; b.atmosphere = bk.atmo;
+                    if (bk.atmo && b.afg != null) b.afg.gameObject.SetActive(true);
+                    originalBody.Remove(b.bodyName);
+                    restored = true;
+                }
+                catch (Exception e) { Debug.LogWarning("[BDNukes]: Couldn't restore " + b.bodyName + ": " + e.Message); }
+            }
+            Say(was && !restored ? b.bodyName + ": reload the save to bring it back" : b.bodyName + (was ? " is whole again" : ": damage cleared"));
         }
 
         // ------------------------------------------------------------------------------------------------------

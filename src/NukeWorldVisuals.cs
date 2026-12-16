@@ -35,7 +35,7 @@ namespace BDNukes
         static readonly Dictionary<string, Vis> vis = new Dictionary<string, Vis>();
         static readonly HashSet<string> dirty = new HashSet<string>();
         static Mesh sphere;
-        static Texture2D ringTex, ribbonTex;
+        static Texture2D ribbonTex;
 
         public static void Invalidate(string body) { dirty.Add(body); }
 
@@ -320,7 +320,7 @@ namespace BDNukes
                 if (dirty.Remove(r.body) || !vis.ContainsKey(r.body)) Rebuild(body);
                 var v = Get(r.body);
                 if (v == null) continue;
-                if (r.shattered) { DrawRing(body, r, v); continue; }
+                if (r.shattered) { NukeMoonDebris.Draw(body, r); continue; }
                 if (v.stage >= 1) DrawShell(body, r, v);
                 if (v.stage >= 2) DrawLocal(body, r, v);
             }
@@ -345,89 +345,6 @@ namespace BDNukes
             if (v.lavaMat.HasProperty("_TintColor")) v.lavaMat.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f * heat * pulse));
             Graphics.DrawMesh(sphere, m, v.charMat, 10, null, 0, null, false, false);
             if (v.stage >= 2) Graphics.DrawMesh(sphere, m, v.lavaMat, 10, null, 0, null, false, false);
-        }
-
-        // ------------------------------------------------------------------------------------------------------
-        // Ring
-        // ------------------------------------------------------------------------------------------------------
-
-        static void DrawRing(CelestialBody body, NukeWorldRecord r, Vis v)
-        {
-            var parent = body.referenceBody;
-            if (parent == null || body.orbit == null) return;
-            double days = Math.Max(0d, (Planetarium.GetUniversalTime() - r.shatterUT) / 21600d);
-            float width = Mathf.Lerp(0.02f, 0.085f, 1f - Mathf.Exp(-(float)days / 25f));
-            if (v.ring == null || Mathf.Abs(width - v.ringWidth) > 0.004f) { v.ring = BuildRing(width); v.ringWidth = width; }
-            if (v.lavaMat == null) return;
-            if (ringTex == null) ringTex = MakeRingTexture(r.seed);
-            if (v.charMat != null) { }
-            ringMat = ringMat ?? new Material(Find("KSP/Particles/Alpha Blended", "Legacy Shaders/Particles/Alpha Blended", "Sprites/Default")) { renderQueue = 3002 };
-            ringMat.mainTexture = ringTex;
-            if (ringMat.HasProperty("_TintColor")) ringMat.SetColor("_TintColor", new Color(0.5f, 0.47f, 0.43f, 0.55f));
-            double ut = Planetarium.GetUniversalTime();
-            double P = body.orbit.period;
-            Vector3d p1 = body.orbit.getRelativePositionAtUT(ut).xzy, p2 = body.orbit.getRelativePositionAtUT(ut + P * 0.25d).xzy;
-            Vector3 n = ((Vector3)Vector3d.Cross(p1, p2)).normalized;
-            if (n.sqrMagnitude < 0.5f) n = Vector3.up;
-            Vector3 centre = ScaledSpace.LocalToScaledSpace(parent.position);
-            float radius = (float)(body.orbit.semiMajorAxis / ScaledSpace.ScaleFactor);
-            var m = Matrix4x4.TRS(centre, Quaternion.FromToRotation(Vector3.up, n), new Vector3(radius, radius, radius));
-            Graphics.DrawMesh(v.ring, m, ringMat, 10, null, 0, null, false, false);
-        }
-
-        static Material ringMat;
-
-        static Mesh BuildRing(float halfWidth)
-        {
-            const int seg = 240, rad = 8;
-            var verts = new Vector3[(seg + 1) * (rad + 1)];
-            var uvs = new Vector2[verts.Length];
-            var tris = new int[seg * rad * 6];
-            for (int i = 0; i <= seg; i++)
-                for (int j = 0; j <= rad; j++)
-                {
-                    float a = 2f * Mathf.PI * i / seg, rr = 1f + halfWidth * (2f * j / rad - 1f);
-                    verts[i * (rad + 1) + j] = new Vector3(Mathf.Cos(a) * rr, 0f, Mathf.Sin(a) * rr);
-                    uvs[i * (rad + 1) + j] = new Vector2(i / (float)seg * 6f, j / (float)rad);
-                }
-            int t = 0;
-            for (int i = 0; i < seg; i++)
-                for (int j = 0; j < rad; j++)
-                {
-                    int a = i * (rad + 1) + j, b = a + 1, c = a + rad + 1, d = c + 1;
-                    tris[t++] = a; tris[t++] = b; tris[t++] = c; tris[t++] = b; tris[t++] = d; tris[t++] = c;
-                }
-            var m = new Mesh { vertices = verts, uv = uvs, triangles = tris };
-            m.bounds = new Bounds(Vector3.zero, new Vector3(4f, 1f, 4f));
-            return m;
-        }
-
-        static Texture2D MakeRingTexture(int seed)
-        {
-            const int w = 512, h = 64;
-            var px = new Color32[w * h];
-            var rng = new System.Random(seed);
-            // radial density: a few dense bands with gaps, clumped speckle along the ring
-            float[] band = new float[h];
-            for (int y = 0; y < h; y++)
-            {
-                float v = y / (float)(h - 1);
-                float edge = Mathf.Sin(v * Mathf.PI);
-                float bands = 0.55f + 0.45f * Mathf.Sin(v * 29f + 1.3f) * Mathf.Sin(v * 11f + 0.4f);
-                band[y] = Mathf.Clamp01(edge * bands);
-            }
-            for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++)
-                {
-                    float clump = 0.5f + 0.5f * Mathf.Sin(x * 0.07f + y * 0.3f) * Mathf.Sin(x * 0.031f);
-                    float grain = (float)rng.NextDouble();
-                    float a = band[y] * (0.35f + 0.65f * clump) * (0.5f + 0.7f * grain);
-                    byte al = (byte)Mathf.Clamp(a * 255f, 0f, 255f);
-                    px[y * w + x] = new Color32(200, 190, 175, al);
-                }
-            var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
-            t.SetPixels32(px); t.Apply(false);
-            return t;
         }
 
         // ------------------------------------------------------------------------------------------------------

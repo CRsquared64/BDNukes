@@ -121,7 +121,7 @@ namespace BDNukes
 
         // -------------------------------------------------------------------------------------------- drawing
 
-        static Camera ViewCamera()
+        internal static Camera ViewCamera()
         {
             bool map = HighLogic.LoadedScene == GameScenes.TRACKSTATION || (HighLogic.LoadedSceneIsFlight && MapView.MapIsEnabled);
             return map ? PlanetariumCamera.Camera : (ScaledCamera.Instance != null ? ScaledCamera.Instance.cam : null);
