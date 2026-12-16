@@ -1,0 +1,122 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace BDNukes
+{
+    // Reuse the visible PQS geometry so the blanket follows hills, LOD transitions
+    // and crater rims without a second terrain sampler or a planet-wide rebuild.
+    internal sealed class SnowCover : MonoBehaviour
+    {
+        const int MaxTiles = 96;
+        readonly List<PQ> nearby = new List<PQ>();
+        readonly Stack<PQ> stack = new Stack<PQ>();
+        readonly Dictionary<PQ,Mesh> tiles = new Dictionary<PQ,Mesh>();
+        readonly List<PQ> stale = new List<PQ>();
+        readonly List<Vector3> verts = new List<Vector3>();
+        readonly List<int> indices = new List<int>();
+        readonly List<Color> colors = new List<Color>();
+        readonly List<Vector2> uv = new List<Vector2>();
+        Material material;
+        float nextScan;
+        string terrain;
+        Vector3 eye;
+        CelestialBody body;
+        bool active;
+
+        void OnDestroy()
+        {
+            foreach (var m in tiles.Values) Destroy(m);
+            if (material != null) Destroy(material);
+        }
+
+        float Distance(PQ q) => (q.gameObject.transform.TransformPoint(q.mesh.bounds.center)-eye).sqrMagnitude;
+        static bool Visible(PQ q) => q != null && q.isBuilt && q.isVisible && !q.isSubdivided &&
+            q.gameObject.activeInHierarchy && q.mesh != null;
+
+        void Scan()
+        {
+            nearby.Clear();
+            foreach (var q in body.pqsController.quads) if (q != null) stack.Push(q);
+            while (stack.Count > 0)
+            {
+                var q = stack.Pop();
+                if (q.isSubdivided && q.subNodes != null)
+                {
+                    foreach (var child in q.subNodes) if (child != null) stack.Push(child);
+                }
+                else if (Visible(q) && Distance(q) < 18000f*18000) nearby.Add(q);
+            }
+            nearby.Sort((a,b) => Distance(a).CompareTo(Distance(b)));
+            if (nearby.Count > MaxTiles) nearby.RemoveRange(MaxTiles, nearby.Count-MaxTiles);
+            stale.Clear();
+            foreach (var item in tiles)
+                if (terrain != NukeCraters.lastRebuild || !nearby.Contains(item.Key)) stale.Add(item.Key);
+            foreach (var q in stale) { Destroy(tiles[q]); tiles.Remove(q); }
+            terrain = NukeCraters.lastRebuild;
+        }
+
+        Mesh Blanket(PQ q)
+        {
+            var source = q.mesh;
+            source.GetVertices(verts);
+            source.GetTriangles(indices, 0);
+            colors.Clear();
+            uv.Clear();
+            var matrix = q.gameObject.transform.localToWorldMatrix;
+            var inverse = matrix.inverse;
+            float lift = Mathf.Clamp(source.bounds.size.magnitude*.00012f, .045f, 1.5f);
+            for (int i = 0; i < verts.Count; ++i)
+            {
+                Vector3 world = matrix.MultiplyPoint3x4(verts[i]);
+                Vector3d radial = (Vector3d)world - body.position;
+                double h = radial.magnitude - body.Radius;
+                Vector3 up = radial.normalized;
+                verts[i] += inverse.MultiplyVector(up*lift);
+                Vector3 p = (Vector3)radial * .0025f;
+                float noise = Mathf.PerlinNoise(p.x+p.y, p.z-p.y);
+                float alpha = Mathf.Clamp01((float)h*.25f)*(.7f+.3f*noise);
+                colors.Add(new Color(.82f,.91f,1,alpha));
+                uv.Add(new Vector2(p.x+p.y,p.z-p.y));
+            }
+            var mesh = new Mesh { name = "BDNukes snow" };
+            mesh.SetVertices(verts);
+            mesh.SetUVs(0,uv);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(indices,0);
+            return mesh;
+        }
+
+        public void Draw(CelestialBody b, Vector3 camera, float snow, float light)
+        {
+            active = snow > .04f && b.pqsController != null && b.pqsController.quads != null;
+            if (!active) return;
+            if (material == null) material = NukeAssets.MakeDecalMaterial(false);
+            eye = camera;
+            if (Time.unscaledTime >= nextScan || body != b || terrain != NukeCraters.lastRebuild)
+            {
+                body = b;
+                Scan();
+                nextScan = Time.unscaledTime + .5f;
+            }
+            int budget = 4;
+            foreach (var q in nearby)
+            {
+                if (!Visible(q) || tiles.ContainsKey(q)) continue;
+                tiles.Add(q, Blanket(q));
+                if (--budget == 0) break;
+            }
+            material.SetColor("_TintColor", new Color(light*.67f,light*.67f,light*.67f,.7f*snow));
+        }
+
+        void LateUpdate()
+        {
+            if (!active) return;
+            foreach (var item in tiles)
+            {
+                var q = item.Key;
+                if (Visible(q)) Graphics.DrawMesh(item.Value, q.gameObject.transform.localToWorldMatrix,
+                    material, 15, null, 0, null, false, false);
+            }
+        }
+    }
+}

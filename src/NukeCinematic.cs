@@ -408,7 +408,7 @@ namespace BDNukes
                     c, 300f * yieldTimeScale);
             SpawnAftermath();
             if (!restored) NukeWorldEffects.Detonation(body, lat, lon, alt + groundY, W, R, hb, overOcean, airFx && !underwater, falloutK, windHeading, wind, spawnTime, delay, !merged);
-            if (!restored && !merged)
+            if (!restored && !merged && !NukeAftermath.Enabled)
             {
                 try { NukeWaterWaves.Spawn(body, lat, lon, alt, W, R, c, spawnTime, delay); }
                 catch (System.Exception e) { Debug.LogWarning("[BDNukes]: Water waves failed: " + e.Message); }

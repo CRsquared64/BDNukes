@@ -90,6 +90,18 @@ Eight hollow fuselage sections that work like cargo bays: put a weapon inside, t
 
 Each bay is skinned from its counterpart part's own texture. A bay has an outer node at each end (it stacks into the fuselage) and an inner node at each end like a stock cargo bay. Weapons are surface-attached to the inside of the roof with the doors open (the doors start open, like the stock bays', so a weapon can be placed). Closing the doors shields what is inside from the airflow (`ModuleCargoBay`). The doors have an *Open*/*Close* button and a *Toggle Bay Doors* action group. BDArmory opens a bay by itself for a weapon inside it (set *In Cargo Bay* on the weapon): select the weapon and fire as usual.
 
+## Aftermath
+
+The first time you open a save after updating, choose **Enable Aftermath** or **Keep original effects**. Revisit the choices in the BDNukes flight toolbar. KSP saves these choices with each game. The original effects keep using your existing crater and wave preferences.
+
+- Large low-altitude events over land can leave a permanent winter. Storms build over several game minutes, with snow and windblown ground cover on cool, oxygenated ocean worlds. Dry worlds get dust. Local ash thins over six game hours.
+- Ocean events raise moving wave trains that interact with floating vessels. The spray and waves age in game time, including across reloads. They do not permanently raise sea level.
+- Major terrain scars survive the ordinary crater limit. They reshape local terrain and its colliders. Built-up sites retain their existing protection. **Fill in all craters** also clears preserved scars.
+- Airless worlds get an expanding band of visual fragments. The fragments have no collision physics or individual vessel entries.
+- **Asteroid destruction** starts off. If enabled, a nearby large event can permanently remove a lone stock asteroid. Active vessels, attached craft and crewed vessels are excluded. Disabling Aftermath hides climate effects and leaves terrain and destroyed objects as they are.
+
+These effects use gameplay approximations. Winter changes local visuals without modifying the stock temperature model. Map view and distant scaled-space planet meshes retain their original appearance.
+
 ## Effects
 - **Volumetric clouds (Windows / DirectX 11):** the fireball, cap, stem, skirt, surge and condensation are one raymarched volume of self-shadowing billows that flow, roll and drift with the wind. Ground bursts up to 150 kt play a baked Mantaflow simulation of the cloud forming. The fireball lights terrain and craft, the cloud casts its shadow, and the shock front bends the light behind it.
 - **Craters:** surface and low bursts dig a persistent crater into the terrain (works with Parallax), leaving the space centre and other built-up sites alone. With EVE, blasts punch healing holes in the cloud decks.

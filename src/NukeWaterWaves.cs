@@ -20,15 +20,17 @@ namespace BDNukes
     /// </summary>
     internal class NukeWaterWaves : MonoBehaviour
     {
-        const int NA = 420;           // segments around
-        const int NRW = 180;          // rows across the wave band
+        const int NA = 256;           // segments around
+        const int NRW = 112;          // rows across the wave band
         const int NRS = 24;           // rows across the shock ring band
-        const int GA = 256, GR = 160; // sea-depth grid (around x out)
+        const int GA = 128, GR = 96; // sea-depth grid (around x out)
         const float MaxLife = 900f;
 
         CelestialBody body;
         double lat, lon;
         double spawnTime;
+        bool universalTime;
+        float nextMesh;
         float delay;
         float t;
         float W, R, hb, cSound;
@@ -48,16 +50,19 @@ namespace BDNukes
         readonly List<Vector4> wf = new List<Vector4>(), sf = new List<Vector4>();   // the flat sea's normals and the height above it (uv2)
         Color[] wc, sc;
         Material mat;
+        bool simpleWater;
+        float sunlight;
         GameObject waveGo, shockGo;
 
+        internal static bool AtCapacity => active.Count >= 3;
         static readonly List<NukeWaterWaves> active = new List<NukeWaterWaves>();
 
         /// <param name="alt">burst altitude above sea level (negative underwater)</param>
         public static void Spawn(CelestialBody body, double lat, double lon, double alt, float W, float R, float c,
-            double spawnTime, float delay)
+            double spawnTime, float delay, bool useUT = false)
         {
             var s = NukeSettings.Current;
-            if (!s.waterWaves || body == null || !body.ocean || W <= 0f) return;
+            if (!(useUT ? NukeAftermath.Options.waves : s.waterWaves) || body == null || !body.ocean || W <= 0f) return;
             double terrain = body.pqsController != null ? body.TerrainAltitude(lat, lon, true) : 0d;
             if (terrain >= 0d) return;   // over land
             float hb = Mathf.Max(0f, (float)alt);
@@ -78,7 +83,9 @@ namespace BDNukes
             if (!waves && !ring) return;
 
             var go = new GameObject("BDNukes_WaterWaves");
-            go.AddComponent<NukeWaterWaves>().Setup(body, lat, lon, W, R, hb, c, lambda, f, waves, ring, spawnTime, delay);
+            var wave = go.AddComponent<NukeWaterWaves>();
+            wave.universalTime = useUT;
+            wave.Setup(body, lat, lon, W, R, hb, c, lambda, f, waves, ring, spawnTime, delay);
         }
 
         void Setup(CelestialBody b, double la, double lo, float w, float r, float h, float c, float lam, float ff,
@@ -106,12 +113,16 @@ namespace BDNukes
             for (int i = 0; i < openGrid.Length; i++) { depthGrid[i] = 1000f; openGrid[i] = 1f; }
 
             mat = NukeVolumetric.MakeWaterWaveMaterial();
-            if (mat != null)
+            if (mat == null)
             {
-                if (waves) waveMesh = MakeMesh("Waves", NRW, out waveGo, out wv, out wn, out wc);
-                if (shockRing) shockMesh = MakeMesh("ShockRing", NRS, out shockGo, out sv, out sn, out sc);
+                // The optional Windows shader bundle may be absent. Keep the moving
+                // surface and whitecaps visible using the stock particle shader.
+                simpleWater = true;
+                NukeAssets.Init();
+                mat = new Material(NukeAssets.Mist) { mainTexture = Texture2D.whiteTexture };
             }
-            else Debug.Log("[BDNukes]: Water wave shader not in the bundle: the waves still move boats but aren't drawn.");
+            if (waves) waveMesh = MakeMesh("Waves", NRW, out waveGo, out wv, out wn, out wc);
+            if (shockRing) shockMesh = MakeMesh("ShockRing", NRS, out shockGo, out sv, out sn, out sc);
             Anchor();
             active.Add(this);
             GameEvents.onGameSceneLoadRequested.Add(OnSceneChange);
@@ -185,7 +196,7 @@ namespace BDNukes
         void FillGrid()
         {
             if (gridDone || body.pqsController == null) { gridDone = true; return; }
-            int budget = 1500;
+            int budget = 240;
             while (budget-- > 0 && gridFilled < GA * GR)
             {
                 int ia = gridFilled / GR, ir = gridFilled % GR;
@@ -318,14 +329,19 @@ namespace BDNukes
                 if (HighLogic.LoadedScene != GameScenes.FLIGHT) Destroy(gameObject);
                 return;
             }
-            t = (float)(NukeFXManager.FxTime - spawnTime - delay);
-            if (t > life) { Destroy(gameObject); return; }
+            t = (float)((universalTime ? NukeAftermath.Now : NukeFXManager.FxTime) - spawnTime - delay);
+            if (t > life || (universalTime && (!NukeAftermath.Enabled || !NukeAftermath.Options.waves))) { Destroy(gameObject); return; }
             Anchor();
-            FillGrid();
             bool near = FlightGlobals.currentMainBody == body;
+            if (near && !gridDone) FillGrid();
+            var camera = FlightCamera.fetch?.mainCamera;
+            near = near && !MapView.MapIsEnabled && camera != null &&
+                (camera.transform.position - transform.position).sqrMagnitude < (rMax + 160000) * (rMax + 160000);
             if (waveGo != null) waveGo.SetActive(near && t > 0f);
             if (shockGo != null) shockGo.SetActive(near && t > 0f);
             if (!near || t <= 0f || mat == null) return;
+            if (Time.unscaledTime < nextMesh) return;
+            nextMesh = Time.unscaledTime + 1f / 24;
             SetLighting();
             if (waveMesh != null) BuildWave();
             if (shockMesh != null) BuildRing();
@@ -338,6 +354,7 @@ namespace BDNukes
             Vector3 toSun = sun != null ? ((Vector3)(sun.position - (Vector3d)transform.position)).normalized : up;
             float elev = Vector3.Dot(toSun, up);
             float day = Mathf.Clamp01((elev + 0.08f) / 0.25f);
+            if (simpleWater) { sunlight = .12f + .88f * day; return; }
             // the low sun reddens through more air
             Color sunCol = Color.Lerp(new Color(1f, 0.55f, 0.3f), new Color(1f, 0.97f, 0.9f), Mathf.Clamp01(elev * 3f)) * 1.1f * day;
             Color sky = Color.Lerp(new Color(0.85f, 0.6f, 0.5f), new Color(0.55f, 0.68f, 0.85f), Mathf.Clamp01(elev * 2.5f)) * Mathf.Lerp(0.04f, 1f, day);
@@ -380,10 +397,20 @@ namespace BDNukes
                     float amp = Mathf.Sqrt(eta * eta + slope * slope / (kk * kk));
                     float shade = Mathf.Clamp01(amp / 0.5f);
                     float sea = depth > 0f ? 1f : 0f;
-                    wc[idx] = new Color(foam, edge * sea * Mathf.Clamp01(t / 2f), 0f, shade);
+                    float alpha = edge * sea * Mathf.Clamp01(t / 2f);
+                    wc[idx] = simpleWater ? SurfaceColor(foam, alpha * shade, slope) : new Color(foam, alpha, 0f, shade);
                 }
             }
             waveMesh.vertices = wv; waveMesh.normals = wn; waveMesh.colors = wc; waveMesh.SetUVs(1, wf);
+        }
+
+        Color SurfaceColor(float foam, float opacity, float slope)
+        {
+            Color water = Color.Lerp(new Color(.035f, .17f, .24f), new Color(.24f, .52f, .62f),
+                .5f - slope * 3);
+            Color c = Color.Lerp(water, Color.white, foam) * sunlight;
+            c.a = opacity * (.68f + .32f * foam);
+            return c;
         }
 
         void BuildRing()
@@ -411,7 +438,7 @@ namespace BDNukes
                     sn[idx] = nUp;
                     sf[idx] = new Vector4(nUp.x, nUp.y, nUp.z, 0f);
                     float sea = depth > 0f ? 1f : 0f;
-                    sc[idx] = new Color(foam, sea, slick, slick);
+                    sc[idx] = simpleWater ? SurfaceColor(foam, sea * slick, 0) : new Color(foam, sea, slick, slick);
                 }
             }
             shockMesh.vertices = sv; shockMesh.normals = sn; shockMesh.colors = sc; shockMesh.SetUVs(1, sf);

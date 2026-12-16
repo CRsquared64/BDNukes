@@ -17,6 +17,7 @@ namespace BDNukes
         public float radius;    // apparent crater radius, centre to rim crest (m)
         public float depth;     // floor depth below the original ground (m)
         public float rim;       // rim crest height above the original ground (m)
+        public bool permanent;
         public float yield;     // kt, for reference
         public int seed;
 
@@ -73,6 +74,7 @@ namespace BDNukes
             n.AddValue("depth", depth.ToString("0.##", CultureInfo.InvariantCulture));
             n.AddValue("rim", rim.ToString("0.##", CultureInfo.InvariantCulture));
             n.AddValue("yield", yield.ToString("0.####", CultureInfo.InvariantCulture));
+            if (permanent) n.AddValue("permanent", true);
             n.AddValue("seed", seed.ToString(CultureInfo.InvariantCulture));
             return n;
         }
@@ -85,6 +87,7 @@ namespace BDNukes
             n.TryGetValue("depth", ref c.depth);
             n.TryGetValue("rim", ref c.rim);
             n.TryGetValue("yield", ref c.yield);
+            n.TryGetValue("permanent", ref c.permanent);
             n.TryGetValue("seed", ref c.seed);
             return c.radius > 0f ? c : null;
         }
@@ -231,7 +234,7 @@ namespace BDNukes
         public static NukeCrater Plan(CelestialBody body, double lat, double lon, float W, float R, float hb)
         {
             var s = NukeSettings.Current;
-            if (!s.craters || body == null || body.pqsController == null) return null;
+            if (!(NukeAftermath.Enabled ? NukeAftermath.Options.scars : s.craters) || body == null || body.pqsController == null) return null;
             // over the sea the crater is dug in the seabed: the water above it counts as height above the ground, so a
             // burst over deep water digs none (Baker, in a lagoon 55 m deep, barely marked its floor)
             if (body.ocean)
@@ -253,8 +256,17 @@ namespace BDNukes
             return new NukeCrater
             {
                 body = body.bodyName, lat = lat, lon = lon, radius = radius, depth = depth, rim = 0.25f * depth,
-                yield = W, seed = UnityEngine.Random.Range(1, int.MaxValue),
+                permanent = NukeAftermath.Enabled && W >= 1000f, yield = W, seed = UnityEngine.Random.Range(1, int.MaxValue),
             };
+        }
+
+        // Only ordinary scars are evicted by the rolling terrain budget.
+        static void Trim(List<NukeCrater> list, int max)
+        {
+            if (list.Count <= max) return;
+            int ordinary = 0;
+            for (int i = list.Count - 1; i >= 0; --i)
+                if (!list[i].permanent && ++ordinary > max) list.RemoveAt(i);
         }
 
         /// <summary>
@@ -269,7 +281,7 @@ namespace BDNukes
             c.Prepare(body);
             list.Add(c);
             int max = NukeSettings.Current.maxCraters;
-            while (list.Count > max) list.RemoveAt(0);
+            Trim(list, max);
             var mod = Ensure(body);
             if (mod == null) return;
             Debug.Log(string.Format(CultureInfo.InvariantCulture,
@@ -492,7 +504,7 @@ namespace BDNukes
                 n++;
             }
             int max = NukeSettings.Current.maxCraters;
-            foreach (var l in byBody.Values) while (l.Count > max) l.RemoveAt(0);
+            foreach (var l in byBody.Values) Trim(l, max);
             // the protectSites setting, or statics placed since, may have changed
             foreach (var m in mods.Values) if (m != null) m.FindSites();
             lastRebuildCrater = null;
@@ -522,6 +534,10 @@ namespace BDNukes
         {
             base.OnAwake();
             instance = this;
+            // Scenario hosts can outlive the Unity scene. Renderers must not.
+            var scene = new GameObject("BDNukes_AftermathScene");
+            scene.AddComponent<AftermathWelcome>();
+            scene.AddComponent<AftermathWeather>();
         }
 
         void OnDestroy()
