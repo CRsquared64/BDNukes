@@ -170,8 +170,8 @@ namespace BDNukes
                 // ease the distance out instead of snapping to it (the snap is what flung the view)
                 if (watchDist > 0f && fc.Distance < watchDist)
                 {
-                    float ease = 1f - Mathf.Exp(-Time.unscaledDeltaTime / 0.8f);
-                    fc.SetDistance(Mathf.Lerp(fc.Distance, watchDist, ease));
+                    // grow the distance by a fixed fraction per second (a steady zoom-out), never a jump
+                    fc.SetDistance(Mathf.Min(watchDist, Mathf.Max(1f, fc.Distance) * (1f + 3f * Time.unscaledDeltaTime)));
                 }
                 return;
             }

@@ -83,7 +83,7 @@ namespace BDNukes
 
                 if (VolumetricExplosionsPresent(settings))
                 {
-                    // VE owns the cloud. It does not run the cinematic terrain pass.
+                    // VE owns the cloud (volumetric mode, or an older VE with no nuke switch). It does not run the cinematic terrain pass.
                     var body = FlightGlobals.currentMainBody;
                     if (NukeAftermath.Enabled && NukeAftermath.Options.scars && body?.pqsController != null && Yield > 0)
                     {
@@ -113,22 +113,26 @@ namespace BDNukes
         }
 
         /// <summary>
-        /// True when the VolumetricExplosions mod is loaded and the settings say it should own the
-        /// cinematic (auto: yes when VE is present and will actually draw BDArmory's explosions;
-        /// volumetric: always; bdnukes: never).
+        /// True when the VolumetricExplosions mod should draw the nuclear detonation instead of BDNukes.
+        /// auto (the default): BDNukes draws every nuke and VolumetricExplosions keeps all other explosions.
+        /// VE's own "nukes" switch is turned off so it leaves the nuclear FX alone; only a VE build without
+        /// that switch falls back to the old behaviour (VE owns the nuke when it catches BDArmory explosions,
+        /// since it would otherwise draw over the BDNukes cloud). volumetric: VE draws the nukes. bdnukes: as auto,
+        /// without the fallback.
         /// </summary>
         static bool VolumetricExplosionsPresent(NukeSettings settings)
         {
             string mode = (settings.volumetricExplosionsCompat ?? "auto").Trim().ToLowerInvariant();
-            if (mode == "bdnukes") return false;
-            if (mode == "volumetric") return true;
+            if (mode == "volumetric") { NukeVEGuard.ReleaseNukes(); return true; }
+            if (mode == "bdnukes") { NukeVEGuard.ClaimNukes(); return false; }
             foreach (var asm in AssemblyLoader.loadedAssemblies)
             {
                 if (asm == null || asm.assembly == null || asm.name == null ||
                     asm.name.IndexOf("VolumetricExplosions", StringComparison.OrdinalIgnoreCase) < 0) continue;
-                // Only VE 0.10.0 and later catch BDArmory explosions and lay them out as their own.
-                // 0.9.x only replaces the stock ExplosionManager prefabs, which BDArmory never uses,
-                // so suppressing the cinematic there would leave the nuke with no cloud at all.
+                if (NukeVEGuard.ClaimNukes()) return false;
+                // An older VE with no nuke switch: only VE 0.10.0 and later catch BDArmory explosions and lay them
+                // out as their own. 0.9.x only replaces the stock ExplosionManager prefabs, which BDArmory never
+                // uses, so suppressing the cinematic there would leave the nuke with no cloud at all.
                 return VolumetricExplosionsCatchesBdArmory(asm);
             }
             return false;

@@ -90,11 +90,15 @@ Eight hollow fuselage sections that work like cargo bays: put a weapon inside, t
 
 Each bay is skinned from its counterpart part's own texture. A bay has an outer node at each end (it stacks into the fuselage) and an inner node at each end like a stock cargo bay. Weapons are surface-attached to the inside of the roof with the doors open (the doors start open, like the stock bays', so a weapon can be placed). Closing the doors shields what is inside from the airflow (`ModuleCargoBay`). The doors have an *Open*/*Close* button and a *Toggle Bay Doors* action group. BDArmory opens a bay by itself for a weapon inside it (set *In Cargo Bay* on the weapon): select the weapon and fire as usual.
 
+## Volumetric Explosions
+
+With Volumetric Explosions installed, BDNukes draws every nuclear detonation and Volumetric Explosions draws all other explosions. BDNukes turns off Volumetric Explosions' own nuke handling (`Settings.ArmoryNukes`) at run time; its other switches are untouched. Set `volumetricExplosionsCompat = volumetric` in the BDNukes settings to let Volumetric Explosions draw the nukes instead, or `bdnukes` to force BDNukes. A Volumetric Explosions build that has no nuke switch falls back to the old behaviour.
+
 ## Aftermath
 
 The first time you open a save after updating, choose **Enable Aftermath** or **Keep original effects**. Revisit the choices in the BDNukes flight toolbar. KSP saves these choices with each game. The original effects keep using your existing crater and wave preferences.
 
-- Large low-altitude events over land can leave a permanent winter. Storms build over several game minutes, with snow and windblown ground cover on cool, oxygenated ocean worlds. Dry worlds get dust. Local ash thins over six game hours.
+- Winter follows the total soot lofted by bursts that reach the ground over land, so it takes a big blast or many small ones. Soot grows more slowly than yield (as the burned area does): one 1, 10 or 100 kt burst leaves the sky alone, one megaton barely dims it, 5 Mt is a light winter, 50 Mt a heavy one, and twenty 100 kt or a hundred 10 kt bursts add up to a real overcast. Airbursts too high for the fireball to reach the ground add nothing. Storms build over several game minutes, with snow and windblown ground cover on cool, oxygenated ocean worlds. Dry worlds get dust. Local ash thins over six game hours.
 - Ocean events raise moving wave trains that interact with floating vessels. The spray and waves age in game time, including across reloads. They do not permanently raise sea level.
 - Major terrain scars survive the ordinary crater limit. They reshape local terrain and its colliders. Built-up sites retain their existing protection. **Fill in all craters** also clears preserved scars.
 - Airless worlds get an expanding band of visual fragments. The fragments have no collision physics or individual vessel entries.

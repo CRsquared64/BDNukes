@@ -9,13 +9,25 @@ static void Check(bool condition, string scenario)
 
 Check(!Winter(false, false, 0, 0, 50000), "airless world");
 Check(!Winter(true, true, 0, 70000, 50000), "ocean spray only");
-Check(!Winter(true, false, 0, 70000, 20), "small event does not trigger winter");
 Check(!Winter(true, false, 30000, 70000, 50000), "high atmosphere");
+Check(!Winter(true, false, 5000, 70000, 1000), "a 1 Mt airburst 5 km up lofts no soot");
 Check(Winter(true, false, 0, 70000, 1000), "large surface event");
-Check(Strength(-2, 10000) == 0, "delayed event");
-Check(Strength(60, 10000) < Strength(600, 10000), "gradual onset");
-Check(Strength(100000000, 50000) == Strength(100000, 50000) && Strength(100000, 50000) > .95f, "permanent winter after time warp");
-Check(Strength(100000, 1000) < Strength(100000, 50000), "severity");
+Check(Winter(true, false, 0, 70000, 10), "small surface burst still adds soot");
+Check(Onset(-2) == 0, "delayed event");
+Check(Onset(60) < Onset(600), "gradual onset");
+Check(Onset(1800) > .999, "storm fully built after half an hour");
+Check(Math.Abs(Soot(1000) - 1) < 1e-9 && Soot(100) < Soot(1000) && Soot(100000) > 20, "soot grows slower than yield");
+Check(Math.Abs(SootToKt(Soot(37000)) - 37000) < 1, "soot round trips to kilotons");
+Check(Severity(Soot(1)) == 0 && Severity(Soot(10)) == 0 && Severity(Soot(100)) == 0, "single 1, 10 and 100 kt bursts leave no winter");
+Check(Severity(Soot(1000)) < .06, "one megaton is barely visible");
+Check(Severity(Soot(5000)) > .15 && Severity(Soot(5000)) < .35, "five megatons is a light winter");
+Check(Severity(Soot(50000)) > .75 && Severity(Soot(100000)) > .9, "fifty and a hundred megatons are a heavy winter");
+Check(Severity(20 * Soot(100)) > .3, "twenty 100 kt bursts add up");
+Check(Severity(100 * Soot(10)) > .3, "a hundred 10 kt bursts add up");
+Check(Severity(10 * Soot(1000)) > Severity(Soot(5000)), "ten 1 Mt bursts outweigh one 5 Mt burst");
+Check(Severity(1e9) == Severity(1e8) || Severity(1e9) > .999, "permanent winter after time warp saturates");
+Check(Severity(Soot(1000)) < Severity(Soot(50000)), "severity rises with yield");
+
 Check(Snow(true, true, 288), "Kerbin-like snowfall");
 Check(!Snow(false, false, 210), "dry planet");
 Check(!Snow(true, false, 420), "hot non-oxygenated ocean planet");
