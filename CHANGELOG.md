@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased - v2
+## 2.0.0 - 2026-12-16
 
 ### Added
 - **Aftermath** offers per-save choices on first load. Major craters survive the normal terrain limit. Volumetric storms, snowfall, ash, sea spray and orbital fragments depend on the world and event. Ocean waves resume after reload. Permanent asteroid destruction is a separate opt-in.

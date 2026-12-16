@@ -29,6 +29,7 @@ $stage = Join-Path $repo "release\stage"
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 $stageMod = Join-Path $stage "GameData\BDNukes"
 New-Item -ItemType Directory -Force $stageMod | Out-Null
+Copy-Item (Join-Path $repo "README.txt") $stage
 Copy-Item (Join-Path $modDir "*") $stageMod -Recurse -Exclude ".gitkeep"
 Get-ChildItem $stageMod -Recurse -Filter ".gitkeep" | Remove-Item -Force
 # PluginData holds the developer's own settings and logs: never ship it (it would overwrite players' settings)
