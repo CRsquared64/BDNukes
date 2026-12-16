@@ -72,7 +72,10 @@ namespace BDNukes
             "Nuclear railgun: light-speed beam to a line-of-sight GPS point, " + YieldLabel() + ". " + statusLine;
 
         float BeamSpeed => Math.Max(1000f, Mathf.Clamp(beamSpeedFraction, 0.001f, 1f) * (float)NukeScale.WaveSpeed);
-        float Yield => values.Length == 0 ? 1f : values[Mathf.Clamp(yieldIndex, 0, values.Length - 1)];
+        float Yield => yieldOverrideKt > 0f ? yieldOverrideKt : values.Length == 0 ? 1f : values[Mathf.Clamp(yieldIndex, 0, values.Length - 1)];
+
+        /// <summary>The defence controller picks the charge for its own shots (0 = the selected yield).</summary>
+        internal float yieldOverrideKt;
         string YieldLabel() => ModuleNukeYieldSelector.FormatYield(Yield);
 
         public override void OnStart(StartState state)
@@ -150,7 +153,7 @@ namespace BDNukes
             if (vessel == null || vessel.LandedOrSplashed ||
                 (vessel.mainBody.atmosphere && vessel.altitude <= vessel.mainBody.atmosphereDepth))
             { why = "Fire from space (the beam needs a clear line above the atmosphere)."; return false; }
-            if (t.body != vessel.mainBody && (t.body?.orbit == null || t.body.orbit.referenceBody != vessel.mainBody))
+            if (t.vessel == null && t.body != vessel.mainBody && (t.body?.orbit == null || t.body.orbit.referenceBody != vessel.mainBody))
             { why = "Only the current body and its direct moons are in reach."; return false; }
             if (!LineClear(vessel, t, out why)) return false;
             double distance = (t.World - MuzzleWorld()).magnitude;
@@ -190,6 +193,8 @@ namespace BDNukes
 
         /// <summary>Seconds the capacitor takes to charge before the beam fires.</summary>
         const float ChargeTime = 2f;
+        /// <summary>Seconds a watched shot at a distant rock takes to cross, however far it is.</summary>
+        const double WatchSeconds = 6d;
 
         // ---------------------------------------------------------------- IStrikeAimer
 
@@ -299,22 +304,30 @@ namespace BDNukes
                 if (sfx != null) sfx.Play();
             }
 
-            travelled += BeamSpeed * TimeWarp.fixedDeltaTime;
+            // a shot at a far rock that the player is watching is paced so it can be followed across space
+            float speed = BeamSpeed;
+            if (shot.vessel != null && NukeSpaceFx.Watching && beamDistance > 100000d) speed = Mathf.Min(speed, (float)(beamDistance / WatchSeconds));
+            travelled += speed * TimeWarp.fixedDeltaTime;
             if (travelled >= beamDistance)
             {
-                if (beam != null) { beam.Impact(shot.body, aimWorld - shot.body.position, Yield, streakTime); beam = null; }
+                if (beam != null) { var hitBody = shot.vessel != null ? vessel.mainBody : shot.body; beam.Impact(hitBody, aimWorld - hitBody.position, Yield, streakTime); beam = null; }
                 Detonate();
+                yieldOverrideKt = 0f;
+                if (shot.vessel != null) NukeSpaceFx.EndWatch(4f);
                 firing = false;
                 readyAtUT = Planetarium.GetUniversalTime() + rechargeTime;
                 return;
             }
             Vector3d tip = muzzleWorld + beamDir * travelled;
-            if (beam != null) beam.Follow(shot.body, tip - vessel.mainBody.position);
+            if (beam != null) beam.Follow(shot.vessel != null ? vessel.mainBody : shot.body, tip - vessel.mainBody.position);
+            if (shot.vessel != null && beamDistance > 20000d) NukeSpaceFx.BeamLive(vessel.mainBody, muzzleWorld - vessel.mainBody.position, tip - vessel.mainBody.position);
         }
 
         void Abort()
         {
             firing = false;
+            yieldOverrideKt = 0f;
+            NukeSpaceFx.EndWatch(0.5f);
             if (beam != null) { beam.Impact(vessel != null ? vessel.mainBody : shot.body, Vector3d.zero, 0.001f, 0.3f); beam = null; }
         }
 
@@ -331,6 +344,7 @@ namespace BDNukes
         void Detonate()
         {
             float W = Yield;
+            if (shot.vessel != null) { SpaceDetonation(shot.vessel, aimWorld, W); return; }
             float thermal = 650f * Mathf.Pow(W, 1f / 3f);
             float fluence = W;
             CelestialBody body = shot.body;
@@ -358,6 +372,42 @@ namespace BDNukes
             }
             else RemoteDetonation(body, shot.lat, shot.lon, ground, alt, W);
         }
+
+        /// <summary>The shot hit something in space (an asteroid): the burst goes off where the beam ended and the rock is destroyed.</summary>
+        void SpaceDetonation(Vessel target, Vector3d world, float W)
+        {
+            float thermal = 650f * Mathf.Pow(W, 1f / 3f);
+            bool near = HighLogic.LoadedSceneIsFlight && FlightGlobals.ready && FlightGlobals.ActiveVessel != null &&
+                        (world - FlightGlobals.ActiveVessel.CoMD).magnitude < 60000d;
+            try
+            {
+                if (near)
+                    NukeFX.CreateExplosion((Vector3)world, ExplosionSourceType.Missile,
+                        launcher != null ? launcher.vesselName : "Nuclear railgun", "Railgun beam", 0f,
+                        thermal, W, W, true,
+                        "BDArmory/Models/explosion/nuke/nukeBoom", "BDArmory/Models/explosion/nuke/nukeFlash",
+                        "BDArmory/Models/explosion/nuke/nukeShock", "BDArmory/Models/explosion/nuke/nukeBlast",
+                        "BDArmory/Models/explosion/nuke/nukePlume", "BDArmory/Models/explosion/nuke/nukeScatter",
+                        "", "", part, null, Vector3.zero, true);
+                else
+                    NukeCinematic.Spawn((Vector3)world, W, 0f);   // far away: the visual burst alone
+            }
+            catch (Exception e) { Debug.LogError("[BDNukes]: Railgun space detonation failed: " + e); }
+            try { NukeDefence.Obliterate(target, W); }
+            catch (Exception e) { Debug.LogWarning("[BDNukes]: Railgun couldn't remove the target: " + e.Message); }
+            ScreenMessages.PostScreenMessage("Target destroyed: " + target.vesselName, 5f, ScreenMessageStyle.UPPER_CENTER);
+        }
+
+        // ---------------------------------------------------------------- hooks for the orbital defence controller
+
+        internal bool IsFiring => firing;
+        internal bool IsReady => !firing && Planetarium.GetUniversalTime() >= readyAtUT;
+        internal Vector3d MuzzlePos => MuzzleWorld();
+        internal float BeamSpeedMps => BeamSpeed;
+        internal string YieldText => YieldLabel();
+        /// <summary>Degrees between the barrel and the line to the target.</summary>
+        internal float AimError(StrikeTarget t) => Vector3.Angle(MuzzleForward(), (Vector3)(t.World - MuzzleWorld()));
+        internal float AimTolerance => Mathf.Clamp(aimTolerance, 0.1f, 10f);
 
         /// <summary>A hit nobody is near: leaves a crater, a persistent cloud and the system alert, like the Starlance's.</summary>
         internal static void RemoteDetonation(CelestialBody body, double lat, double lon, double ground, double alt, float W)
@@ -411,9 +461,9 @@ namespace BDNukes
         static bool LineClear(Vessel v, StrikeTarget t, out string why)
         {
             Vector3d from = v.CoMD, to = t.World;
-            if (Crosses(from, to, v.mainBody.position, v.mainBody.Radius - 50d, t.body == v.mainBody))
+            if (Crosses(from, to, v.mainBody.position, v.mainBody.Radius - 50d, t.body == v.mainBody && t.vessel == null))
             { why = "No clear line to the target: the planet is in the way."; return false; }
-            if (t.body != v.mainBody && Crosses(from, to, t.body.position, t.body.Radius, true))
+            if (t.vessel == null && t.body != v.mainBody && Crosses(from, to, t.body.position, t.body.Radius, true))
             { why = "No clear line to the target: the target is on the far side of its body."; return false; }
             why = null;
             return true;

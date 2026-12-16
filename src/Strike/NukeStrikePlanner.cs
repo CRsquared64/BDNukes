@@ -51,6 +51,12 @@ namespace BDNukes
         bool reachable;
         float nextAssess;
 
+        // asteroid defence
+        bool rockMode, watchShot = true;
+        List<NukeDefence.Rock> rocks = new List<NukeDefence.Rock>();
+        float nextRockScan;
+        Vector2 rockScroll;
+
         struct Poi { public string name; public CelestialBody body; public double lat, lon; }
         readonly List<Poi> pois = new List<Poi>();
         CelestialBody poisFor;
@@ -382,6 +388,43 @@ namespace BDNukes
             else aimer.StopAiming();
         }
 
+        void DrawRocks(ModuleNukeRailgun gun)
+        {
+            if (Time.time >= nextRockScan)
+            {
+                nextRockScan = Time.time + 1.5f;
+                rocks = NukeDefence.Scan(gun.MuzzlePos, 5e11, true);
+                if (target.vessel != null && !rocks.Exists(r => ReferenceEquals(r.vessel, target.vessel))) { target = default; reachable = false; }
+            }
+            int clearCount = rocks.FindAll(r => r.clear).Count;
+            GUILayout.Label(rocks.Count == 0 ? "No asteroids tracked. Find some in the Tracking Station." :
+                $"{clearCount} asteroid{(clearCount == 1 ? "" : "s")} in line of sight" + (rocks.Count > clearCount ? $", {rocks.Count - clearCount} behind a planet" : "") + ".");
+            rockScroll = GUILayout.BeginScrollView(rockScroll, GUILayout.Height(170));
+            var oldColor = GUI.color;
+            foreach (var r in rocks)
+            {
+                GUILayout.BeginHorizontal();
+                bool chosen = target.vessel != null && ReferenceEquals(target.vessel, r.vessel);
+                GUI.color = r.threatens != null ? new Color(1f, 0.45f, 0.4f) : chosen ? new Color(0.5f, 1f, 0.6f) : oldColor;
+                GUI.enabled = r.clear;
+                if (GUILayout.Button((chosen ? "> " : "") + NukeDefence.Describe(r) + (r.clear ? "" : "  (blocked)"), GUILayout.ExpandWidth(true))) SetRock(r);
+                GUI.enabled = true;
+                GUI.color = oldColor;
+                if (GUILayout.Button("Map", GUILayout.Width(44))) NukeSpaceFx.FocusMap(r.vessel, 0d);
+                GUILayout.EndHorizontal();
+            }
+            GUILayout.EndScrollView();
+        }
+
+        void SetRock(NukeDefence.Rock r)
+        {
+            if (r == null || r.vessel == null) return;
+            body = r.vessel.mainBody;
+            target = new StrikeTarget { body = r.vessel.mainBody, vessel = r.vessel, name = r.Name };
+            reachable = false; confirmUntil = 0f; nextAssess = 0f;
+            try { FlightGlobals.fetch.SetVesselTarget(r.vessel); } catch { }
+        }
+
         void Launch()
         {
             var w = Current;
@@ -393,6 +436,8 @@ namespace BDNukes
                 return;
             }
             target.height = Height();
+            if (target.vessel != null && watchShot && w.vehicle is ModuleNukeRailgun rg0)
+                NukeSpaceFx.Watch(target.vessel, (target.World - rg0.MuzzlePos).magnitude);
             if (w.icbm != null) NukeStrike.LaunchBda(w.icbm, target, follow);
             else
             {
@@ -493,6 +538,16 @@ namespace BDNukes
                 GUILayout.EndHorizontal();
             }
 
+            bool railgun = w.vehicle is ModuleNukeRailgun;
+            if (railgun)
+            {
+                int mode = GUILayout.Toolbar(rockMode ? 1 : 0, new[] { "Surface target", "Asteroids" });
+                if ((mode == 1) != rockMode) { rockMode = mode == 1; target = default; reachable = false; confirmUntil = 0f; assessment = ""; nextRockScan = 0f; }
+            }
+            else rockMode = false;
+            if (rockMode) DrawRocks((ModuleNukeRailgun)w.vehicle);
+            else
+            {
             // body
             var bodies = Bodies(w);
             if (bodies.Count == 0)
@@ -549,10 +604,12 @@ namespace BDNukes
                 GUILayout.EndHorizontal();
             }
 
+            }   // surface target pickers
+
             GUILayout.Space(4);
             if (target.Valid)
             {
-                GUILayout.Label($"Target: {target.name}, {NukeStrikeMath.LatLon(target.lat, target.lon)} on {target.body.bodyName}");
+                GUILayout.Label(target.vessel != null ? $"Target: {target.name} (asteroid)" : $"Target: {target.name}, {NukeStrikeMath.LatLon(target.lat, target.lon)} on {target.body.bodyName}");
                 if (w.vehicle is IStrikeAimer aimer)
                 {
                     string blocked = aimer.Obstruction(target);
@@ -562,9 +619,10 @@ namespace BDNukes
                 }
                 GUILayout.Label(assessment);
             }
-            else GUILayout.Label("Pick a target.");
+            else GUILayout.Label(rockMode ? "Pick an asteroid." : "Pick a target.");
 
-            follow = GUILayout.Toggle(follow, "Follow the missile with the camera");
+            if (rockMode) watchShot = GUILayout.Toggle(watchShot, "Watch the shot in map view");
+            else follow = GUILayout.Toggle(follow, "Follow the missile with the camera");
 
             GUI.enabled = target.Valid && reachable;
             bool armed = Time.time < confirmUntil;
