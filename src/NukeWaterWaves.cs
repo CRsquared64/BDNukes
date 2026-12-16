@@ -21,7 +21,7 @@ namespace BDNukes
     internal class NukeWaterWaves : MonoBehaviour
     {
         const int NA = 192;           // segments around
-        const int NRW = 64;          // rows across the wave band
+        const int NRW = 96;          // rows across the wave band
         const int NRS = 24;           // rows across the shock ring band
         const int GA = 128, GR = 96; // sea-depth grid (around x out)
         static readonly Vector2[] bearings = Bearings();
@@ -82,7 +82,7 @@ namespace BDNukes
             float depth = (float)Math.Max(0d, -alt);
             float seaDepth = (float)-terrain;
 
-            float lambda = Mathf.Clamp(600f * Mathf.Pow(W / 23f, 0.3f), 60f, 4000f);
+            float lambda = Mathf.Clamp(420f * Mathf.Pow(W / 23f, 0.3f), 50f, 3000f);   // shorter than the open-ocean figure, so the wave reads as a steep wall rather than a long low swell
             // how much of Baker's wave this burst makes: all of it under water, less at the surface, little from the air
             float f;
             if (depth > 0f) f = Mathf.Lerp(0.6f, 1f, Mathf.Clamp01(depth / Mathf.Max(5f, 0.6f * R)));
@@ -92,13 +92,14 @@ namespace BDNukes
             f *= Mathf.Clamp(Mathf.Sqrt(seaDepth / (0.25f * lambda)), 0.25f, 1f);
             float a0 = Dramatic * f * 1550f * Mathf.Pow(W, 0.54f) / lambda;   // height a wavelength out
             bool waves = a0 >= 0.4f;
-            bool ring = depth <= 0f && hb > 0.25f * R && hb < 12f * R && body.atmosphere;
+            // an underwater burst sends its shock up to the surface at the speed of sound in water: a pale, roughened ring racing out
+            bool ring = (depth <= 0f && hb > 0.25f * R && hb < 12f * R && body.atmosphere) || (depth > 0f && depth < 3f * R);
             if (!waves && !ring) return;
 
             var go = new GameObject("BDNukes_WaterWaves");
             var wave = go.AddComponent<NukeWaterWaves>();
             wave.universalTime = useUT;
-            wave.Setup(body, lat, lon, W, R, hb, c, lambda, f, waves, ring, spawnTime, delay);
+            wave.Setup(body, lat, lon, W, R, hb, depth > 0f ? 1500f : c, lambda, f, waves, ring, spawnTime, delay);
         }
 
         void Setup(CelestialBody b, double la, double lo, float w, float r, float h, float c, float lam, float ff,
@@ -107,7 +108,7 @@ namespace BDNukes
             body = b; lat = la; lon = lo; W = w; R = r; hb = h; cSound = Mathf.Max(50f, c);
             lambda = lam; f = ff; waves = wav; shockRing = ring; spawnTime = sTime; delay = d;
             bodyR = (float)body.Radius;
-            gee = (float)(body.GeeASL * 9.80665);
+            gee = (float)(body.GeeASL * 9.80665) * WaveSpeedUp;
             // the cavity makes waves around its own size; longer ones lead, shorter ones follow (see Wave)
             k0 = 2f * Mathf.PI / lambda;
             kMin = k0 * Mathf.Exp(-2.2f * Spread);
@@ -277,17 +278,48 @@ namespace BDNukes
         // carries waves of wavenumber k = g t^2 / (4 r^2), with phase g t^2 / (4 r). The longest waves run out first;
         // behind them come shorter, steeper and slower ones, so the rings multiply and tighten toward the middle as they
         // spread. Which of them are strong depends on the cavity that made them: a band of wavenumbers around k0.
-        const float Spread = 0.55f;   // width of that band (in ln k)
+        const float Spread = 0.9f;    // width of that band (in ln k): wide, so tall long waves lead well ahead of the plume that hides the middle
         // Glasstone's scaling is for the open ocean and is a modest swell by KSP's sizes; it is played up so a big water
         // burst sends a tsunami that is really seen, not only measured
-        const float Dramatic = 2.4f;
+        const float Dramatic = 3.5f;
+        // the train travels faster than real deep-water waves would (c ~ sqrt(g)): at the real ~50 m/s a tsunami takes minutes to
+        // cross even a few km, longer than a blast is watched. Real tsunamis run 200 m/s in the deep sea; this keeps them in that spirit
+        const float WaveSpeedUp = 5f;
 
         float RIn => Mathf.Max(5f, t * Mathf.Sqrt(gee / (4f * kMax)));
         float ROut => Mathf.Max(10f, t * Mathf.Sqrt(gee / (4f * kMin)));
 
         /// <summary>Sea surface height (m), its rate of rise (m/s), its slope outward, and the outward speed of the
         /// water at the surface (m/s), r from the burst. "open"/"depth" from SampleSea.</summary>
+        // The tsunami bore: a steep-fronted wall that rides the leading edge of the train. The dispersive train alone keeps its
+        // strong waves close in, behind the burst's plume, and the long waves that outrun it are low swells; the bore is the
+        // wave you actually see coming, tall at range, a steep face with a long back and a white, breaking crest.
+        float BoreSpeed => 0.85f * cFront;
+        float BoreR => BoreSpeed * t;
+        float BoreW => Mathf.Max(80f, 0.03f * BoreR + 0.25f * lambda);
+        float BoreH => Mathf.Min(0.9f * A0 / Mathf.Max(BoreR, 3f * R), 220f);
+        bool BoreOn => waves && t > 0.5f && BoreR > 1.2f * R;
+
         void Wave(float r, float depth, float open, out float eta, out float etaT, out float slope, out float u, out float foam)
+        {
+            WaveTrain(r, depth, open, out eta, out etaT, out slope, out u, out foam);
+            if (!BoreOn || open <= 0f) return;
+            float rb = BoreR, wb = BoreW, sd = r - rb;
+            float a = sd >= 0f ? 0.35f * wb * 0.55f : 1.6f * wb;     // short, steep face ahead; long back behind
+            float p = Mathf.Exp(-(sd * sd) / (a * a));
+            if (p < 0.004f) return;
+            float dpt = Mathf.Max(depth, 0.5f);
+            float hb2 = BoreH * Mathf.Clamp01((rb - 1.2f * R) / (1.5f * R + 1f)) * open;
+            hb2 = Mathf.Min(hb2, 0.8f * dpt + 3f);                    // in shallows it can't stand taller than the water is deep
+            float e = hb2 * p;
+            float dedr = hb2 * p * (-2f * sd / (a * a));
+            eta += e; slope += dedr; etaT += -BoreSpeed * dedr;
+            u += 0.5f * BoreSpeed * e / Mathf.Max(dpt, e + 10f);
+            // white on the crest and its leading face only, so the body of the wave behind reads as dark lit water
+            foam = Mathf.Max(foam, Mathf.Clamp01((p - 0.5f) * 3f) * (sd > -0.5f * wb ? 1f : 0.35f) * Mathf.Clamp01(hb2 / 5f));
+        }
+
+        void WaveTrain(float r, float depth, float open, out float eta, out float etaT, out float slope, out float u, out float foam)
         {
             eta = etaT = slope = u = foam = 0f;
             if (!waves || t <= 0.5f || open <= 0f || r <= 1f) return;
@@ -295,7 +327,7 @@ namespace BDNukes
             float x = Mathf.Log(k / k0) / Spread;
             if (x * x > 4.84f * 1.3f) return;
             float weight = Mathf.Exp(-0.5f * x * x);
-            float A = Mathf.Min(0.08f * lambda * f, A0 / Mathf.Max(r, 0.5f * lambda)) * weight * open;
+            float A = Mathf.Min(0.11f * lambda * f, A0 / Mathf.Max(r, 0.5f * lambda)) * weight * open;
             // the cavity's own first seconds: the waves rise as it forms
             A *= Mathf.Clamp01(t / (0.5f * lambda / Mathf.Sqrt(gee / k0)));
             // shoaling: once the sea is shallower than half a wavelength the wave slows, bunches up and grows
@@ -305,7 +337,7 @@ namespace BDNukes
             A *= shoal;
             // water can't stand steeper than this: the rest breaks (whitecaps)
             float steep = A * k;
-            if (steep > 0.22f) { A = 0.22f / k; }
+            if (steep > 0.34f) { A = 0.34f / k; }
             float ph = gee * t * t / (4f * r);
             float c = Mathf.Cos(ph), sn = Mathf.Sin(ph);
             float omega = Mathf.Sqrt(gee * k);
@@ -396,11 +428,23 @@ namespace BDNukes
             float rOut = ROut, rIn = RIn;
             float g4 = gee * t * t / 4f;
             float phOut = g4 / rOut, phIn = g4 / rIn;
+            // the last rows run linearly across the bore (a few per front width), the rest are spaced in phase as before
+            int nLin = 0; float rLin = rOut;
+            if (BoreOn)
+            {
+                float rEnd = Mathf.Min(rOut, BoreR + 3f * BoreW);
+                rLin = Mathf.Clamp(BoreR - 4f * BoreW, rIn * 1.5f, rEnd * 0.98f);
+                if (rEnd > rLin * 1.02f) { nLin = NRW * 5 / 12; rOut = rEnd; }
+            }
+            int nPh = NRW - nLin;
+            float phLin = g4 / rLin;
             int idx = 0;
             for (int j = 0; j <= NRW; j++)
             {
                 float fj = j / (float)NRW;
-                float r = g4 / Mathf.Lerp(phIn, phOut, fj);
+                float r = nLin > 0
+                    ? (j <= nPh ? g4 / Mathf.Lerp(phIn, phLin, j / (float)nPh) : Mathf.Lerp(rLin, rOut, (j - nPh) / (float)nLin))
+                    : g4 / Mathf.Lerp(phIn, phOut, fj);
                 // Each vertex on a row has the same phase, spherical radius and
                 // dispersion. Only depth and land shadow vary with bearing.
                 float phi = r / bodyR, sp = Mathf.Sin(phi), cp = Mathf.Cos(phi), half = Mathf.Sin(phi*.5f);

@@ -2764,6 +2764,21 @@ namespace BDNukes
             NukeFXManager.Instance.AddShake(0.2f * Mathf.Max(closeness, 0.15f) * airSound, 12f);
         }
 
+        internal float lastStare, lastSkyRed;
+
+        /// <summary>
+        /// The sky briefly turns red after a big airburst (the fireball's glow, and NO2 and dust in the shock-heated air),
+        /// fading over the first minute. Scales from nothing at a few hundred kt to full at tens of Mt.
+        /// </summary>
+        float SkyRedness(float dist)
+        {
+            if (t < 0f || !airFx) return 0f;
+            float big = Mathf.Clamp01(Mathf.Log10(Mathf.Max(W, 1f) / 300f) / 2f);
+            if (big <= 0f) return 0f;
+            float env = SS(0.2f, 1.5f, t) * (1f - SS(25f, 75f, t));
+            return 0.6f * big * airW * env * Mathf.Clamp01(30f * R / (dist + 1f));
+        }
+
         /// <summary>Screen flash and warm tint for the overlay, by distance, view direction and line of sight.</summary>
         public void GetScreenContribution(out float flashAmount, out float tintAmount)
         {
@@ -2783,11 +2798,17 @@ namespace BDNukes
             float reach = 10f * R * airW + 25f * R * hiW + 60f * R * vacW;
             // the eye (or camera) stops down after the first instants, so a megaton's seconds-long thermal pulse
             // reads as a blinding glare rather than seconds of solid white screen
-            float adapt = Mathf.Lerp(1f, 0.4f, SS(0.3f, 4f, t));
-            flashAmount = FlashIntensity(t) * adapt * Mathf.Clamp01(Mathf.Pow(reach / (d + 1f), Mathf.Lerp(1.2f, 0.8f, vacW))) * vis;
+            // looking straight at it, the flash is blinding: it whites the screen out and the glare lingers
+            float stare = SS(0.55f, 0.93f, facing);
+            float adapt = Mathf.Lerp(1f, Mathf.Lerp(0.4f, 0.8f, stare), SS(0.3f, 4f, t));
+            float reachK = Mathf.Clamp01(Mathf.Pow(reach / (d + 1f), Mathf.Lerp(1.2f, 0.8f, vacW)));
+            flashAmount = FlashIntensity(t) * adapt * reachK * vis;
+            flashAmount = Mathf.Clamp01(flashAmount * (1f + 2.4f * stare * reachK));
+            lastStare = stare * Mathf.Clamp01(1.5f * flashAmount) * reachK;
             if (airFx) tintAmount = 0.35f * airW * Mathf.Pow(Glow(t), 0.8f) * Mathf.Clamp01(15f * R / (d + 1f)) * vis;
             // bloom: a warm veil that outlasts the flash and reaches further, so a big blast seen from afar still blooms
             if (airFx) tintAmount = Mathf.Max(tintAmount, 0.22f * airW * Mathf.Exp(-t / (1.5f + 0.5f * Mathf.Sqrt(tauG))) * Mathf.Clamp01(40f * R / (d + 1f)) * vis);
+            lastSkyRed = SkyRedness(d);
             if (hiFx) tintAmount = Mathf.Max(tintAmount, 0.2f * hiW * HiGlow(t) * Mathf.Clamp01(15f * Rh / (d + 1f)) * vis);
         }
 

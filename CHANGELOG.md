@@ -1,6 +1,19 @@
 # Changelog
 
-## 2.0.1 - Unreleased
+## 2.0.1 - 2026-12-16
+
+### Added
+- **Tsunami**: a water burst now sends a steep-fronted bore that rides the leading edge of the wave train and stays tall at range, with a white breaking crest and a long dark back. The wave train is about 2x faster, ~45% taller and steeper, and its energy band is wider so tall waves lead well ahead of the plume. Water raised more than a few metres is drawn as solid, lit water instead of a barely visible shading overlay, so it actually stands up against the sky.
+- Underwater bursts now send the shock ring up to the surface (a pale roughened ring racing out), as air bursts already did.
+- **Flash**: looking straight at a blast whites the screen out (the flash is boosted and the screen-flash cap lifts to 100% while you stare, with a longer glare). Big airbursts temporarily turn the upper sky red (scales in from ~300 kt, full at tens of Mt, fades over about a minute).
+- Optional slow motion at the flash (effects only; setting in the window, on by default), a warm bloom that outlasts the flash, and a dust veil when the shock wave reaches the camera over bare ground.
+- Volumetric water bursts: the spray column, cauliflower head and base surge are volumetric (no more round sprite spheres).
+- Mun and airless-body debris rings use larger shards so they stay visible.
+- `tests/InGame`: a repeatable in-game blast matrix (five key weapons by default, land/air/water, four camera angles plus a sea-level wave camera, screenshots at the blast and +5/30/60/90 s, your own quality settings), documented in its README.
+
+### Fixed
+- The volumetric cloud's dust skirt and stem no longer show through terrain: the cloud now stops at a curvature-corrected height field of the real ground round the burst. This matters most with Parallax and other terrain that writes no depth.
+- Small-yield clouds no longer read as a white ball on a rust stick: a dusty, grey-tan head and a slimmer stem.
 
 ### Changed
 - **Volumetric Explosions**: BDNukes now draws the nukes and Volumetric Explosions draws everything else. Previously `auto` handed nukes to Volumetric Explosions. BDNukes switches off Volumetric Explosions' nuke switch while it owns the nukes; `volumetricExplosionsCompat = volumetric` still hands them back.

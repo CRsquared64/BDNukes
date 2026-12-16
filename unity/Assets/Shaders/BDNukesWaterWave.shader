@@ -170,7 +170,9 @@ Shader "BDNukes/WaterWave"
                 float3 V = normalize(toCam);
                 float3 flat = normalize(i.wflat);
                 float graze = saturate(1.0 - 5.0 * abs(dot(flat, V)));
-                float aBody = saturate(i.lift / 1.5) * graze * 0.9;
+                // water raised more than a few metres is drawn as solid, lit water whatever the angle (the game's flat ocean can't rise to meet it),
+                // and a crest seen edge-on hides the sea behind it from lower down
+                float aBody = max(smoothstep(1.0, 6.0, i.lift), saturate(i.lift / 1.5) * graze) * 0.93;
                 float3 nb = dot(n, V) < 0.0 ? -n : n;
                 float fres = 0.02 + 0.98 * pow(1.0 - saturate(dot(nb, V)), 5.0);
                 float3 Rb = reflect(-V, nb);

@@ -1,7 +1,7 @@
-using System;using System.IO;using System.Linq;using System.Reflection;using System.Collections;using UnityEngine;using UnityEngine.UI;
+using System;using System.IO;using System.Linq;using System.Reflection;using System.Collections;using System.Collections.Generic;using UnityEngine;using UnityEngine.UI;
 [DefaultExecutionOrder(30000)] public class Probe:MonoBehaviour {
 string dir;CelestialBody b;Vessel v;bool filming;Vector3d tgt;float camUp=30,look=1500;
-Vector3d? camWorld;double clat,clon,calt;bool camFree;float camE,camU,camLook; // free cam: relative to lat/lon/h target
+Vector3d? camWorld;double clat,clon,calt;bool camFree;float camE,camU,camLook,camN; // free cam: relative to lat/lon/h target
 public static void Run(){foreach(var p in FindObjectsOfType<MonoBehaviour>())if(p.GetType().Name=="Probe")Destroy(p.gameObject);new GameObject("ClaudeProbe").AddComponent<Probe>();}
 void Log(string s){File.AppendAllText(dir+"run.log",s+"\n");Debug.Log("[ClaudeTest] "+s);}
 void Snap(string s){ScreenCapture.CaptureScreenshot(dir+s+".png");Log("snap "+s+" t="+Planetarium.GetUniversalTime().ToString("F1"));}
@@ -14,7 +14,7 @@ string Dump(object o){return string.Join(" ",o.GetType().GetFields().Select(f=>f
 object Call(Type t,string s,params object[] a)=>t.GetMethod(s,SF).Invoke(null,a);
 IList Records=>(IList)T("NukeAftermath").GetField("Records",SF).GetValue(null);
 double Winter()=>Convert.ToDouble(Call(T("NukeAftermath"),"WinterStrength",b));
-void Free(double la,double lo,float east,float up,float lk){clat=la;clon=lo;calt=b.TerrainAltitude(la,lo,true);camE=east;camU=up;camLook=lk;camFree=true;filming=true;}
+void Free(double la,double lo,float east,float up,float lk,float north=0f){camN=north;clat=la;clon=lo;calt=System.Math.Max(0d,b.TerrainAltitude(la,lo,true));camE=east;camU=up;camLook=lk;camFree=true;filming=true;}
 Type NF=>AppDomain.CurrentDomain.GetAssemblies().SelectMany(x=>{try{return x.GetTypes();}catch{return new Type[0];}}).First(t=>t.FullName=="BDArmory.FX.NukeFX");
 void Nuke(double la,double lo,float h,float kt,float radius=3000f,bool seaRef=false){var m=NF.GetMethod("CreateExplosion",SF);var pos=(Vector3)b.GetWorldSurfacePosition(la,lo,seaRef?h:b.TerrainAltitude(la,lo,true)+h);
 var args=m.GetParameters().Select(p=>{switch(p.Name){case"position":return (object)pos;case"Yield":return kt;case"blastRadius":return radius;case"thermalShock":return 1f;case"sourceVesselName":case"sourceWeaponName":return "ClaudeTest";default:return p.ParameterType.IsValueType?Activator.CreateInstance(p.ParameterType):(p.ParameterType==typeof(string)?"":null);}}).ToArray();m.Invoke(null,args);Log("nuke "+kt+"kt at "+la.ToString("F3")+","+lo.ToString("F3")+" h="+h);}
@@ -136,11 +136,23 @@ foreach(string env in envs){
  Log("MATRIX "+env+" at lat="+bla.ToString("F2")+" lon="+blo.ToString("F2"));
  foreach(float kt in kts){
   Wipe();
-  float R=70f*Mathf.Pow(kt,0.4f);float H=Mathf.Min(4500f*Mathf.Pow(kt,0.25f)+1500f,90000f);float dist=Mathf.Max(1500f,1.0f*H);double la=bla,lo=blo+OffLon(bla,dist);
+  float R=70f*Mathf.Pow(kt,0.4f);float H=Mathf.Min(4500f*Mathf.Pow(kt,0.25f)+1500f,90000f);float dist=Mathf.Max(1500f,H*Mathf.Lerp(1f,2.4f,Mathf.Clamp01((Mathf.Log10(kt)-2f)/2.7f))); // the dust wall of a big yield swamps the frame, so stand further back
+  double la=bla,lo=blo+OffLon(bla,dist);
   camFree=false;filming=true;tgt=b.GetWorldSurfacePosition(la,lo,env=="water"?0:b.TerrainAltitude(la,lo,true));camUp=4f+0.9f*dist*dist/(2f*(float)b.Radius);look=0.5f*H-camUp*0.5f;
+  // several angles per blast, all on the free camera (it works anywhere): wide side-on, a close low one, a high aerial one
+  // looking down, and one from the north. name suffix: wide has none
+  var angles=new List<(string n,float e,float nn,float u,float lk)>{
+   ("",-dist,0f,camUp,look),
+   ("close",-0.45f*dist,0f,camUp*0.5f+25f,0.4f*H),
+   ("high",-0.7f*dist,0f,camUp+0.55f*H,0.25f*H),
+   ("north",0f,-0.9f*dist,camUp,look)};
+  // water only: a low camera a few km from the blast, sea level, looking along the surface: the wave train itself
+  if(env=="water")angles.Add(("wave",-Mathf.Clamp(6f*R,3000f,10000f),0f,60f,0.05f*H));
   float h=env=="land"?3f:env=="air"?Mathf.Max(800f,2.2f*R):-Mathf.Min(0.5f*R,300f);
   Nuke(la,lo,h,kt,3000f,env=="water");float t0=Time.realtimeSinceStartup;
-  foreach(float ts in new[]{1.5f,5f,30f,60f,90f}){while(Time.realtimeSinceStartup-t0<ts)yield return null;Snap("m-"+env+"-"+kt.ToString("0.##")+"kt-t"+(ts<2?"0":ts.ToString("0")));}
+  foreach(float ts in new[]{1.5f,5f,30f,60f,90f}){while(Time.realtimeSinceStartup-t0<ts)yield return null;
+   if(env=="water"){try{var ww=GameObject.Find("BDNukes_WaterWaves");if(ww==null)Log("  waves: no object");else{foreach(var mr in ww.GetComponentsInChildren<MeshRenderer>(true)){var mf=mr.GetComponent<MeshFilter>();var vs2=mf.sharedMesh.vertices;float mx=-1e9f,mn=1e9f;foreach(var q in vs2){if(q.y>mx)mx=q.y;if(q.y<mn)mn=q.y;}Log("  waves: "+mr.gameObject.name+" active="+mr.gameObject.activeInHierarchy+" enabled="+mr.enabled+" shader="+(mr.sharedMaterial!=null?mr.sharedMaterial.shader.name:"null")+" verts="+vs2.Length+" y["+mn.ToString("F1")+","+mx.ToString("F1")+"] queue="+(mr.sharedMaterial!=null?mr.sharedMaterial.renderQueue:0)+" layer="+mr.gameObject.layer);}}}catch(Exception e){Log("  waves diag: "+e.Message);}}
+   foreach(var an in angles){Free(la,lo,an.e,an.u,an.lk,an.nn);yield return null;yield return null;yield return new WaitForEndOfFrame();Snap("m-"+env+"-"+kt.ToString("0.##")+"kt-t"+(ts<2?"0":ts.ToString("0"))+(an.n==""?"":"-"+an.n));yield return null;}}
   yield return new WaitForSecondsRealtime(1.5f); // let the last screenshot finish before the scene is wiped
   Log("  "+env+" "+kt+"kt done dist="+dist.ToString("F0")+" h="+h.ToString("F0"));}
  Wipe();}
@@ -180,7 +192,7 @@ Log("unknown stage");
 void OnEnable(){Camera.onPreCull+=Cull;} void OnDisable(){Camera.onPreCull-=Cull;} void Cull(Camera cam){if(FlightCamera.fetch!=null && cam==FlightCamera.fetch.mainCamera) Aim();} void LateUpdate(){Aim();}
 void Aim(){if(!filming||FlightCamera.fetch==null||v==null)return;foreach(var c in FindObjectsOfType<Canvas>())if(c.renderMode!=RenderMode.WorldSpace)c.enabled=false;
 Vector3 pos,rot0;Vector3 up;Quaternion rot;
-if(camFree){var w=(Vector3)b.GetWorldSurfacePosition(clat,clon,calt);up=(w-(Vector3)b.position).normalized;var east=Vector3.Cross(b.transform.up,up).normalized;pos=w+east*camE+up*camU;rot=Quaternion.LookRotation(w+up*camLook-pos,up);}
+if(camFree){var w=(Vector3)b.GetWorldSurfacePosition(clat,clon,calt);up=(w-(Vector3)b.position).normalized;var east=Vector3.Cross(b.transform.up,up).normalized;var nrth=Vector3.Cross(up,east).normalized;pos=w+east*camE+nrth*camN+up*camU;rot=Quaternion.LookRotation(w+up*camLook-pos,up);}
 else{var vp=(Vector3)v.GetWorldPos3D();up=(vp-(Vector3)b.position).normalized;pos=vp+up*camUp;rot=Quaternion.LookRotation(((Vector3)tgt+up*look)-pos,up);}
 FlightCamera.fetch.transform.SetPositionAndRotation(pos,rot);FlightCamera.fetch.mainCamera.transform.SetPositionAndRotation(pos,rot);if(ScaledCamera.Instance!=null)ScaledCamera.Instance.transform.rotation=rot;}
 }

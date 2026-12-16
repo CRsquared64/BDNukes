@@ -27,7 +27,7 @@ OUT="$HERE/out/$(date +%Y%m%d-%H%M%S)"; mkdir -p "$OUT" "$KSP/ClaudeTest" "$KSP/
 LOG="$KSP/ClaudeTest/run.log"; : > "$LOG"
 
 build() { dotnet build "$HERE/$1/$1.csproj" -c Release -p:KSPDir="$KSP" -o "$HERE/obj-out/$1" 2>&1 | grep -E "error|Error\(s\)"; }
-build loader >/dev/null; build probe >/dev/null
+for proj in loader probe; do out=$(build $proj); echo "$out" | grep -q "error CS" && { echo "build of $proj failed:"; echo "$out" | head -5; exit 1; }; done
 cp "$HERE/obj-out/loader/ClaudeTest.dll" "$KSP/GameData/ClaudeTest/Plugins/"
 cp "$HERE/obj-out/probe/ClaudeProbe.dll" "$KSP/ClaudeTest/probe.dll"
 echo "$QUALITY" > "$KSP/ClaudeTest/quality.txt"

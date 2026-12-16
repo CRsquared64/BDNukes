@@ -353,23 +353,42 @@ namespace BDNukes
             shake = Quaternion.Euler(euler);
         }
 
+        Texture2D skyGrad;
+        // opaque at the top of the screen, fading out toward the horizon so the ground keeps its colour
+        static Texture2D MakeSkyGradient()
+        {
+            const int n = 64;
+            var t = new Texture2D(1, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            for (int y = 0; y < n; y++)
+            {
+                float v = 1f - (float)y / (n - 1);   // texture row 0 is the bottom of the screen
+                float a = Mathf.Clamp01((v - 0.12f) / 0.55f);
+                t.SetPixel(0, y, new Color(1f, 1f, 1f, a * a * (3f - 2f * a)));
+            }
+            t.Apply();
+            return t;
+        }
+
         void OnGUI()
         {
             if (Event.current.type != EventType.Repaint || active.Count == 0) return;
             // Overlapping flashes combine like stacked translucent layers (1 - product of (1 - f)), and the
             // total is capped so a salvo can't white the screen out for seconds on end.
-            float clear = 1f, tint = 0f;
+            float clear = 1f, tint = 0f, stare = 0f, skyRed = 0f;
             for (int i = 0; i < active.Count; i++)
             {
                 if (active[i] == null) continue;
                 active[i].GetScreenContribution(out float f, out float w);
                 clear *= 1f - Mathf.Clamp01(f);
                 tint = Mathf.Max(tint, w);
+                stare = Mathf.Max(stare, active[i].lastStare); skyRed = Mathf.Max(skyRed, active[i].lastSkyRed);
             }
             var s = NukeSettings.Current;
-            float flash = Mathf.Min(Mathf.Clamp01((1f - clear) * s.screenFlash), s.maxScreenFlash);
+            // the combined flash is capped so a salvo can't white the screen out for seconds, but staring at a blast can
+            float flash = Mathf.Min(Mathf.Clamp01((1f - clear) * s.screenFlash), Mathf.Lerp(s.maxScreenFlash, 1f, stare));
+            skyRed = Mathf.Clamp01(skyRed * s.screenTint);
             tint = Mathf.Clamp01(tint * s.screenTint);
-            if (flash < 0.003f && tint < 0.003f && veil < 0.003f) return;
+            if (flash < 0.003f && tint < 0.003f && veil < 0.003f && skyRed < 0.003f) return;
 
             GUI.depth = 1000;
             var rect = new Rect(0, 0, Screen.width, Screen.height);
@@ -378,6 +397,12 @@ namespace BDNukes
             {
                 GUI.color = new Color(veilCol.r, veilCol.g, veilCol.b, veil);
                 GUI.DrawTexture(rect, white);
+            }
+            if (skyRed > 0.003f)
+            {
+                if (skyGrad == null) skyGrad = MakeSkyGradient();
+                GUI.color = new Color(0.9f, 0.14f, 0.06f, skyRed);
+                GUI.DrawTexture(rect, skyGrad);
             }
             if (tint > 0.003f)
             {
