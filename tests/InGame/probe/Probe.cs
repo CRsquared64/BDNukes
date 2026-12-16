@@ -118,14 +118,18 @@ foreach(var t in new[]{3f,8f,20f,40f}){yield return new WaitForSecondsRealtime(t
 yield return Warp(1800);yield return new WaitForSecondsRealtime(2);Snap("162-ring-warp300");
 yield return Warp(1200);yield return new WaitForSecondsRealtime(2);Snap("163-ring-warp1200");yield return Warp(600);yield return new WaitForSecondsRealtime(2);Snap("164-ring-warp3600");foreach(var r in Records){var T=r.GetType();Log("  rec "+string.Join(" ",new[]{"kind","ut","endUT","W"}.Select(n=>n+"="+(T.GetField(n)!=null?T.GetField(n).GetValue(r):"?")).ToArray())+" now="+Planetarium.GetUniversalTime().ToString("F0"));}Log("DONE");yield break;}
 if(stage=="M"){ // every yield, one environment, a shot 90 s after each burst. matrix.txt: env;kt kt kt...
-SetOpt("chosen",true);SetOpt("enabled",true);{var NS=T("NukeSettings");var cur=NS.GetProperty("Current",SF)?.GetValue(null)??NS.GetField("Current",SF).GetValue(null);cur.GetType().GetField("blastAlert").SetValue(cur,false);cur.GetType().GetField("cinematicSlowMo").SetValue(cur,false);}string[] mp=File.ReadAllText(dir+"matrix.txt").Trim().Split(';');string env=mp[0];float[] kts=Array.ConvertAll(mp[1].Split(' '),float.Parse);
+SetOpt("chosen",true);SetOpt("enabled",true);{var NS=T("NukeSettings");var cur=NS.GetProperty("Current",SF)?.GetValue(null)??NS.GetField("Current",SF).GetValue(null);cur.GetType().GetField("blastAlert").SetValue(cur,false);cur.GetType().GetField("cinematicSlowMo").SetValue(cur,false);
+ // quality: "game" (default) keeps the player's own settings and adaptive quality; "full" forces full resolution, 128 steps, no adaptive drop
+ var ct=cur.GetType();if(File.Exists(dir+"quality.txt")&&File.ReadAllText(dir+"quality.txt").Trim()=="full"){ct.GetField("volumetricQuality").SetValue(cur,Enum.Parse(ct.GetField("volumetricQuality").FieldType,"Custom"));
+ ct.GetField("volumetricResolution").SetValue(cur,1);ct.GetField("volumetricSteps").SetValue(cur,128);ct.GetField("adaptivePerformance").SetValue(cur,false);}
+ Log("quality: "+ct.GetField("volumetricQuality").GetValue(cur)+" res="+ct.GetField("volumetricResolution").GetValue(cur)+" steps="+ct.GetField("volumetricSteps").GetValue(cur)+" adaptive="+ct.GetField("adaptivePerformance").GetValue(cur));}string[] mp=File.ReadAllText(dir+"matrix.txt").Trim().Split(';');string env=mp[0];float[] kts=Array.ConvertAll(mp[1].Split(' '),float.Parse);
 for(int k=0;k<40;k++){var up=((Vector3)v.GetWorldPos3D()-(Vector3)b.position).normalized;var sd=((Vector3)(Planetarium.fetch.Sun.position-b.position)).normalized;if(Vector3.Dot(up,sd)>0.5f)break;yield return Warp(900);}
 Log("MATRIX "+env+" sun dot="+Vector3.Dot(((Vector3)v.GetWorldPos3D()-(Vector3)b.position).normalized,((Vector3)(Planetarium.fetch.Sun.position-b.position)).normalized));
 foreach(float kt in kts){
  Records.Clear();try{Call(T("NukeCraters"),"ClearAll");}catch{}
  foreach(var o in FindObjectsOfType(T("NukeCinematic")))Destroy(((Component)o).gameObject);foreach(var o in FindObjectsOfType(T("NukeWaterWaves")))Destroy(((Component)o).gameObject);
  yield return new WaitForSecondsRealtime(2);
- float R=70f*Mathf.Pow(kt,0.4f);float H=Mathf.Min(4000f*Mathf.Pow(kt,0.25f),90000f);float dist=Mathf.Max(1500f,1.0f*H);double la=v.latitude,lo=v.longitude+OffLon(v.latitude,dist);
+ float R=70f*Mathf.Pow(kt,0.4f);float H=Mathf.Min(4500f*Mathf.Pow(kt,0.25f)+1500f,90000f);float dist=Mathf.Max(1500f,1.0f*H);double la=v.latitude,lo=v.longitude+OffLon(v.latitude,dist);
  camFree=false;filming=true;tgt=b.GetWorldSurfacePosition(la,lo,env=="water"?0:b.TerrainAltitude(la,lo,true));camUp=4f+0.9f*dist*dist/(2f*(float)b.Radius);look=0.5f*H-camUp*0.5f;   // rise above the curve of the world so the base of a far cloud shows
  
  float h=env=="land"?3f:env=="air"?Mathf.Max(800f,2.2f*R):-Mathf.Min(0.5f*R,300f);

@@ -3,7 +3,7 @@
 Repeatable check of every nuke in KSP: each distinct warhead yield (read from the part cfgs by `yields.sh`) is fired in the
 air, on land and in the water, and the cloud is photographed at the blast, +5, +30, +60 and +90 s from far enough away (and high enough above the horizon curve) to fit the whole
 cloud (distance = 1.0 x cloud height, height ~ 4 km x kt^0.25). Daylight is warped to first; the alert popup is hidden;
-aftermath records and craters are cleared between shots, so every shot is a single clean burst.
+clouds use the install's own quality settings (QUALITY=full forces full resolution, 128 steps, adaptive off); aftermath records and craters are cleared between shots, so every shot is a single clean burst.
 
     KSP_TEST_DIR=~/ksp-copy LAUNCH_CMD='steam -applaunch 220200' tests/InGame/run-matrix.sh
     tests/InGame/run-matrix.sh water -- 5000 50000      # only the water environment, only those yields

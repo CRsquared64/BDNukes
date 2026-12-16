@@ -11,6 +11,9 @@ set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 KSP="${KSP_TEST_DIR:?set KSP_TEST_DIR to a KSP copy}"
 LAUNCH_CMD="${LAUNCH_CMD:-steam -applaunch 220200}"
+STATUS_HOOK="${STATUS_HOOK:-}"   # optional command called with: flash | working | needs (e.g. status lights)
+hook() { [ -n "$STATUS_HOOK" ] && $STATUS_HOOK "$1" >/dev/null 2>&1; true; }
+QUALITY="${QUALITY:-game}"   # game = the install's own BDNukes settings (adaptive quality on); full = full resolution, 128 steps
 export PATH="$HOME/.dotnet:$PATH"
 ENVS=(); KTS=()
 while [ $# -gt 0 ]; do [ "$1" = "--" ] && { shift; KTS=("$@"); break; }; ENVS+=("$1"); shift; done
@@ -24,10 +27,12 @@ build() { dotnet build "$HERE/$1/$1.csproj" -c Release -p:KSPDir="$KSP" -o "$HER
 build loader >/dev/null; build probe >/dev/null
 cp "$HERE/obj-out/loader/ClaudeTest.dll" "$KSP/GameData/ClaudeTest/Plugins/"
 cp "$HERE/obj-out/probe/ClaudeProbe.dll" "$KSP/ClaudeTest/probe.dll"
+echo "$QUALITY" > "$KSP/ClaudeTest/quality.txt"
 cp "$HERE/saves/land.sfs" "$HERE/saves/ocean.sfs" "$KSP/saves/Claude-Test/"
 
 echo "yields (kt): ${KTS[*]}" | tee -a "$OUT/run.log"
 for env in "${ENVS[@]}"; do
+  hook flash; hook working
   save=land; [ "$env" = water ] && save=ocean
   cp "$KSP/saves/Claude-Test/$save.sfs" "$KSP/saves/Claude-Test/persistent.sfs"
   echo "$env;${KTS[*]}" > "$KSP/ClaudeTest/matrix.txt"
@@ -42,4 +47,5 @@ for env in "${ENVS[@]}"; do
 done
 mv "$KSP"/ClaudeTest/m-*.png "$OUT/" 2>/dev/null; cp "$LOG" "$OUT/run.log"
 python3 "$HERE/report.py" "$OUT" "$HERE/yields.sh"
+hook flash; hook needs
 echo "done: $OUT/index.html"
