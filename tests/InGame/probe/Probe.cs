@@ -1,0 +1,175 @@
+using System;using System.IO;using System.Linq;using System.Reflection;using System.Collections;using UnityEngine;using UnityEngine.UI;
+[DefaultExecutionOrder(30000)] public class Probe:MonoBehaviour {
+string dir;CelestialBody b;Vessel v;bool filming;Vector3d tgt;float camUp=30,look=1500;
+Vector3d? camWorld;double clat,clon,calt;bool camFree;float camE,camU,camLook; // free cam: relative to lat/lon/h target
+public static void Run(){foreach(var p in FindObjectsOfType<MonoBehaviour>())if(p.GetType().Name=="Probe")Destroy(p.gameObject);new GameObject("ClaudeProbe").AddComponent<Probe>();}
+void Log(string s){File.AppendAllText(dir+"run.log",s+"\n");Debug.Log("[ClaudeTest] "+s);}
+void Snap(string s){ScreenCapture.CaptureScreenshot(dir+s+".png");Log("snap "+s+" t="+Planetarium.GetUniversalTime().ToString("F1"));}
+Assembly A=>AppDomain.CurrentDomain.GetAssemblies().First(x=>x.GetName().Name=="BDNukes");
+Type T(string n)=>A.GetType("BDNukes."+n);
+const BindingFlags SF=BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public;
+object Opt(){return T("NukeAftermath").GetField("Options",SF).GetValue(null);}
+void SetOpt(string n,bool val){var o=Opt();o.GetType().GetField(n).SetValue(o,val);}
+string Dump(object o){return string.Join(" ",o.GetType().GetFields().Select(f=>f.Name+"="+f.GetValue(o)).ToArray());}
+object Call(Type t,string s,params object[] a)=>t.GetMethod(s,SF).Invoke(null,a);
+IList Records=>(IList)T("NukeAftermath").GetField("Records",SF).GetValue(null);
+double Winter()=>Convert.ToDouble(Call(T("NukeAftermath"),"WinterStrength",b));
+void Free(double la,double lo,float east,float up,float lk){clat=la;clon=lo;calt=b.TerrainAltitude(la,lo,true);camE=east;camU=up;camLook=lk;camFree=true;filming=true;}
+Type NF=>AppDomain.CurrentDomain.GetAssemblies().SelectMany(x=>{try{return x.GetTypes();}catch{return new Type[0];}}).First(t=>t.FullName=="BDArmory.FX.NukeFX");
+void Nuke(double la,double lo,float h,float kt,float radius=3000f,bool seaRef=false){var m=NF.GetMethod("CreateExplosion",SF);var pos=(Vector3)b.GetWorldSurfacePosition(la,lo,seaRef?h:b.TerrainAltitude(la,lo,true)+h);
+var args=m.GetParameters().Select(p=>{switch(p.Name){case"position":return (object)pos;case"Yield":return kt;case"blastRadius":return radius;case"thermalShock":return 1f;case"sourceVesselName":case"sourceWeaponName":return "ClaudeTest";default:return p.ParameterType.IsValueType?Activator.CreateInstance(p.ParameterType):(p.ParameterType==typeof(string)?"":null);}}).ToArray();m.Invoke(null,args);Log("nuke "+kt+"kt at "+la.ToString("F3")+","+lo.ToString("F3")+" h="+h);}
+double OffLon(double la,double meters)=>meters/(b.Radius*Math.Cos(la*Math.PI/180))*180/Math.PI;
+IEnumerator Warp(double seconds){double t0=Planetarium.GetUniversalTime();TimeWarp.fetch.WarpTo(t0+seconds);float w=Time.realtimeSinceStartup;while(Planetarium.GetUniversalTime()<t0+seconds-1&&Time.realtimeSinceStartup-w<60)yield return null;TimeWarp.SetRate(0,true);yield return new WaitForSecondsRealtime(1);Log("warped "+(Planetarium.GetUniversalTime()-t0).ToString("F0")+"s");}
+IEnumerator Start(){
+dir=KSPUtil.ApplicationRootPath+"ClaudeTest/";b=FlightGlobals.currentMainBody;v=FlightGlobals.ActiveVessel;
+string stage=File.Exists(dir+"stage.txt")?File.ReadAllText(dir+"stage.txt").Trim():"1";Log("=== stage "+stage+" body="+b.name);
+if(stage=="1"){yield return new WaitForSecondsRealtime(2);Snap("01-welcome");yield break;}
+GameEvents.onHideUI.Fire();
+if(stage=="3"){
+var ve3=AppDomain.CurrentDomain.GetAssemblies().First(x=>x.GetName().Name=="VolumetricExplosions");var st3=ve3.GetType("VolumetricExplosions.Settings");
+Log("VE.ArmoryNukes now="+st3.GetField("ArmoryNukes").GetValue(null)+" VE.CatchBDArmory="+st3.GetProperty("CatchBDArmory").GetValue(null,null));
+double la=v.latitude,lo=v.longitude+OffLon(v.latitude,800);Free(la,lo,-600,3,15);
+yield return new WaitForSecondsRealtime(2);Snap("04-conv-before");
+var ef=AppDomain.CurrentDomain.GetAssemblies().SelectMany(x=>{try{return x.GetTypes();}catch{return new Type[0];}}).First(t=>t.FullName=="BDArmory.FX.ExplosionFx");
+foreach(var mm in ef.GetMethods(BindingFlags.Static|BindingFlags.Public).Where(q=>q.Name=="CreateExplosion"))Log("EF.CreateExplosion("+string.Join(", ",mm.GetParameters().Select(p=>p.ParameterType.Name+" "+p.Name).ToArray())+")");
+var m3=ef.GetMethods(BindingFlags.Static|BindingFlags.Public).First(q=>q.Name=="CreateExplosion");
+var wp=(Vector3)b.GetWorldSurfacePosition(la,lo,calt+1);
+var a3=m3.GetParameters().Select(p=>{var n=p.Name.ToLower();if(p.ParameterType==typeof(Vector3))return (object)((n.Contains("pos"))?wp:((Vector3)wp-(Vector3)b.position).normalized);if(p.ParameterType==typeof(float))return (object)(n.Contains("tnt")||n.Contains("mass")?400f:(n.Contains("caliber")?100f:0f));if(p.ParameterType==typeof(string))return (object)"";if(p.ParameterType==typeof(bool))return (object)false;return p.ParameterType.IsValueType?Activator.CreateInstance(p.ParameterType):null;}).ToArray();
+try{m3.Invoke(null,a3);Log("conventional explosion fired");}catch(Exception e){Log("conv EXC "+e.InnerException);}
+foreach(var t in new[]{0.5f,1.5f,4f}){yield return new WaitForSecondsRealtime(t);Snap("05-conv-"+t);}
+Log("DONE");yield break;}
+if(stage=="4"){ // winter after the stage-2 style detonation on Kerbin
+Log("records="+Records.Count+" winter="+Winter());
+double la=v.latitude,lo=v.longitude+OffLon(v.latitude,6000);
+Free(la,lo,-5000,40,1500);yield return new WaitForSecondsRealtime(1);Snap("10-winter-t0");
+yield return Warp(120);Log("winter after 2min="+Winter());Snap("11-winter-2min");
+yield return Warp(600);Log("winter after 12min="+Winter());Snap("12-winter-12min");
+Free(la,lo,-5000,3000,-2500);yield return new WaitForSecondsRealtime(3);Snap("13-winter-above");
+Free(la,lo,-900,25,200);yield return new WaitForSecondsRealtime(3);Snap("14-winter-ground");
+Free(la,lo,-30,3,0);yield return new WaitForSecondsRealtime(3);Snap("15-snow-closeup");
+GamePersistence.SaveGame("persistent",HighLogic.SaveFolder,SaveMode.OVERWRITE);Log("saved winter");Log("DONE");yield break;}
+if(stage=="4b"){ // vessel-relative views of the established winter
+double la=v.latitude,lo=v.longitude+OffLon(v.latitude,6000);
+camFree=false;filming=true;tgt=b.GetWorldSurfacePosition(la,lo,b.TerrainAltitude(la,lo,true));
+camUp=3;look=400;yield return new WaitForSecondsRealtime(3);Snap("20-ground-view");
+camUp=5;look=-5;tgt=b.GetWorldSurfacePosition(v.latitude,v.longitude+OffLon(v.latitude,12),b.TerrainAltitude(v.latitude,v.longitude+OffLon(v.latitude,12),true));yield return new WaitForSecondsRealtime(3);Snap("21-snow-cover");
+tgt=b.GetWorldSurfacePosition(la,lo,b.TerrainAltitude(la,lo,true));camUp=900;look=0;yield return new WaitForSecondsRealtime(3);Snap("22-aerial-900m");
+camUp=2500;look=0;yield return new WaitForSecondsRealtime(3);Snap("23-above-deck-2500m");
+camUp=6000;yield return new WaitForSecondsRealtime(3);Snap("24-high-6000m");
+Log("DONE");yield break;}
+if(stage=="5a"){Log("reloading saved game");var g=GamePersistence.LoadGame("persistent",HighLogic.SaveFolder,true,false);HighLogic.CurrentGame=g;g.startScene=GameScenes.FLIGHT;FlightDriver.StartAndFocusVessel(g,0);yield break;}
+if(stage=="5b"){Log("after reload: records="+Records.Count+" winter="+Winter()+" opts: "+Dump(Opt()));double la=v.latitude,lo=v.longitude+OffLon(v.latitude,6000);camFree=false;filming=true;tgt=b.GetWorldSurfacePosition(la,lo,b.TerrainAltitude(la,lo,true));camUp=900;look=0;yield return new WaitForSecondsRealtime(6);Snap("30-reload-winter-aerial");camUp=3;look=400;yield return new WaitForSecondsRealtime(3);Snap("31-reload-winter-ground");Log("DONE");yield break;}
+if(stage=="6"){ // yield scaling of winter
+SetOpt("chosen",true);SetOpt("enabled",true);var am=T("NukeAftermath");
+double la0=v.latitude,lo0=v.longitude;var rnd=new System.Random(7);
+Action<float,float,int> burst=(kt,h,n)=>{for(int i=0;i<n;i++){double la=la0+(rnd.NextDouble()-.5)*0.06,lo=lo0+0.01+rnd.NextDouble()*0.06;var w=(Vector3)b.GetWorldSurfacePosition(la,lo,b.TerrainAltitude(la,lo,true)+h);Call(am,"Record",b,w,kt,0f);}};
+camFree=false;filming=true;tgt=b.GetWorldSurfacePosition(la0,lo0+0.04,b.TerrainAltitude(la0,lo0+0.04,true));camUp=3;look=700;
+var cases=new[]{new{n="1x1kt",kt=1f,h=5f,c=1},new{n="20x1kt",kt=1f,h=5f,c=20},new{n="1x10kt",kt=10f,h=10f,c=1},new{n="1x100kt",kt=100f,h=30f,c=1},new{n="1x1Mt",kt=1000f,h=30f,c=1},new{n="1x1Mt_airburst5km",kt=1000f,h=5000f,c=1},new{n="20x100kt",kt=100f,h=30f,c=20},new{n="100x10kt",kt=10f,h=10f,c=100},new{n="10x1Mt",kt=1000f,h=30f,c=10},new{n="1x5Mt",kt=5000f,h=60f,c=1},new{n="1x20Mt",kt=20000f,h=100f,c=1},new{n="1x50Mt",kt=50000f,h=200f,c=1},new{n="1x100Mt",kt=100000f,h=300f,c=1}};
+foreach(var c in cases){Records.Clear();burst(c.kt,c.h,c.c);int recs=Records.Count;yield return Warp(1300);Log("CASE "+c.n+" records="+recs+" winter="+Winter().ToString("F3"));
+if(c.n=="1x1Mt"||c.n=="20x100kt"||c.n=="100x10kt"||c.n=="1x50Mt"){yield return new WaitForSecondsRealtime(3);Snap("40-"+c.n);}}
+Records.Clear();Log("DONE");yield break;}
+if(stage=="7"){ // daylight visual comparison
+SetOpt("chosen",true);SetOpt("enabled",true);var am=T("NukeAftermath");double la0=v.latitude,lo0=v.longitude;var rnd=new System.Random(11);
+for(int k=0;k<40;k++){var up=((Vector3)v.GetWorldPos3D()-(Vector3)b.position).normalized;var sd=((Vector3)(Planetarium.fetch.Sun.position-b.position)).normalized;if(Vector3.Dot(up,sd)>0.55f)break;yield return Warp(900);}
+Log("sun elevation dot="+Vector3.Dot(((Vector3)v.GetWorldPos3D()-(Vector3)b.position).normalized,((Vector3)(Planetarium.fetch.Sun.position-b.position)).normalized));
+camFree=false;filming=true;tgt=b.GetWorldSurfacePosition(la0,lo0+0.04,b.TerrainAltitude(la0,lo0+0.04,true));camUp=3;look=350;
+Records.Clear();yield return new WaitForSecondsRealtime(3);Snap("50-baseline-clear");
+var cases=new[]{new{n="1x1Mt",kt=1000f,h=30f,c=1},new{n="20x100kt",kt=100f,h=30f,c=20},new{n="1x5Mt",kt=5000f,h=60f,c=1},new{n="1x50Mt",kt=50000f,h=200f,c=1}};
+foreach(var c in cases){Records.Clear();for(int i=0;i<c.c;i++){double la=la0+(rnd.NextDouble()-.5)*0.06,lo=lo0+0.01+rnd.NextDouble()*0.06;Call(am,"Record",b,(Vector3)b.GetWorldSurfacePosition(la,lo,b.TerrainAltitude(la,lo,true)+c.h),c.kt,0f);}
+foreach(var r in Records){var t=r.GetType();var f=t.GetField("ut");f.SetValue(r,(double)f.GetValue(r)-1500);var e=t.GetField("endUT");double ev=(double)e.GetValue(r);if(ev!=0)e.SetValue(r,ev-1500);}
+yield return new WaitForSecondsRealtime(4);Log("CASE "+c.n+" winter="+Winter().ToString("F3"));Snap("51-"+c.n+"-ground");camUp=400;look=-100;yield return new WaitForSecondsRealtime(2);Snap("52-"+c.n+"-aerial");camUp=3;look=350;}
+Records.Clear();Log("DONE");yield break;}
+if(stage.StartsWith("L:")){var pr=stage.Split(':');Log("loading "+pr[1]+"/"+pr[2]);HighLogic.SaveFolder=pr[1];var g=GamePersistence.LoadGame(pr[2],pr[1],true,false);HighLogic.CurrentGame=g;g.startScene=GameScenes.FLIGHT;int idx=0;if(pr.Length>3&&pr[3]!="")idx=Math.Max(0,g.flightState.protoVessels.FindIndex(p=>p.vesselName==pr[3]));FlightDriver.StartAndFocusVessel(g,idx);yield break;}
+if(stage=="8"){ // railgun aim, charge, beam
+var m=v.parts.SelectMany(p=>p.Modules.Cast<PartModule>()).FirstOrDefault(x=>x.GetType().Name=="ModuleNukeRailgun");if(m==null){Log("FAIL no railgun module");yield break;}
+var asm=m.GetType().Assembly;var tt=asm.GetType("BDNukes.StrikeTarget");object target=Activator.CreateInstance(tt);tt.GetField("body").SetValue(target,v.mainBody);tt.GetField("lat").SetValue(target,-0.0972d);tt.GetField("lon").SetValue(target,-74.5577d);tt.GetField("name").SetValue(target,"KSC");
+var aimer=asm.GetType("BDNukes.IStrikeAimer");var weapon=asm.GetType("BDNukes.IStrikeWeapon");
+GameEvents.onShowUI.Fire();foreach(var c in FindObjectsOfType<Canvas>())c.enabled=true;
+FlightCamera.fetch.SetTargetVessel(v);FlightCamera.fetch.SetDistance(60);TimeWarp.SetRate(0,true);
+Log("railgun on "+v.mainBody.name+" alt="+v.altitude.ToString("F0")+" state SAS="+v.ActionGroups[KSPActionGroup.SAS]);Snap("60-before-alignment");
+float t0=Time.realtimeSinceStartup,nl=0;var tw=(Vector3d)tt.GetProperty("World").GetValue(target);
+var aimAt=aimer.GetMethod("AimAt");var tw2=(Vector3d)tt.GetProperty("World").GetValue(target);while(true){aimAt.Invoke(m,new object[]{target});var mzt=m.part.FindModelTransform("muzzle");float ang=Vector3.Angle(mzt!=null?mzt.forward:m.part.transform.forward,(Vector3)((Vector3d)tt.GetProperty("World").GetValue(target)-(Vector3d)(mzt!=null?mzt.position:m.part.transform.position)));if(Time.realtimeSinceStartup>nl){nl=Time.realtimeSinceStartup+2;Log("  t+"+(Time.realtimeSinceStartup-t0).ToString("F0")+"s angle="+ang.ToString("F1")+" aligned="+(bool)aimer.GetProperty("Aiming").GetValue(m));}if((bool)aimer.GetProperty("Aiming").GetValue(m))break;if(Time.realtimeSinceStartup-t0>150){Log("FAIL aim timeout");break;}yield return null;}
+Log("Aiming property true after "+(Time.realtimeSinceStartup-t0).ToString("F1")+"s");
+var mz=m.part.FindModelTransform("muzzle");Log("muzzle transform "+(mz!=null));
+object[] reach={target,null,0d};bool ok=(bool)weapon.GetMethod("CanReach").Invoke(m,reach);Log("CanReach="+ok+" "+reach[1]);
+Snap("61-aligned");aimAt.Invoke(m,new object[]{target});yield return new WaitForSecondsRealtime(1);
+if(ok){object[] launch={target,null};weapon.GetMethod("Launch").Invoke(m,launch);Log("Launch: "+launch[1]);
+foreach(var t in new[]{0.3f,0.7f,1f,1f,1f,2f,4f}){yield return new WaitForSecondsRealtime(t);Snap("62-fire-"+Time.frameCount);}}
+Log("DONE");yield break;}
+if(stage=="9"){ // ocean burst: waves and spray
+SetOpt("chosen",true);SetOpt("enabled",true);Log("vessel "+v.situation+" alt="+v.altitude.ToString("F1"));
+double la=v.latitude,lo=v.longitude+OffLon(la,3500);Log("depth at burst="+b.TerrainAltitude(la,lo,true));
+camFree=false;filming=true;tgt=b.GetWorldSurfacePosition(la,lo,0);camUp=4;look=400;yield return new WaitForSecondsRealtime(2);Snap("70-sea-before");
+Nuke(la,lo,60,1000f,3000f);Log("records="+Records.Count+" kinds="+string.Join(",",Records.Cast<object>().Select(r=>(string)r.GetType().GetField("kind").GetValue(r)).ToArray()));
+foreach(var t in new[]{1f,3f,5f,8f,15f,25f}){yield return new WaitForSecondsRealtime(t==1f?1f:t-new[]{1f,3f,5f,8f,15f}[Array.IndexOf(new[]{1f,3f,5f,8f,15f,25f},t)-1]);Snap("71-sea-t"+t);}
+Log("sea level after (vessel alt)="+v.altitude.ToString("F2"));Log("DONE");yield break;}
+if(stage=="10"){ // airless world: debris ring
+SetOpt("chosen",true);SetOpt("enabled",true);Log("on "+b.name+" atmosphere="+b.atmosphere);
+double la=v.latitude,lo=v.longitude+OffLon(la,5000);camFree=false;filming=true;tgt=b.GetWorldSurfacePosition(la,lo,b.TerrainAltitude(la,lo,true));camUp=3;look=300;yield return new WaitForSecondsRealtime(2);Snap("80-mun-before");
+Nuke(la,lo,40,5000f,3000f);Log("records="+Records.Count+" kinds="+string.Join(",",Records.Cast<object>().Select(r=>(string)r.GetType().GetField("kind").GetValue(r)).ToArray()));
+foreach(var t in new[]{2f,6f}){yield return new WaitForSecondsRealtime(t);Snap("81-mun-t"+t);}
+int before=FlightGlobals.Vessels.Count;yield return Warp(1200);Log("vessels "+before+" -> "+FlightGlobals.Vessels.Count+" debris="+FlightGlobals.Vessels.Count(x=>x.vesselName!=null&&x.vesselName.ToLower().Contains("debris")));
+camUp=3;look=1500;yield return new WaitForSecondsRealtime(2);Snap("82-mun-ring-sky");camUp=2000;look=-300;yield return new WaitForSecondsRealtime(2);Snap("83-mun-aerial");Log("DONE");yield break;}
+if(stage=="16"){ // Mun ring from orbital altitude
+SetOpt("chosen",true);SetOpt("enabled",true);Log("on "+b.name);
+double la=v.latitude,lo=v.longitude;double lo2=lo+OffLon(la,3000);camFree=true;filming=true;clat=la;clon=lo;calt=18500;camE=-9000;camU=0;camLook=0;yield return new WaitForSecondsRealtime(2);Snap("160-ring-before");
+Nuke(la,lo2,40,5000f,3000f);
+foreach(var t in new[]{3f,8f,20f,40f}){yield return new WaitForSecondsRealtime(t);Snap("161-ring-t"+t);}
+yield return Warp(1800);yield return new WaitForSecondsRealtime(2);Snap("162-ring-warp300");
+yield return Warp(1200);yield return new WaitForSecondsRealtime(2);Snap("163-ring-warp1200");yield return Warp(600);yield return new WaitForSecondsRealtime(2);Snap("164-ring-warp3600");foreach(var r in Records){var T=r.GetType();Log("  rec "+string.Join(" ",new[]{"kind","ut","endUT","W"}.Select(n=>n+"="+(T.GetField(n)!=null?T.GetField(n).GetValue(r):"?")).ToArray())+" now="+Planetarium.GetUniversalTime().ToString("F0"));}Log("DONE");yield break;}
+if(stage=="M"){ // every yield, one environment, a shot 90 s after each burst. matrix.txt: env;kt kt kt...
+SetOpt("chosen",true);SetOpt("enabled",true);{var NS=T("NukeSettings");var cur=NS.GetProperty("Current",SF)?.GetValue(null)??NS.GetField("Current",SF).GetValue(null);cur.GetType().GetField("blastAlert").SetValue(cur,false);}string[] mp=File.ReadAllText(dir+"matrix.txt").Trim().Split(';');string env=mp[0];float[] kts=Array.ConvertAll(mp[1].Split(' '),float.Parse);
+for(int k=0;k<40;k++){var up=((Vector3)v.GetWorldPos3D()-(Vector3)b.position).normalized;var sd=((Vector3)(Planetarium.fetch.Sun.position-b.position)).normalized;if(Vector3.Dot(up,sd)>0.5f)break;yield return Warp(900);}
+Log("MATRIX "+env+" sun dot="+Vector3.Dot(((Vector3)v.GetWorldPos3D()-(Vector3)b.position).normalized,((Vector3)(Planetarium.fetch.Sun.position-b.position)).normalized));
+foreach(float kt in kts){
+ Records.Clear();try{Call(T("NukeCraters"),"ClearAll");}catch{}
+ foreach(var o in FindObjectsOfType(T("NukeCinematic")))Destroy(((Component)o).gameObject);foreach(var o in FindObjectsOfType(T("NukeWaterWaves")))Destroy(((Component)o).gameObject);
+ yield return new WaitForSecondsRealtime(2);
+ float R=70f*Mathf.Pow(kt,0.4f);float H=Mathf.Min(4000f*Mathf.Pow(kt,0.25f),90000f);float dist=Mathf.Max(1500f,1.0f*H);double la=v.latitude,lo=v.longitude+OffLon(v.latitude,dist);
+ camFree=false;filming=true;tgt=b.GetWorldSurfacePosition(la,lo,env=="water"?0:b.TerrainAltitude(la,lo,true));camUp=4f+0.9f*dist*dist/(2f*(float)b.Radius);look=0.5f*H-camUp*0.5f;   // rise above the curve of the world so the base of a far cloud shows
+ 
+ float h=env=="land"?3f:env=="air"?Mathf.Max(800f,2.2f*R):-Mathf.Min(0.5f*R,300f);
+ Nuke(la,lo,h,kt,3000f,env=="water");float t0=Time.realtimeSinceStartup;
+ foreach(float ts in new[]{1.5f,5f,30f,60f,90f}){while(Time.realtimeSinceStartup-t0<ts)yield return null;Snap("m-"+env+"-"+kt.ToString("0.##")+"kt-t"+(ts<2?"0":ts.ToString("0")));}
+ yield return new WaitForSecondsRealtime(1.5f);
+ Log("  "+env+" "+kt+"kt done dist="+dist.ToString("F0")+" h="+h.ToString("F0"));}
+Records.Clear();Log("MDONE "+env);yield break;}
+if(stage=="11"){ // crater scar + Fill in all craters
+SetOpt("chosen",true);SetOpt("enabled",true);double la=v.latitude,lo=v.longitude+OffLon(la,4000);double h0=b.TerrainAltitude(la,lo,true);
+camFree=false;filming=true;tgt=b.GetWorldSurfacePosition(la,lo,h0);camUp=250;look=0;yield return new WaitForSecondsRealtime(3);Snap("90-crater-before");
+Nuke(la,lo,3,2000f,3000f);yield return new WaitForSecondsRealtime(6);Log("terrain h before="+h0.ToString("F1")+" after="+b.TerrainAltitude(la,lo,true).ToString("F1"));Snap("91-crater-after");
+Log("craters status: "+Call(T("NukeCraters"),"Status"));
+int n=Convert.ToInt32(T("NukeCraters").GetField("Craters",SF)?.GetValue(null) is IList L?L.Count:-1);Log("crater list count="+n);
+Call(T("NukeCraters"),"ClearAll");yield return new WaitForSecondsRealtime(6);Log("after ClearAll terrain h="+b.TerrainAltitude(la,lo,true).ToString("F1")+" status: "+Call(T("NukeCraters"),"Status"));Snap("92-crater-filled");Log("DONE");yield break;}
+if(stage=="12"){ // camera easing on a 20 Mt blast
+SetOpt("chosen",true);SetOpt("enabled",true);GameEvents.onShowUI.Fire();filming=false;
+FlightCamera.fetch.SetTargetVessel(v);FlightCamera.fetch.SetDistance(80);yield return new WaitForSecondsRealtime(3);
+double la=v.latitude,lo=v.longitude+OffLon(v.latitude,6500);Log("camera distance before="+FlightCamera.fetch.Distance.ToString("F1")+" mode="+FlightCamera.fetch.mode);
+float t0=Time.realtimeSinceStartup;Nuke(la,lo,30,20000f,3000f);float nl=0;float prev=FlightCamera.fetch.Distance;float maxjump=0;
+while(Time.realtimeSinceStartup-t0<8){float d=FlightCamera.fetch.Distance;maxjump=Mathf.Max(maxjump,Mathf.Abs(d-prev));prev=d;if(Time.realtimeSinceStartup>nl){nl=Time.realtimeSinceStartup+0.25f;Log("  t="+(Time.realtimeSinceStartup-t0).ToString("F2")+" dist="+d.ToString("F0")+" pitch="+FlightCamera.fetch.camPitch.ToString("F2"));}yield return null;}
+Log("max single-frame distance change="+maxjump.ToString("F0")+" m");Snap("95-cam-20Mt-t8");yield return new WaitForSecondsRealtime(6);Snap("96-cam-20Mt-t14");Log("alive="+(v!=null&&!v.packed)+" dist="+FlightCamera.fetch.Distance.ToString("F0"));Log("DONE");yield break;}
+float waterH=File.Exists(dir+"wh.txt")?float.Parse(File.ReadAllText(dir+"wh.txt").Split(',')[0]):30f;float waterKt=File.Exists(dir+"wh.txt")?float.Parse(File.ReadAllText(dir+"wh.txt").Split(',')[1]):1000f;
+if(stage=="13"){ // water blast diagnostics
+SetOpt("chosen",true);SetOpt("enabled",true);GameEvents.onHideUI.Fire();
+double la=v.latitude,lo=v.longitude+OffLon(la,6000);camFree=false;filming=true;tgt=b.GetWorldSurfacePosition(la,lo,0);camUp=25;look=500;yield return new WaitForSecondsRealtime(2);Snap("100-before");
+Nuke(la,lo,waterH,waterKt,3000f,true);
+for(int k=0;k<6;k++){yield return new WaitForSecondsRealtime(k==0?1:2);
+ foreach(var w in FindObjectsOfType<MonoBehaviour>().Where(x=>x.GetType().Name=="NukeWaterWaves")){var t=w.GetType();Func<string,string> g=n=>{var f=t.GetField(n,BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public);return f==null?"?":Convert.ToString(f.GetValue(w));};Log("  waves component: waves="+g("waves")+" ring="+g("shockRing")+" A0="+g("A0")+" lambda="+g("lambda")+" cFront="+g("cFront")+" life="+g("life")+" rMax="+g("rMax")+" t="+g("t"));}
+ Snap("101-water5Mt-"+k);}
+Log("vessel alt now="+v.altitude.ToString("F1")+" situation="+v.situation);Log("DONE");yield break;}
+float waterH2=waterH;
+if(stage=="14"){ // tsunami arrival
+SetOpt("chosen",true);SetOpt("enabled",true);GameEvents.onHideUI.Fire();
+string[] wp=File.Exists(dir+"wd.txt")?File.ReadAllText(dir+"wd.txt").Trim().Split(','):new[]{"6000","12","300"};double la=v.latitude,lo=v.longitude+OffLon(la,double.Parse(wp[0]));camFree=false;filming=true;tgt=b.GetWorldSurfacePosition(la,lo,0);camUp=float.Parse(wp[1]);look=float.Parse(wp[2]);yield return new WaitForSecondsRealtime(2);
+Nuke(la,lo,waterH,waterKt,3000f,true);float t0=Time.realtimeSinceStartup;double minA=99,maxA=-99;int shot=0;float[] when=wp.Length>3?Array.ConvertAll(wp[3].Split(' '),float.Parse):new float[]{30,60,80,90,100,110,125,150};
+while(shot<when.Length){double a=v.altitude;if(a<minA)minA=a;if(a>maxA)maxA=a;if(Time.realtimeSinceStartup-t0>=when[shot]){Snap("110-tsunami-t"+when[shot]);Log("  t="+when[shot]+" vessel alt="+a.ToString("F1")+" range["+minA.ToString("F1")+","+maxA.ToString("F1")+"]");shot++;}yield return null;}
+Log("vessel altitude excursion: "+minA.ToString("F1")+" .. "+maxA.ToString("F1")+" m");Log("DONE");yield break;}
+Log("unknown stage");
+}
+void OnEnable(){Camera.onPreCull+=Cull;} void OnDisable(){Camera.onPreCull-=Cull;} void Cull(Camera cam){if(FlightCamera.fetch!=null && cam==FlightCamera.fetch.mainCamera) Aim();} void LateUpdate(){Aim();}
+void Aim(){if(!filming||FlightCamera.fetch==null||v==null)return;foreach(var c in FindObjectsOfType<Canvas>())if(c.renderMode!=RenderMode.WorldSpace)c.enabled=false;
+Vector3 pos,rot0;Vector3 up;Quaternion rot;
+if(camFree){var w=(Vector3)b.GetWorldSurfacePosition(clat,clon,calt);up=(w-(Vector3)b.position).normalized;var east=Vector3.Cross(b.transform.up,up).normalized;pos=w+east*camE+up*camU;rot=Quaternion.LookRotation(w+up*camLook-pos,up);}
+else{var vp=(Vector3)v.GetWorldPos3D();up=(vp-(Vector3)b.position).normalized;pos=vp+up*camUp;rot=Quaternion.LookRotation(((Vector3)tgt+up*look)-pos,up);}
+FlightCamera.fetch.transform.SetPositionAndRotation(pos,rot);FlightCamera.fetch.mainCamera.transform.SetPositionAndRotation(pos,rot);if(ScaledCamera.Instance!=null)ScaledCamera.Instance.transform.rotation=rot;}
+}
