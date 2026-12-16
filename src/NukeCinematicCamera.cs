@@ -194,6 +194,7 @@ namespace BDNukes
                         else if (savedTargetMode == FlightCamera.TargetMode.Vessel && savedVessel != null && savedVessel == av) fc.SetTargetVessel(savedVessel);
                         else if (savedTargetMode == FlightCamera.TargetMode.Transform && savedTarget != null) fc.SetTargetTransform(savedTarget);
                         else if (av != null) fc.SetTargetVessel(av);
+                        else keepPivot = true;   // no active vessel right now (the one we were filming died): keep the pivot alive
                         fc.SetDistance(Mathf.Clamp(savedDist, fc.minDistance, fc.maxDistance));
                         fc.camPitch = savedPitch;
                         fc.camHdg = savedHdg;
@@ -203,6 +204,13 @@ namespace BDNukes
                         // nothing retargeted it: don't leave the camera on a transform that's about to go
                         var av = FlightGlobals.ActiveVessel;
                         if (av != null) fc.SetTargetVessel(av);
+                        else keepPivot = true;   // the active vessel is gone (it died in the blast): hold the view until the game picks one
+                    }
+                    if (!restoreTarget)
+                    {
+                        // the framing distance of a big cloud is tens of km: never leave it on whatever vessel comes next
+                        fc.SetDistance(Mathf.Clamp(savedDist, fc.minDistance, fc.maxDistance));
+                        fc.camPitch = savedPitch;
                     }
                     // the orbit runs in free mode: hand back the player's camera mode either way (also when the
                     // vessel it was following has died and the camera fell back to the active one)
@@ -211,8 +219,43 @@ namespace BDNukes
                 catch (System.Exception e) { Debug.LogWarning("[BDNukes]: Cinematic camera couldn't restore the camera: " + e.Message); }
             }
             target = null;
+            if (keepPivot && pivot != null && fc != null && fc.Target == pivot.transform)
+            {
+                // the camera still hangs on this transform and there is no vessel to hand it to yet: destroying it would
+                // leave the view on nothing (it flew off into the distance). Held until a vessel exists.
+                orphanPivot = pivot;
+                pivot = null;
+                keepPivot = false;
+                return;
+            }
+            keepPivot = false;
             if (pivot != null) Destroy(pivot);
             pivot = null;
+        }
+
+        GameObject orphanPivot;
+        bool keepPivot;
+
+        /// <summary>Gives a held pivot's camera to the active vessel as soon as there is one.</summary>
+        void ReleaseOrphan()
+        {
+            if (orphanPivot == null) return;
+            var fc = FlightCamera.fetch;
+            var av = FlightGlobals.ActiveVessel;
+            if (fc == null) { Destroy(orphanPivot); orphanPivot = null; return; }
+            if (fc.Target != orphanPivot.transform) { Destroy(orphanPivot); orphanPivot = null; return; }   // someone else already took it
+            if (av == null) return;
+            try
+            {
+                fc.SetTargetVessel(av);
+                fc.maxDistance = savedMaxDist > 0f ? savedMaxDist : fc.maxDistance;
+                fc.SetDistance(Mathf.Clamp(savedDist, fc.minDistance, fc.maxDistance));
+                fc.camPitch = savedPitch;
+                fc.setModeImmediate(savedMode);
+            }
+            catch (System.Exception e) { Debug.LogWarning("[BDNukes]: Cinematic camera couldn't hand the view to the new vessel: " + e.Message); }
+            Destroy(orphanPivot);
+            orphanPivot = null;
         }
 
         bool PlayerTookControl()
@@ -240,6 +283,7 @@ namespace BDNukes
                 }
                 return;
             }
+            ReleaseOrphan();
             if (!active) return;
 
             var fc = FlightCamera.fetch;
