@@ -5,6 +5,7 @@
 Includes everything in 2.0.1 below.
 
 ### Added
+- **Settings presets.** Pick Cinematic, Performance or Realistic, then fine-tune optional sections with impact labels and individual resets.
 - **O.D.I.N. orbital defence.** A new *O.D.I.N. Defence Controller* part turns a craft with nuclear railguns into an orbital defence station. Armed, it watches for asteroids on a course for a world, slews a ready railgun onto the nearest one with a clear line and fires. Part menu: armed / standing down, threats only or every asteroid, range, and the charge per shot. A station that is far from the player keeps watch in the background and writes its recharge into the save.
 - **Asteroid panel** in the strike planner (railgun selected, *Asteroids* tab): every asteroid in line of sight with distance, size class and mass, threats in red with the world they will hit and when, blocked ones greyed out. *Map* focuses an asteroid in map view; picking one also sets it as the vessel target so it is marked on the map. *Watch the shot in map view* follows a far shot: the beam is paced to cross in about six seconds however far away, drawn as a bolt across scaled space, and the rock breaks up in a flash with a spray of fragments, then the camera hands back.
 - **Worlds heal.** The damage recorded on a world now halves every 20 Kerbin days (setting), so only enormous blasts, or a great many in a short time, push a world through the stages; a long war of small ones does not. Shattered moons stay shattered.
@@ -15,7 +16,7 @@ Includes everything in 2.0.1 below.
 - **Gigaton aftermath**: ground shock that rings round the planet, pressure-wave echoes with rumble and crack, and ejecta rain (glowing streaks in air, slow rock arcs on airless worlds).
 - **Nuclear Railgun** yields go up to 1 Tt (3 Gt, 10 Gt, 100 Gt and 1 Tt added).
 - **EMP Backup Circuit** part.
-- Settings window: *World damage* section (toggles, wreck-yield slider, a readout, *Test: +10% to this world*, *Test: blow up this moon*, *Watch the breakup*).
+- **Test scenarios** in the flight settings window. Try air, land and water bursts, fire a fitted railgun, add world damage, shatter a moon or spawn an asteroid. Slow, freeze or step the effects for screenshots.
 
 - **O.D.I.N. defence game (#34).** The controller can *ask first*: it stops time warp, opens an authorisation prompt (Fire / Hold) and, unanswered, fires on its own in the last minutes before impact (*Fire if unanswered*). Each station has a shot magazine (six shots, one more per game hour), kept in the background for stations out of range. *Defence drill* (part menu: small, medium or large rock) puts an asteroid on a 20-minute collision course with the world you orbit: stop it for funds and reputation (career), miss it and it hits the world and counts into the world-damage ledger.
 - **O.D.I.N. Trainer** craft (stock parts plus BDNukes), a tutorial section in the README, and `Ships/VAB` in the package (#35).
@@ -25,12 +26,14 @@ Includes everything in 2.0.1 below.
 - `tests/InGame/tools/flatcheck.py` screens screenshots for hard-edged slabs, long straight edges, solid black blobs and washed-out pink (#26).
 
 ### Changed
+- **World health** in settings, map view, the tracking station and alongside alerts now shows the damage stage, surface yield to the next stage, healing time and planet or moon limit.
 - **Flash brightness follows the inverse square of distance**, for the screen flash and for bursts seen from afar (thermal fluence against sunlight): blinding up close, a faint point far off.
 - The cinematic camera leaves crewed vessels and EVA kerbals alone unless "also when the vessel has crew aboard" is ticked (#7).
 - New setting *Pace far railgun shots*: a shot over 100 km takes about 6 s to cross so it can be watched; the beam is drawn along its whole length from orbit.
 
 ### Fixed
 - Space effects (railgun beam seen from the map, burst sprites, debris) are drawn from the view camera's pre-cull, so they no longer lag or slide while the camera moves (#27).
+- Settings now save all overrides, including radiation, fallout and blast physics, without rounding small values away.
 - The railgun beam drew as a huge flat wedge across the screen (its halo was 150 m wide at the muzzle). It is now thin at the muzzle and widens with distance.
 - Crack and lava textures are painted on a worker thread (they froze the game for 1-2 s per damage event), and the quarried ground uses small steps so it no longer pops when the terrain swaps detail levels.
 - Cracks, lava ribbons and the debris ring are drawn in each camera's pre-cull from its final pose, so they stay locked to the ground and planet while the camera moves (they lagged a frame and jumped).
