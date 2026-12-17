@@ -284,7 +284,7 @@ namespace BDNukes
                 {
                     float grain = 0.55f + 0.45f * (float)rng.NextDouble();
                     float stripe = 0.8f + 0.2f * Mathf.Sin(y * 1.7f + x * 0.013f);
-                    byte a = (byte)Mathf.Clamp(d * grain * stripe * 255f, 0f, 255f);
+                    byte a = (byte)Mathf.Clamp(Mathf.Sqrt(d) * grain * stripe * 305f, 0f, 255f);
                     Color c = f.baseColor * (0.8f + 0.4f * grain);
                     px[y * w + x] = new Color32((byte)Mathf.Min(255f, c.r * 255f * 1.4f), (byte)Mathf.Min(255f, c.g * 255f * 1.4f), (byte)Mathf.Min(255f, c.b * 255f * 1.4f), a);
                 }
@@ -377,7 +377,7 @@ namespace BDNukes
             {
                 var sh = FindShader("KSP/Particles/Alpha Blended", "Legacy Shaders/Particles/Alpha Blended", "Sprites/Default");
                 dustMat = new Material(sh) { hideFlags = HideFlags.HideAndDontSave, renderQueue = 3000 };
-                if (dustMat.HasProperty("_TintColor")) dustMat.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f));
+                if (dustMat.HasProperty("_TintColor")) dustMat.SetColor("_TintColor", new Color(0.72f, 0.72f, 0.72f, 0.72f));
             }
             if (glowMesh == null) { glowMesh = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; glowMesh.MarkDynamic(); }
         }
@@ -487,13 +487,21 @@ namespace BDNukes
                     }
                 }
 
-                // the rocks: all of them every frame while the breakup plays, half each frame afterwards
+                // At a system-wide distance individual rocks are subpixel. Give
+                // some a soft dust envelope until the continuous bands take over.
+                float distance = (cam.transform.position - parentS).magnitude;
+                float pixel = 2f * distance * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad * 0.5f) / 720f;
+                float haze = Mathf.Clamp01(pixel / moonRs * 12f - 0.5f) * (1f - (float)Smooth(tb / T2));
+                // A time-lapse can advance a sizeable fraction of an orbit per
+                // frame. Don't interleave positions from different epochs.
+                bool refresh = compressed || Time.captureFramerate > 0;
+
                 ringTick = (ringTick + 1) & 7;
                 frameParity = ringTick & 1;
                 for (int m = 0; m < 2; m++)
                 {
                     // once the ring has formed the rocks barely move on screen: each half is re-solved every 8th frame
-                    if (!compressed && (m != frameParity || (ringTick & 6) != 0)) { DrawMesh(f, m, parentS); continue; }
+                    if (!refresh && (m != frameParity || (ringTick & 6) != 0)) { DrawMesh(f, m, parentS); continue; }
                     var V = f.mv[m]; var C = f.mc[m];
                     int vi = 0;
                     float heatBase = Mathf.Exp(-(float)tb / 13f);
@@ -516,6 +524,8 @@ namespace BDNukes
                         Vector3 rs = frame * (Vector3)(rel * inv);                 // relative to the planet, scaled units
                         float along = Vector3.Dot(rs, L), sh = 1f;
                         if (along < 0f) sh = Mathf.Lerp(0.07f, 1f, (float)Smooth(((rs - L * along).magnitude / shadowR - 0.97f) / 0.08f));
+                        if (haze > 0f && (i & 3) == 0 && refresh)
+                            GlowQuad(parentS + rs, pixel * 2.8f, new Color(0.95f, 0.86f, 0.74f, 0.32f * haze * sh), right, up);
                         Rock(V, C, vi, parentS + rs, f.bx[i], f.by[i], f.bz[i], L, f.shade[i] * sh, f.baseColor, heatBase * f.hot[i] * sh);
                     }
                     DrawMesh(f, m, parentS);
@@ -535,7 +545,6 @@ namespace BDNukes
                         f.dustCol[k] = new Color(sh, sh, sh, dust);
                     }
                     f.dust.colors = f.dustCol;
-                    if (dustMat.HasProperty("_TintColor")) dustMat.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f));
                     dustMat.mainTexture = f.dustTex;
                     Graphics.DrawMesh(f.dust, M, dustMat, 10, null, 0, null, false, false);
                 }
