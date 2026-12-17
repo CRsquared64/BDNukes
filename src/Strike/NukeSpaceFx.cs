@@ -68,12 +68,16 @@ namespace BDNukes
             beams.Add(new BeamFx { body = body, from = fromRel, to = toRel, t0 = Time.realtimeSinceStartup, seconds = (float)Math.Max(0.3d, seconds) });
         }
 
+        // During offline capture the real time between physics steps includes
+        // JPEG encoding and disk I/O. Use the capture clock for the live tail.
+        static float LiveClock => Time.captureFramerate > 0 ? Time.time : Time.realtimeSinceStartup;
+
         /// <summary>The railgun reports where the beam head is each physics step.</summary>
         public static void BeamLive(CelestialBody body, Vector3d fromRel, Vector3d tipRel)
         {
             if (body == null) return;
             if (liveBeam == null || liveBeam.body != body) { liveBeam = new BeamFx { body = body, live = true }; beams.Add(liveBeam); }
-            liveBeam.from = fromRel; liveBeam.to = tipRel; liveBeam.lastLive = Time.realtimeSinceStartup;
+            liveBeam.from = fromRel; liveBeam.to = tipRel; liveBeam.lastLive = LiveClock;
         }
 
         // ---- the watch camera
@@ -136,7 +140,7 @@ namespace BDNukes
             for (int i = beams.Count - 1; i >= 0; i--)
             {
                 var b = beams[i];
-                bool dead = b.live ? now - b.lastLive > 0.6f : now - b.t0 > b.seconds + 1.2f;
+                bool dead = b.live ? LiveClock - b.lastLive > 0.6f : now - b.t0 > b.seconds + 1.2f;
                 if (dead) { if (ReferenceEquals(b, liveBeam)) liveBeam = null; beams.RemoveAt(i); }
             }
         }
@@ -162,7 +166,7 @@ namespace BDNukes
                 Vector3 a = ScaledSpace.LocalToScaledSpace(b.body.position + b.from), z = ScaledSpace.LocalToScaledSpace(b.body.position + b.to);
                 float p, fade = 1f;
                 Vector3 tail, tip;
-                if (b.live) { tip = z; tail = Vector3.Lerp(a, z, 0.82f); p = 1f; fade = Mathf.Clamp01(1f - (now - b.lastLive) / 0.6f); }
+                if (b.live) { tip = z; tail = Vector3.Lerp(a, z, 0.82f); p = 1f; fade = Mathf.Clamp01(1f - (LiveClock - b.lastLive) / 0.6f); }
                 else
                 {
                     float t = (now - b.t0) / b.seconds;

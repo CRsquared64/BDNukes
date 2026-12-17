@@ -47,7 +47,7 @@ namespace BDNukes
             var rb = go.AddComponent<RailgunBeam>();
             rb.body = body;
             rb.muzzleRel = rb.tipRel = muzzleRel;
-            rb.flickerSeed = Random.value * 100f;
+            rb.flickerSeed = Time.captureFramerate > 0 ? -Time.time * 40f : Random.value * 100f;
 
             rb.core = MakeLine(go, "core", BeamMaterial());
             rb.halo = MakeLine(go, "halo", BeamMaterial());
