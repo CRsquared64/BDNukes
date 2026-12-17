@@ -526,7 +526,7 @@ namespace BDNukes
         bool Toggle(string label, bool value, string cost)
         {
             GUILayout.BeginHorizontal();
-            bool result = GUILayout.Toggle(value, " " + label);
+            bool result = GUILayout.Toggle(value, " " + label, GUILayout.ExpandWidth(true));   // fills the row so the cost tag sits at its right edge, not over the label
             Tag(cost);
             GUILayout.EndHorizontal();
             return result;
