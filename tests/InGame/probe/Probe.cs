@@ -1,7 +1,7 @@
 using System;using System.IO;using System.Linq;using System.Reflection;using System.Collections;using System.Collections.Generic;using UnityEngine;using UnityEngine.UI;
 [DefaultExecutionOrder(30000)] public class Probe:MonoBehaviour {
 string dir;CelestialBody b;Vessel v;bool filming;Vector3d tgt;float camUp=30,look=1500;
-System.Action cineFn;System.Func<KeyValuePair<Vector3,Quaternion>> mapCam;Vector3d? camWorld;double clat,clon,calt;bool camFree;float camE,camU,camLook,camN; // free cam: relative to lat/lon/h target
+System.Action cineFn;Vector3d? camWorld;double clat,clon,calt;bool camFree;float camE,camU,camLook,camN; // free cam: relative to lat/lon/h target
 public static void Run(){foreach(var p in FindObjectsOfType<MonoBehaviour>())if(p.GetType().Name=="Probe")Destroy(p.gameObject);new GameObject("ClaudeProbe").AddComponent<Probe>();}
 void Log(string s){File.AppendAllText(dir+"run.log",s+"\n");Debug.Log("[ClaudeTest] "+s);}
 void Snap(string s){try{var fb=A.GetType("BDNukes.NukeFrameBudget");fb?.GetField("IgnoreUntil")?.SetValue(null,Time.realtimeSinceStartup+0.75f);}catch{}ScreenCapture.CaptureScreenshot(dir+s+".png");Log("snap "+s+" t="+Planetarium.GetUniversalTime().ToString("F1"));}
@@ -426,6 +426,7 @@ SetOpt("chosen",true);SetOpt("enabled",true);
 var curT=T("NukeSettings").GetProperty("Current",SF)!=null?T("NukeSettings").GetProperty("Current",SF).GetValue(null,null):T("NukeSettings").GetField("Current",SF).GetValue(null);
 curT.GetType().GetField("showRadiationWaves").SetValue(curT,false);curT.GetType().GetField("showRadiationOverlays").SetValue(curT,false);curT.GetType().GetField("showRadiationBelts").SetValue(curT,false);
 curT.GetType().GetField("worldDamage").SetValue(curT,true);curT.GetType().GetField("paceFarShots").SetValue(curT,true);curT.GetType().GetField("blastAlert").SetValue(curT,false);
+curT.GetType().GetField("directorMode").SetValue(curT,false);curT.GetType().GetField("persistentClouds").SetValue(curT,false);
 var gunT=v.parts.SelectMany(p=>p.Modules.Cast<PartModule>()).FirstOrDefault(x=>x.GetType().Name=="ModuleNukeRailgun");if(gunT==null){Log("FAIL no railgun");yield break;}
 var asmT=gunT.GetType().Assembly;var ttT=asmT.GetType("BDNukes.StrikeTarget");var aimerT=asmT.GetType("BDNukes.IStrikeAimer");var weaponT=asmT.GetType("BDNukes.IStrikeWeapon");
 var yfT=gunT.GetType().GetField("yieldOverrideKt",BindingFlags.NonPublic|BindingFlags.Instance);
@@ -440,51 +441,166 @@ var aimAtT=aimerT.GetMethod("AimAt");float aw=Time.realtimeSinceStartup;
 while(true){aimAtT.Invoke(gunT,new object[]{tgtT});if((bool)aimerT.GetProperty("Aiming").GetValue(gunT,null))break;if(Time.realtimeSinceStartup-aw>150){Log("aim timeout");break;}yield return null;}
 var mzT=gunT.part.FindModelTransform("muzzle");if(mzT==null)mzT=gunT.part.transform;
 System.IO.Directory.CreateDirectory(dir+"trailer");Time.captureFramerate=30;int fr=0;float cu=0f;
-Func<Vector3> UpV=()=>((Vector3)v.GetWorldPos3D()-(Vector3)b.position).normalized;
-Func<Vector3> Dir=()=>((Vector3)(mun.position-(Vector3d)mzT.position)).normalized;
-Action<Vector3,Quaternion> SetCam=(pos,rot)=>{FlightCamera.fetch.transform.SetPositionAndRotation(pos,rot);FlightCamera.fetch.mainCamera.transform.SetPositionAndRotation(pos,rot);if(ScaledCamera.Instance!=null)ScaledCamera.Instance.transform.rotation=rot;};
-var pcT=PlanetariumCamera.fetch;float R=(float)mun.Radius*(float)ScaledSpace.InverseScaleFactor;float KR=(float)kerb.Radius*(float)ScaledSpace.InverseScaleFactor;float sma=(float)mun.orbit.semiMajorAxis*(float)ScaledSpace.InverseScaleFactor;
-var dbgT=T("NukeMoonDebris");var tryFocus=dbgT.GetMethod("TryFocus",SF);
-Func<Vector3?> followMun=()=>{var a=new object[]{mun,null};if((bool)tryFocus.Invoke(null,a))return (Vector3)a[1];return null;};
-Action hideLines=()=>{foreach(var vv in FlightGlobals.Vessels)try{vv.orbitRenderer.drawMode=OrbitRenderer.DrawMode.OFF;}catch{}foreach(var bb in FlightGlobals.Bodies)try{bb.orbitDriver.Renderer.drawMode=OrbitRenderer.DrawMode.OFF;}catch{}};
-Func<float,float,float> L=(a,c)=>Mathf.Lerp(a,c,Mathf.SmoothStep(0f,1f,cu));
-int utFrom=345;
-IEnumerator Seg(int n,Action each,int warm=0){for(int w=0;w<warm;w++){cu=0f;hideLines();each();yield return null;}for(int i=0;i<n;i++){cu=n>1?(float)i/(n-1):1f;
- if(fr==20){object[] lau={tgtT,null};yfT.SetValue(gunT,1e9f);weaponT.GetMethod("Launch").Invoke(gunT,lau);Log("Launch: "+lau[1]);}
- if(fr>=utFrom){double rate=fr<640?4.0:fr<710?Mathf.Lerp(4f,150000f,Mathf.Pow((fr-640)/70f,2f)):Mathf.Lerp(150000f,420000f,(fr-710)/110f);Planetarium.SetUniversalTime(Planetarium.GetUniversalTime()+(rate-1.0)/30.0);}
- hideLines();each();if(fr%30==0){try{var sc=ScaledCamera.Instance.cam;var vp=sc.WorldToViewportPoint(ScaledSpace.LocalToScaledSpace(mun.position));Log("  f"+fr+" mun viewport="+vp.x.ToString("F2")+","+vp.y.ToString("F2")+" z="+(vp.z>0?"front":"behind")+" fov="+sc.fieldOfView.ToString("F1"));}catch{}}yield return new WaitForEndOfFrame();var tx=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(dir+"trailer/f"+fr.ToString("D4")+".jpg",tx.EncodeToJPG(93));Destroy(tx);fr++;}}
-// A: the station, charging (lit side)
-cineFn=()=>{var up=UpV();var c=(Vector3)v.GetWorldPos3D();var sd=((Vector3)(Planetarium.fetch.Sun.position-(Vector3d)c)).normalized;var side=Vector3.Cross(up,sd).normalized;float a=L(-1.0f,1.0f);var pos=c+(sd*Mathf.Cos(a)+side*Mathf.Sin(a))*L(46f,30f)+up*L(8f,18f);SetCam(pos,Quaternion.LookRotation(c-pos+up*2f,up));};
-yield return Seg(100,()=>{},15);
-// B: over the muzzle, the beam leaves
-cineFn=()=>{var up=UpV();var m=(Vector3)mzT.position;var d=Dir();var side=Vector3.Cross(up,d).normalized;var pos=m-d*L(48f,24f)+up*L(14f,7f)+side*L(16f,9f);SetCam(pos,Quaternion.LookRotation(m+d*700f-pos,up));};
-yield return Seg(90,()=>{},8);
-// C: fly along the beam with its head to the Mun and watch it blow up (the map camera, placed by hand in scaled space)
-cineFn=null;MapView.EnterMapView();yield return null;try{PlanetariumCamera.Camera.cullingMask=1<<10;}catch{}
-Vector3 muzzle0=(Vector3)mzT.position;Vector3d muzzleW=(Vector3d)muzzle0;int beamStart=80;
-Func<Vector3> SC=()=>ScaledSpace.LocalToScaledSpace(mun.position);
-mapCam=()=>{Vector3 m0=ScaledSpace.LocalToScaledSpace(muzzleW+ (v.GetWorldPos3D()-muzzleW)*0.0);Vector3 m1=SC();Vector3 dd=(m1-m0).normalized;float dist=(m1-m0).magnitude;float sTip=Mathf.Clamp01((fr-beamStart)/180f);
- Vector3 tip=m0+dd*dist*sTip;Vector3 up=Vector3.Cross(Vector3.Cross(dd,Vector3.up).normalized,dd).normalized;if(up.sqrMagnitude<0.5f)up=Vector3.up;Vector3 side=Vector3.Cross(up,dd).normalized;
- Vector3 sunS=ScaledSpace.LocalToScaledSpace(Planetarium.fetch.Sun.position);Vector3 sdir=(sunS-m1).normalized;Vector3 lat=Vector3.ProjectOnPlane(sdir,dd).normalized;float sA=Mathf.SmoothStep(0.4f,1f,sTip),post=Mathf.SmoothStep(0f,1f,Mathf.Clamp01((fr-(beamStart+180))/170f));float back=Mathf.Lerp(Mathf.Lerp(R*5.0f,R*3.0f,sA),R*9f,post);float latD=Mathf.Lerp(Mathf.Lerp(3.5f,2.2f,sA),6f,post);Vector3 pos=tip-dd*back+up*R*0.5f+lat*R*latD;   // close in as the beam lands so the Mun fills the frame, then ease back as the pieces fly
- Vector3 look=sTip<1f?Vector3.Lerp(tip+dd*R*6f,SC(),Mathf.SmoothStep(0.55f,1f,sTip)):SC();var f=followMun();if(f.HasValue&&fr>beamStart+190)look=f.Value;
- return new KeyValuePair<Vector3,Quaternion>(pos,Quaternion.LookRotation(look-pos,up));};
-yield return Seg(300,()=>{},4);
-// D: cut to the station's view of the Mun as it is destroyed (a long lens from the muzzle)
-mapCam=null;MapView.ExitMapView();yield return null;yield return null;
-cineFn=()=>{var up=UpV();var m=(Vector3)mzT.position;var d=Dir();var side=Vector3.Cross(up,d).normalized;var pos=m-d*L(24f,14f)+up*L(9f,4f)+side*L(11f,6f);
- Vector3 sp=ScaledSpace.LocalToScaledSpace((Vector3d)pos);var f=followMun();Vector3 lookDir=f.HasValue?(f.Value-sp).normalized:d;
- float fov=L(11f,6f);FlightCamera.fetch.mainCamera.fieldOfView=fov;if(ScaledCamera.Instance!=null)ScaledCamera.Instance.cam.fieldOfView=fov;
- SetCam(pos,Quaternion.LookRotation(lookDir,up));};
-yield return Seg(130,()=>{},6);
-// the ring (the map camera, Kerbin in the middle)
-cineFn=null;FlightCamera.fetch.mainCamera.fieldOfView=60f;if(ScaledCamera.Instance!=null)ScaledCamera.Instance.cam.fieldOfView=60f;
-MapView.EnterMapView();yield return null;try{PlanetariumCamera.Camera.cullingMask=1<<10;}catch{}pcT.SetTarget(kerb.MapObject);
-yield return Seg(150,()=>{pcT.SetDistance(Mathf.Clamp(L(sma*2.2f,sma*1.5f),pcT.minDistance,pcT.maxDistance));pcT.camHdg=L(0.8f,2.2f);pcT.camPitch=L(0.3f,0.16f);},40);
-Time.captureFramerate=0;Log("TRAILER frames="+fr);Log("DONE");yield break;}
+// Edit points are first included frames. The only warm-up precedes frame zero.
+const int LaunchFrame=60, Ignition=LaunchFrame+60, Contact=Ignition+180, Break=Contact+75;
+const int ShoulderCut=105, BeamCut=165, ReturnCut=465, DriftRamp=540, WideCut=630, Spread=690, Hold=810, End=900;
+const int BreakupSeed=210071;
+const float EstablishFar=41f, EstablishNear=34f, ShoulderBack=48f, ReturnBack=168f;
+const float ArrivalBack=3.25f, ArrivalSide=1.85f, ArrivalFov=44f, BurstPullback=1.58f;
+const float ReturnFov=5.6f, EndFov=10.5f, WideDistance=3.15f, WidePitch=22f, WideFov=29f;
+float Ease(float x)=>Mathf.SmoothStep(0f,1f,Mathf.Clamp01(x));
+float L(float a,float z)=>Mathf.Lerp(a,z,Ease(cu));
+Vector3 UpV()=>((Vector3)(v.GetWorldPos3D()-kerb.position)).normalized;
+Vector3 Dir()=>((Vector3)(mun.position-(Vector3d)mzT.position)).normalized;
+Vector3 SunDir()=>((Vector3)(Planetarium.fetch.Sun.position-kerb.position)).normalized;
+Vector3 SC()=>ScaledSpace.LocalToScaledSpace(mun.position);
+float R=(float)(mun.Radius*ScaledSpace.InverseScaleFactor), sma=(float)(mun.orbit.semiMajorAxis*ScaledSpace.InverseScaleFactor);
+var tryFocus=T("NukeMoonDebris").GetMethod("TryFocus",SF);
+Vector3 Focus(){
+ var args=new object[]{mun,null};
+ return (bool)tryFocus.Invoke(null,args)?(Vector3)args[1]:SC();
+}
+var fcT=FlightCamera.fetch;
+var scaledT=ScaledCamera.Instance.cam;
+var localT=fcT.cameras.Concat(new[]{fcT.mainCamera}).Where(x=>x!=null&&x!=scaledT).Distinct().ToArray();
+var masksT=localT.Select(x=>x.cullingMask).ToArray();
+var fovsT=localT.Select(x=>x.fieldOfView).ToArray();
+float scaledFov=scaledT.fieldOfView;
+void Lens(float fov,bool remote){
+ for(int j=0;j<localT.Length;j++){
+  localT[j].cullingMask=remote?0:masksT[j];
+  localT[j].fieldOfView=fov;
+ }
+ scaledT.fieldOfView=fov;
+}
+void LocalPose(Vector3 pos,Quaternion rot,float fov){
+ Lens(fov,false);
+ fcT.transform.SetPositionAndRotation(pos,rot);
+ fcT.mainCamera.transform.SetPositionAndRotation(pos,rot);
+ scaledT.transform.SetPositionAndRotation(ScaledSpace.LocalToScaledSpace((Vector3d)pos),rot);
+}
+void FarPose(Vector3 pos,Quaternion rot,float fov){
+ // Keep the vessel and the physics camera local. Only the far flight pass
+ // moves along the light path. No planetarium, orbit icons or map transition.
+ Lens(fov,true);
+ fcT.transform.rotation=rot;
+ fcT.mainCamera.transform.rotation=rot;
+ scaledT.transform.SetPositionAndRotation(pos,rot);
+}
+
+double Rate(int frame){
+ if(frame<WideCut)return Mathf.Lerp(1f,4f,Ease((frame-DriftRamp)/60f));
+ if(frame<Spread)return Mathf.Lerp(4f,35000f,Ease((frame-WideCut)/(float)(Spread-WideCut)));
+ if(frame>=Hold)return 1d;
+ float x=(frame-Spread)/(float)(Hold-Spread);
+ return Mathf.Lerp(35000f,1f,x)+480000d*Math.Pow(Math.Sin(Math.PI*x),2);
+}
+IEnumerator Seg(int n,Action each,int warm=0){for(int w=0;w<warm;w++){cu=0f;hideLinesNow();each();yield return null;}for(int i=0;i<n;i++){cu=n>1?(float)i/(n-1):1f;
+ if(fr==LaunchFrame){object[] lau={tgtT,null};yfT.SetValue(gunT,1e9f);weaponT.GetMethod("Launch").Invoke(gunT,lau);Log("Launch: "+lau[1]);}
+ if(fr>=DriftRamp){double rate=Rate(fr);Planetarium.SetUniversalTime(Planetarium.GetUniversalTime()+(rate-1.0)/30.0);}
+ hideLinesNow();each();if(fr%30==0){try{var sc=ScaledCamera.Instance.cam;var vp=sc.WorldToViewportPoint(ScaledSpace.LocalToScaledSpace(mun.position));Log("  f"+fr+" mun viewport="+vp.x.ToString("F2")+","+vp.y.ToString("F2")+" z="+(vp.z>0?"front":"behind")+" fov="+sc.fieldOfView.ToString("F1"));}catch{}}yield return new WaitForEndOfFrame();var tx=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(dir+"trailer/f"+fr.ToString("D4")+".jpg",tx.EncodeToJPG(93));Destroy(tx);fr++;}}
+// A. Hold the bright side against Kerbin. Let the muzzle, not a camera orbit,
+// supply the motion. Add a small white core just clear of the barrel lip.
+var flareT=new Mesh();
+flareT.vertices=new[]{new Vector3(-1,-1,0),new Vector3(1,-1,0),new Vector3(1,1,0),new Vector3(-1,1,0)};
+flareT.uv=new[]{Vector2.zero,Vector2.right,Vector2.one,Vector2.up};
+flareT.triangles=new[]{0,2,1,0,3,2};
+var glowT=T("NukeAssets").GetField("Glow",SF);
+void Charge(){
+ if(fr<LaunchFrame||fr>=Ignition+5)return;
+ float u=Ease((fr-LaunchFrame)/(float)(Ignition-LaunchFrame))*Mathf.Clamp01((Ignition+5-fr)/5f);
+ var mat=(Material)glowT.GetValue(null);
+ if(mat==null)return;
+ var col=new Color(0.48f,0.8f,1f,u);
+ flareT.colors=new[]{col,col,col,col};
+ Vector3 nose=mzT.position+Dir()*0.65f;
+ Graphics.DrawMesh(flareT,Matrix4x4.TRS(nose,fcT.mainCamera.transform.rotation,Vector3.one*(1f+u*5f)),mat,0,fcT.mainCamera,0,null,false,false);
+}
+var getRecord=T("NukeWorldDamage").GetMethod("TryGet",SF);
+var recordArgs=new object[]{mun.bodyName,null};
+bool seeded=false;
+void FlightPose(){
+ Vector3 up=UpV(), c=(Vector3)v.GetWorldPos3D(), m=mzT.position, d=Dir();
+ if(fr<ShoulderCut){
+  Vector3 sd=SunDir(), tangent=Vector3.Cross(up,sd).normalized;
+  Vector3 pos=c+(sd+tangent*L(-0.32f,0.06f)).normalized*L(EstablishFar,EstablishNear)+up*L(10f,12f);
+  LocalPose(pos,Quaternion.LookRotation(c-pos+up*2f,up),55f);
+ }else if(fr<BeamCut){
+  Vector3 side=Vector3.Cross(up,d).normalized;
+  Vector3 pos=m-d*L(ShoulderBack,42f)+up*L(12f,10f)+side*L(17f,15f);
+  LocalPose(pos,Quaternion.LookRotation(m+d*180f-pos,up),56f);
+ }else if(fr<ReturnCut){
+  if(!seeded&&(bool)getRecord.Invoke(null,recordArgs)){
+   var record=recordArgs[1];
+   record.GetType().GetField("seed").SetValue(record,BreakupSeed);
+   seeded=true;
+   Log("TRAILER hit f"+fr+" seed="+BreakupSeed);
+  }
+  // C. A translating eye offset toward the day side. Screen right is
+  // sunward so the beam still runs from bottom left toward the Mun.
+  Vector3 side=Vector3.ProjectOnPlane(SunDir(),d).normalized;
+  if(side.sqrMagnitude<0.5f)side=Vector3.Cross(up,d).normalized;
+  Vector3 north=Vector3.Cross(d,side).normalized;
+  Vector3 focus=seeded?Focus():SC();
+  float range=(SC()-(Vector3)ScaledSpace.LocalToScaledSpace((Vector3d)m)).magnitude/R-1f;
+  float left=seeded?0f:range*Mathf.Clamp01((Contact-fr)/(float)(Contact-Ignition));
+  float cruise=Ease(left/16f);
+  // At cruise the eye travels at beam speed. Ease the last radius
+  // to rest without pitching the head back out of the left edge.
+  float back=ArrivalBack+left*(1f-Mathf.Exp(-left/1.2f))+2f*cruise;
+  float lateral=ArrivalSide+0.64f*cruise-0.38f*(1f-cruise)*Ease(left/4f);
+  float pull=Mathf.Lerp(1f,BurstPullback,Ease((fr-Break)/(float)(ReturnCut-Break)));
+  Vector3 offset=-d*back+(side+north*0.20f)*lateral;
+  Vector3 pos=focus+offset*(R*pull);
+  Vector3 look=focus-pos-side*(offset.magnitude*R*0.12f*Ease(left/7f));
+  FarPose(pos,Quaternion.LookRotation(look,north),ArrivalFov);
+ }else if(fr<WideCut){
+  // D. Same action, no warm-up or time jump. Frame both a foreground
+  // station and the drifting centre with a long lens. Compensate the dolly
+  // for the widening lens so the hardware stays on the left third.
+  Vector3 aim=(Focus()-ScaledSpace.LocalToScaledSpace((Vector3d)c)).normalized;
+  Vector3 side=Vector3.Cross(up,aim).normalized;
+  float fov=L(ReturnFov,EndFov);
+  float back=ReturnBack*Mathf.Tan(ReturnFov*0.5f*Mathf.Deg2Rad)/Mathf.Tan(fov*0.5f*Mathf.Deg2Rad);
+  Vector3 pos=c-aim*back+side*11.8f+up*3.2f;
+  Vector3 look=aim-side*(0.40f*Mathf.Tan(fov*0.5f*Mathf.Deg2Rad));
+  LocalPose(pos,Quaternion.LookRotation(look,up),fov);
+ }else{
+  // E. Keep the Sun behind the camera. Frame the full projected ellipse,
+  // including its nearer, larger arc. Stop the dolly for the final hold.
+  Vector3 centre=ScaledSpace.LocalToScaledSpace(kerb.position);
+  double ut=Planetarium.GetUniversalTime();
+  Vector3 rel=(Vector3)mun.orbit.getRelativePositionAtUT(ut).xzy;
+  Vector3 n=Vector3.Cross(rel,(Vector3)mun.orbit.getOrbitalVelocityAtUT(ut).xzy).normalized;
+  n=Quaternion.FromToRotation(rel,(Vector3)(mun.position-kerb.position))*n;
+  if(Vector3.Dot(n,Vector3.up)<0f)n=-n;
+  Vector3 radial=Vector3.ProjectOnPlane(SunDir(),n).normalized;
+  float pitch=WidePitch*Mathf.Deg2Rad;
+  float distance=Mathf.Lerp(WideDistance+0.36f,WideDistance,Ease((fr-WideCut)/(float)(Hold-WideCut)));
+  Vector3 pos=centre+(radial*Mathf.Cos(pitch)+n*Mathf.Sin(pitch))*(distance*sma);
+  FarPose(pos,Quaternion.LookRotation(centre+radial*(0.34f*sma)-pos,n),WideFov);
+ }
+}
+cineFn=FlightPose;
+try{
+ yield return Seg(ShoulderCut,Charge,30);
+ yield return Seg(BeamCut-ShoulderCut,Charge);
+ yield return Seg(ReturnCut-BeamCut,()=>{});
+ yield return Seg(WideCut-ReturnCut,()=>{});
+ yield return Seg(End-WideCut,()=>{});
+}finally{
+ cineFn=null;
+ for(int j=0;j<localT.Length;j++){localT[j].cullingMask=masksT[j];localT[j].fieldOfView=fovsT[j];}
+ scaledT.fieldOfView=scaledFov;
+ scaledT.transform.position=ScaledSpace.LocalToScaledSpace((Vector3d)fcT.mainCamera.transform.position);
+ Destroy(flareT);
+ Time.captureFramerate=0;
+}
+Log("TRAILER frames="+fr);Log("DONE");yield break;}
 Log("unknown stage");
 }
 void hideLinesNow(){foreach(var vv in FlightGlobals.Vessels)try{vv.orbitRenderer.drawMode=OrbitRenderer.DrawMode.OFF;vv.orbitRenderer.drawIcons=OrbitRendererBase.DrawIcons.NONE;}catch{}foreach(var bb in FlightGlobals.Bodies)try{bb.orbitDriver.Renderer.drawMode=OrbitRenderer.DrawMode.OFF;}catch{}}
-void OnEnable(){Camera.onPreCull+=Cull;} void OnDisable(){Camera.onPreCull-=Cull;} void Cull(Camera cam){if(FlightCamera.fetch!=null && cam==FlightCamera.fetch.mainCamera) Aim();if(PlanetariumCamera.fetch!=null&&cam==PlanetariumCamera.Camera&&MapView.MapIsEnabled)hideLinesNow();if(mapCam!=null&&PlanetariumCamera.fetch!=null&&cam==PlanetariumCamera.Camera){var kv=mapCam();cam.transform.SetPositionAndRotation(kv.Key,kv.Value);}} void LateUpdate(){Aim();}
+void OnEnable(){Camera.onPreCull+=Cull;} void OnDisable(){Camera.onPreCull-=Cull;} void Cull(Camera cam){if(FlightCamera.fetch!=null && cam==FlightCamera.fetch.mainCamera) Aim();if(PlanetariumCamera.fetch!=null&&cam==PlanetariumCamera.Camera&&MapView.MapIsEnabled)hideLinesNow();if(cineFn!=null&&ScaledCamera.Instance!=null&&cam==ScaledCamera.Instance.cam)cineFn();} void LateUpdate(){Aim();}
 void Aim(){if(cineFn!=null){cineFn();return;}if(!filming||FlightCamera.fetch==null||v==null)return;foreach(var c in FindObjectsOfType<Canvas>())if(c.renderMode!=RenderMode.WorldSpace)c.enabled=false;
 Vector3 pos,rot0;Vector3 up;Quaternion rot;
 if(camFree){var w=(Vector3)b.GetWorldSurfacePosition(clat,clon,calt);up=(w-(Vector3)b.position).normalized;var east=Vector3.Cross(b.transform.up,up).normalized;var nrth=Vector3.Cross(up,east).normalized;pos=w+east*camE+nrth*camN+up*camU;rot=Quaternion.LookRotation(w+up*camLook-pos,up);}
