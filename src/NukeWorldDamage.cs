@@ -117,6 +117,7 @@ namespace BDNukes
             if (!s.worldDamage || body == null || W <= 0f) return;
             double th = Threshold(body);
             if (th <= 0d) return;
+            if (W >= 1e5f) NukeFrameBudget.Mark($"world damage {body.bodyName} {W:0} kt");
             if (!records.TryGetValue(body.bodyName, out var r))
                 records[body.bodyName] = r = new NukeWorldRecord { body = body.bodyName, seed = UnityEngine.Random.Range(1, int.MaxValue) };
             if (r.shattered) return;

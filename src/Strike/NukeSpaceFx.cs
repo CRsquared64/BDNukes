@@ -139,10 +139,18 @@ namespace BDNukes
                 bool dead = b.live ? now - b.lastLive > 0.6f : now - b.t0 > b.seconds + 1.2f;
                 if (dead) { if (ReferenceEquals(b, liveBeam)) liveBeam = null; beams.RemoveAt(i); }
             }
-            if (bursts.Count == 0 && beams.Count == 0) return;
+        }
+
+        void OnEnable() { Camera.onPreCull += DrawFor; }
+        void OnDisable() { Camera.onPreCull -= DrawFor; }
+
+        /// <summary>Drawn from the view camera's own pre-cull, after the camera and the floating origin have settled for the frame, so billboards and beam ends never lag or slide.</summary>
+        void DrawFor(Camera cam)
+        {
+            if (cam == null || bursts.Count == 0 && beams.Count == 0) return;
             if (!(HighLogic.LoadedSceneIsFlight || HighLogic.LoadedScene == GameScenes.TRACKSTATION)) return;
-            var cam = ViewCamera();
-            if (cam == null) return;
+            if (!ReferenceEquals(cam, ViewCamera())) return;
+            float now = Time.realtimeSinceStartup;
             NukeAssets.Init();
             if (NukeAssets.Glow == null) return;
 
@@ -191,7 +199,7 @@ namespace BDNukes
             mesh.Clear();
             mesh.SetVertices(verts); mesh.SetUVs(0, uvs); mesh.SetColors(cols); mesh.SetTriangles(tris, 0);
             mesh.bounds = new Bounds(cp, Vector3.one * 1e7f);
-            Graphics.DrawMesh(mesh, Matrix4x4.identity, NukeAssets.Glow, 10, null, 0, null, false, false);
+            Graphics.DrawMesh(mesh, Matrix4x4.identity, NukeAssets.Glow, 10, cam, 0, null, false, false);
         }
 
         void Quad(Vector3 c, float r, Color col, Vector3 right, Vector3 up)

@@ -221,6 +221,7 @@ namespace BDNukes
             var body = FlightGlobals.currentMainBody;
             if (body == null) return null;
             NukeAssets.Init();
+            if (yield >= 1000f) NukeFrameBudget.Mark($"blast {yield:0} kt");
             float lod = NukeFXManager.LODScale();
             var go = new GameObject("BDNukes_Detonation");
             try
