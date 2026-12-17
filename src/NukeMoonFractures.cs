@@ -176,7 +176,7 @@ namespace BDNukes
             GlowQuad(centre, radius * 0.85f, new Color(1f, 0.92f, 0.7f, core), right, up);
             float x = t / ShockSeconds;
             if (x >= 1f) return;
-            float r = radius * (1.04f + 2.65f * x * (1.6f - 0.6f * x));
+            float r = radius * (1.04f + 2.1f * x * (1.25f - 0.25f * x));
             Vector3 last = right;
             for (int j = 1; j <= 160; j++)
             {
@@ -187,6 +187,24 @@ namespace BDNukes
                 Strip(a, b, side * 5f, new Color(1f, 0.48f, 0.16f, 0.28f * (1f - x)));
                 Strip(a, b, side, new Color(1f, 0.9f, 0.72f, 0.95f * (1f - x)));
                 last = next;
+            }
+        }
+
+        // A little fast ejecta from the fault lips gives the heavy plates a
+        // reference speed. Reuse seeded fragment attributes, never frame noise.
+        static void Ejecta(Field f, Vector3 centre, Quaternion frame, float radius, Camera cam, float t)
+        {
+            const float lifetime = 5f;
+            if (t >= lifetime) return;
+            float fade = 1f - t / lifetime;
+            int i = 0;
+            foreach (var edge in f.faults)
+            for (int j = 2; j < EdgeSteps; j += 4, i++)
+            {
+                float h = f.hot[i], travel = (0.21f + 0.42f * h) * t;
+                Vector3 pos = edge[j] * (1f + travel) + f.bx[i].normalized * (0.16f * travel);
+                GlowQuad(centre + frame * pos * radius, radius * (0.012f + 0.023f * h),
+                    new Color(1f, 0.54f + 0.35f * h, 0.26f, fade * (0.35f + 0.6f * h)), cam.transform.right, cam.transform.up);
             }
         }
 
@@ -206,7 +224,7 @@ namespace BDNukes
                 {
                     float lambert = Vector3.Dot(q * face.normal, light);
                     float k = face.shade * (face.wall ? 0.11f + 0.32f * Mathf.Abs(lambert) : 0.24f + 0.86f * Mathf.Max(0f, lambert));
-                    Color rock = f.baseColor * k;
+                    Color rock = f.baseColor * k; rock.a = 1f;
                     int start = vi;
                     f.chunkV[vi++] = origin + q * face.a * radius;
                     f.chunkV[vi++] = origin + q * face.b * radius;

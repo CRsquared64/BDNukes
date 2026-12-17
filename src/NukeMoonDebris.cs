@@ -477,6 +477,7 @@ namespace BDNukes
                 {
                     float ft = (float)tb;
                     Rupture(fc, moonRs, cam, ft);
+                    Ejecta(f, fc, frame, moonRs, cam, ft);
                     DrawPlates(f, fc, frame, moonRs, L, cam, ft, S);
                     for (int c = 0; c < Chunks; c++)       // a flash where each chunk breaks up
                     {
@@ -491,7 +492,8 @@ namespace BDNukes
                 // some a soft dust envelope until the continuous bands take over.
                 float distance = (cam.transform.position - parentS).magnitude;
                 float pixel = 2f * distance * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad * 0.5f) / 720f;
-                float haze = Mathf.Clamp01(pixel / moonRs * 12f - 0.5f) * (1f - (float)Smooth(tb / T2));
+                float haze = Time.captureFramerate > 0
+                    ? Mathf.Clamp01(pixel / moonRs * 12f - 0.5f) * (1f - (float)Smooth(tb / (18d * Day))) : 0f;
                 // A time-lapse can advance a sizeable fraction of an orbit per
                 // frame. Don't interleave positions from different epochs.
                 bool refresh = compressed || Time.captureFramerate > 0;
@@ -524,7 +526,7 @@ namespace BDNukes
                         Vector3 rs = frame * (Vector3)(rel * inv);                 // relative to the planet, scaled units
                         float along = Vector3.Dot(rs, L), sh = 1f;
                         if (along < 0f) sh = Mathf.Lerp(0.07f, 1f, (float)Smooth(((rs - L * along).magnitude / shadowR - 0.97f) / 0.08f));
-                        if (haze > 0f && (i & 3) == 0 && refresh)
+                        if (haze > 0f && (i & 3) == 0)
                             GlowQuad(parentS + rs, pixel * 2.8f, new Color(0.95f, 0.86f, 0.74f, 0.32f * haze * sh), right, up);
                         Rock(V, C, vi, parentS + rs, f.bx[i], f.by[i], f.bz[i], L, f.shade[i] * sh, f.baseColor, heatBase * f.hot[i] * sh);
                     }
@@ -579,7 +581,11 @@ namespace BDNukes
                 if (r != null && r.enabled != visible) r.enabled = visible;
         }
 
-        public static void Forget(string bodyName) { fields.Remove(bodyName); }
+        public static void Forget(string bodyName)
+        {
+            fields.Remove(bodyName);
+            if (focusBody != null && focusBody.bodyName == bodyName) focusBody = null;
+        }
 
         /// <summary>Takes the map camera to the broken moon so the breakup can be watched.</summary>
         public static void Watch(CelestialBody body)
