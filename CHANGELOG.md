@@ -26,6 +26,8 @@ Includes everything in 2.0.1 below.
 - `tests/InGame/tools/flatcheck.py` screens screenshots for hard-edged slabs, long straight edges, solid black blobs and washed-out pink (#26).
 
 ### Changed
+- **Blast effects (#13–15).** A brighter flash fades into warm bloom as dust races across the ground. The fireball lights the terrain orange, then dims as the cap shadow moves across it. Dust and debris lift near the camera with the delayed crack.
+- **Water blasts (#11, #17).** Large bursts raise a breaking wave with a foaming crest visible from above. Bursts up to 23 kt produce no tsunami.
 - **World health** in settings, map view, the tracking station and alongside alerts now shows the damage stage, surface yield to the next stage, healing time and planet or moon limit.
 - **Flash brightness follows the inverse square of distance**, for the screen flash and for bursts seen from afar (thermal fluence against sunlight): blinding up close, a faint point far off.
 - The cinematic camera leaves crewed vessels and EVA kerbals alone unless "also when the vessel has crew aboard" is ticked (#7).
