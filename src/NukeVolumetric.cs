@@ -198,7 +198,7 @@ namespace BDNukes
         // than a distant one (it is soft and low-frequency up close anyway; the composite keeps depth edges sharp)
         static int coverDivisor = 1, coverDivisorNext = 1;
         static float coverRelax;
-        const float MarchPixelBudget = 0.30e6f;   // low-res pixels a frame's cloud march may cover at the default quality (measured: ~0.4 Mpixel of dense cloud is ~24 ms at 96 steps on the test GPU)
+        const float MarchPixelBudget = 0.15e6f;   // low-res pixels a frame's cloud march may cover at the default quality. Measured on the test GPU: dense cloud costs about 60 ms per low-res Mpixel at 96 steps, so 0.15 Mpixel is about 9 ms
         static readonly Vector3[] corners = new Vector3[8];
 
         static int CoverageDivisor(Transform boxT)
@@ -475,7 +475,7 @@ namespace BDNukes
             int cd = v2 ? CoverageDivisor(box.transform) : 1;
             if (v2) coverDivisorNext = Mathf.Max(coverDivisorNext, cd);
             // a cloud big enough to need a coarse buffer is also seen close up through its own thick interior: fewer samples there
-            NukeVolumeShader.Apply(mat, ref v, owner.worldToLocalMatrix, min, max, cd >= 3 ? Mathf.Max(16, Mathf.RoundToInt(steps * 0.75f)) : steps);
+            NukeVolumeShader.Apply(mat, ref v, owner.worldToLocalMatrix, min, max, cd >= 3 ? Mathf.Max(16, Mathf.RoundToInt(steps * 0.7f)) : steps);
             if (shadow)
             {
                 NukeVolumeShader.ShadowBounds(ref v, min, max, out var smin, out var smax);

@@ -155,7 +155,7 @@ foreach(float kt in cvKts)foreach(int style in cvStyles){
    if(el>=edges[seg]){all.Sort();float p95=all[Mathf.Min(all.Count-1,(int)(all.Count*0.95f))];
     int ps=0;long parts=0;foreach(var p in FindObjectsOfType<ParticleSystem>()){if(!p.isPlaying)continue;ps++;parts+=p.particleCount;}
     string ad="";try{ad=(string)T("NukeFXManager").GetMethod("AdaptiveStatus",SF).Invoke(null,null);}catch{}
-    Log("PERF style="+style+" kt="+kt+" "+names[seg]+" avg="+(1000.0*sum/cnt).ToString("F2")+"ms fps="+(cnt/sum).ToString("F1")+" p95="+(1000f*p95).ToString("F1")+" worst="+(1000f*worst).ToString("F1")+"ms hitches(>50ms)="+hitch+" frames="+cnt+" playingPS="+ps+" particles="+parts+" | "+ad);
+    Log("PERF style="+style+" kt="+kt+" "+names[seg]+" avg="+(1000.0*sum/cnt).ToString("F2")+"ms fps="+(cnt/sum).ToString("F1")+" p95="+(1000f*p95).ToString("F1")+" worst="+(1000f*worst).ToString("F1")+"ms hitches(>50ms)="+hitch+" frames="+cnt+" playingPS="+ps+" particles="+parts+" coverDiv="+(T("NukeVolumetric").GetField("coverDivisor",BindingFlags.Static|BindingFlags.NonPublic)?.GetValue(null))+" | "+ad);
     sum=0;cnt=0;worst=0;all.Clear();hitch=0;seg++;}
    yield return null;}
   fN.SetValue(null,false);fF.SetValue(null,false);fK.SetValue(null,false);
