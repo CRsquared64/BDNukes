@@ -17,7 +17,7 @@ namespace BDNukes
         const float WindowSeconds = 60f;
         const float Settle = 1f;   // the first second after the event is allowed to spike
 
-        class Window { public string label; public float t0; public readonly List<float> ms = new List<float>(4096); }
+        class Window { public string label; public float t0; public readonly List<float> ms = new List<float>(4096); public string spikes = ""; public int nSpikes; }
         static readonly List<Window> open = new List<Window>();
         /// <summary>The last report written, for tests that read it back.</summary>
         public static string LastReport = "";
@@ -37,7 +37,11 @@ namespace BDNukes
             for (int i = open.Count - 1; i >= 0; i--)
             {
                 var w = open[i];
-                if (now - dt * 0.001f - w.t0 >= Settle && now > IgnoreUntil) w.ms.Add(dt); // the whole frame must lie after the settle time, so a stall during it is not counted
+                if (now - dt * 0.001f - w.t0 >= Settle && now > IgnoreUntil)
+                {
+                    w.ms.Add(dt);
+                    if (dt > BudgetMs && w.nSpikes++ < 6) w.spikes += $" +{now - w.t0:0.0}s:{dt:0}ms"; // when the hitches happened, to tell what caused them
+                } // the whole frame must lie after the settle time, so a stall during it is not counted
                 if (now - w.t0 >= WindowSeconds + Settle) { Report(w); open.RemoveAt(i); }
             }
         }
@@ -55,7 +59,7 @@ namespace BDNukes
             var sorted = new List<float>(w.ms); sorted.Sort();
             float sum = 0f; int over = 0;
             foreach (var m in w.ms) { sum += m; if (m > BudgetMs) over++; }
-            LastReport = $"{w.label}: {w.ms.Count} frames, avg {sum / w.ms.Count:0.0} ms, p95 {sorted[(int)(sorted.Count * 0.95f)]:0.0} ms, worst {sorted[sorted.Count - 1]:0.0} ms, {over} over {BudgetMs:0} ms";
+            LastReport = $"{w.label}: {w.ms.Count} frames, avg {sum / w.ms.Count:0.0} ms, p95 {sorted[(int)(sorted.Count * 0.95f)]:0.0} ms, worst {sorted[sorted.Count - 1]:0.0} ms, {over} over {BudgetMs:0} ms" + (w.spikes.Length > 0 ? " (at" + w.spikes + ")" : "");
             Debug.Log("[BDNukes]: Frame budget " + LastReport);
         }
     }
