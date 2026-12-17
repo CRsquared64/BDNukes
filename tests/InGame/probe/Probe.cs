@@ -157,6 +157,19 @@ foreach(string env in envs){
   Log("  "+env+" "+kt+"kt done dist="+dist.ToString("F0")+" h="+h.ToString("F0"));}
  Wipe();}
 Log("MDONE "+string.Join(" ",envs));yield break;}
+if(stage=="DIRECTOR"){ // director mode: fire the O.D.I.N railgun with directorMode on and let the mod film it; screenshots every 0.7 s. directorFull and the target come from odin.txt ("Body lat lon kt", first line).
+ SetOpt("chosen",true);SetOpt("enabled",true);Wipe();
+ var curD=T("NukeSettings").GetProperty("Current",SF)!=null?T("NukeSettings").GetProperty("Current",SF).GetValue(null,null):T("NukeSettings").GetField("Current",SF).GetValue(null);var ctD=curD.GetType();
+ ctD.GetField("directorMode").SetValue(curD,true);ctD.GetField("directorFull").SetValue(curD,true);ctD.GetField("worldDamage").SetValue(curD,true);ctD.GetField("blastAlert").SetValue(curD,false);
+ var gunD=v.parts.SelectMany(p=>p.Modules.Cast<PartModule>()).FirstOrDefault(x=>x.GetType().Name=="ModuleNukeRailgun");if(gunD==null){Log("FAIL no railgun");Log("DONE");yield break;}
+ var asmD=gunD.GetType().Assembly;var ttD=asmD.GetType("BDNukes.StrikeTarget");var aimerD=asmD.GetType("BDNukes.IStrikeAimer");var weaponD=asmD.GetType("BDNukes.IStrikeWeapon");var yfD=gunD.GetType().GetField("yieldOverrideKt",BindingFlags.NonPublic|BindingFlags.Instance);
+ string[] ol=File.ReadAllText(dir+"odin.txt").Split('\n')[0].Trim().Split(' ');var tb=FlightGlobals.Bodies.Find(x=>x.bodyName==ol[0]);
+ object tgD=Activator.CreateInstance(ttD);ttD.GetField("body").SetValue(tgD,tb);ttD.GetField("lat").SetValue(tgD,double.Parse(ol[1]));ttD.GetField("lon").SetValue(tgD,double.Parse(ol[2]));ttD.GetField("name").SetValue(tgD,tb.bodyName);
+ TimeWarp.SetRate(0,true);var aimD=aimerD.GetMethod("AimAt");float aw2=Time.realtimeSinceStartup;
+ while(true){aimD.Invoke(gunD,new object[]{tgD});if((bool)aimerD.GetProperty("Aiming").GetValue(gunD,null))break;if(Time.realtimeSinceStartup-aw2>150){Log("aim timeout");break;}yield return null;}
+ object[] lauD={tgD,null};yfD.SetValue(gunD,float.Parse(ol[3]));weaponD.GetMethod("Launch").Invoke(gunD,lauD);Log("Launch: "+lauD[1]);
+ float t0D=Time.realtimeSinceStartup;int nD=0;while(Time.realtimeSinceStartup-t0D<34f){yield return new WaitForSecondsRealtime(0.7f);yield return new WaitForEndOfFrame();Snap("d-"+nD.ToString("D2")+(MapView.MapIsEnabled?"-map":""));nD++;}
+ Log("DIRECTOR shots="+nD+" directorActive="+(T("NukeDirector").GetProperty("Active",SF)!=null?T("NukeDirector").GetProperty("Active",SF).GetValue(null,null):"?"));Log("DONE");yield break;}
 if(stage=="CRAFT"){ // the O.D.I.N. Trainer craft: loads with only stock + BDArmory + BDNukes parts, one connected tree, the right modules
  var ship=ShipConstruction.LoadShip(dir+"odin-trainer.craft");
  if(ship==null){Log("CRAFT load failed");Log("CRAFTDONE");yield break;}
