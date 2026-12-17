@@ -184,6 +184,7 @@ namespace BDNukes
             if (chargeSfx == null) chargeSfx = gameObject.AddComponent<AudioSource>();
             chargeSfx.clip = NukeAssets.ChargeHum;
             chargeSfx.loop = false; chargeSfx.spatialBlend = 1f; chargeSfx.minDistance = 20f; chargeSfx.maxDistance = 4000f;
+            chargeSfx.volume = Mathf.Clamp01(NukeSettings.Current.volumeRailgun) * GameSettings.SHIP_VOLUME;
             chargeSfx.Play();
             TimeWarp.SetRate(0, true);
             status = $"Railgun charging: {YieldLabel()} at {t.name}.";
@@ -301,7 +302,7 @@ namespace BDNukes
                 beamDir = beamDistance > 1e-6 ? beamDir / beamDistance : (Vector3d)part.transform.forward;
                 beam.MoveMuzzle(muzzleWorld - vessel.mainBody.position);
                 beam.StartFiring();
-                if (sfx != null) sfx.Play();
+                if (sfx != null) { sfx.volume = Mathf.Clamp01(NukeSettings.Current.volumeRailgun) * GameSettings.SHIP_VOLUME; sfx.Play(); }
             }
 
             // a shot at a far rock that the player is watching is paced so it can be followed across space

@@ -2785,6 +2785,9 @@ namespace BDNukes
                 // inside the strong-overpressure zone the shock is followed by a roaring blast wind and afterwind
                 float windK = 1f - SS(3f * R, 12f * R, camDist);
                 if (roarSrc.clip != null && windK > 0.02f) { roarSrc.volume = vol * windK; roarSrc.Play(); }
+                // a megaton-class shock rolls back off the horizon and the hills: a softer, lower rumble a few seconds later
+                if (s.blastEcho && W >= 1000f && rumbleSrc.clip != null)
+                    StartCoroutine(Echo(vol * 0.45f, Mathf.Lerp(2.5f, 6f, SS(1000f, 1e6f, W)), W >= 1e5f));
             }
 
             // dust wave: only where the shock passes over bare ground near the burst (not over the sea, not from high airbursts)
@@ -2792,6 +2795,19 @@ namespace BDNukes
                 NukeFXManager.AddDustVeil(0.5f * Mathf.Clamp01(18f * R / (camDist + R)) * airSound, Color.Lerp(DustDark, DustLight, 0.5f));
             NukeFXManager.Instance.AddShake(closeness * airSound, 1.5f + 3f * closeness);
             NukeFXManager.Instance.AddShake(0.2f * Mathf.Max(closeness, 0.15f) * airSound, 12f);
+        }
+
+        /// <summary>The blast's echo: the rumble again, softer and duller, after <paramref name="delay"/> real seconds (twice for a gigaton).</summary>
+        System.Collections.IEnumerator Echo(float vol, float delay, bool twice)
+        {
+            for (int n = 0; n < (twice ? 2 : 1); n++)
+            {
+                float until = Time.unscaledTime + delay * (n + 1) * (n == 0 ? 1f : 0.8f);
+                while (Time.unscaledTime < until) yield return null;
+                if (rumbleSrc == null || rumbleSrc.clip == null || NukeFXManager.FxRate <= 0f) yield break;
+                lowPass.cutoffFrequency = 520f;
+                rumbleSrc.PlayOneShot(rumbleSrc.clip, vol * (n == 0 ? 1f : 0.55f));
+            }
         }
 
         internal float lastStare, lastSkyRed;

@@ -240,7 +240,7 @@ namespace BDNukes
         {
             var s = NukeSettings.Current;
             if (audio == null) return;
-            vol = Mathf.Clamp01(vol) * s.volume * GameSettings.SHIP_VOLUME;
+            vol = Mathf.Clamp01(vol) * s.volume * s.volumeAftermath * GameSettings.SHIP_VOLUME;
             if (vol < 0.01f) return;
             lowPass.cutoffFrequency = crack ? 900f : 350f;
             if (NukeAssets.Rumble != null) audio.PlayOneShot(NukeAssets.Rumble, vol);
@@ -372,7 +372,7 @@ namespace BDNukes
                 if (!f.airless && audio != null && NukeAssets.Rumble != null)
                 {
                     lowPass.cutoffFrequency = 700f;
-                    audio.PlayOneShot(NukeAssets.Rumble, 0.18f * k * s.volume * GameSettings.SHIP_VOLUME);
+                    audio.PlayOneShot(NukeAssets.Rumble, 0.18f * k * s.volume * s.volumeAftermath * GameSettings.SHIP_VOLUME);
                 }
             }
         }

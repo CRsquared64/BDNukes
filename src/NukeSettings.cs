@@ -85,6 +85,9 @@ namespace BDNukes
         public float screenTint = 1f;
         public float cameraShake = 1f;
         public float volume = 1f;
+        public float volumeRailgun = 1f;           // the railgun's charge whine and firing crack
+        public float volumeAftermath = 1f;         // ground-borne rumble and cracking from huge blasts
+        public bool blastEcho = true;              // a megaton-class shock rolls back off the horizon a few seconds later
         public float billowRotationSign = 1f;
         public bool vacuumPhysics = true;
         public float vacuumDebrisSpeed = 4000f;
@@ -432,6 +435,9 @@ namespace BDNukes
             n.TryGetValue("screenTint", ref screenTint);
             n.TryGetValue("cameraShake", ref cameraShake);
             n.TryGetValue("volume", ref volume);
+            n.TryGetValue("volumeRailgun", ref volumeRailgun);
+            n.TryGetValue("volumeAftermath", ref volumeAftermath);
+            n.TryGetValue("blastEcho", ref blastEcho);
             n.TryGetValue("billowRotationSign", ref billowRotationSign);
             n.TryGetValue("vacuumPhysics", ref vacuumPhysics);
             n.TryGetValue("vacuumDebrisSpeed", ref vacuumDebrisSpeed);
@@ -696,6 +702,9 @@ namespace BDNukes
                 n.AddValue("screenTint", F(screenTint));
                 n.AddValue("cameraShake", F(cameraShake));
                 n.AddValue("volume", F(volume));
+                n.AddValue("volumeRailgun", F(volumeRailgun));
+                n.AddValue("volumeAftermath", F(volumeAftermath));
+                n.AddValue("blastEcho", B(blastEcho));
                 n.AddValue("magneticStreamers", B(magneticStreamers));
                 n.AddValue("burstLOD", B(burstLOD));
 
