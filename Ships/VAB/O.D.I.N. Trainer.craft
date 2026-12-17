@@ -1,5 +1,5 @@
 ship = O.D.I.N. Trainer
-version = 1.12.5
+version = 1.10.0
 description = A small orbital defence station for learning O.D.I.N.: stock probe core and SAS module, a big battery, RTGs and a dish, topped with the O.D.I.N. defence controller and one nuclear railgun. Launch it as one stack (it needs a lifter that can carry about 15 tonnes to orbit)\nthen open the strike planner (railgun) or arm the controller in its part menu (asteroids).
 type = VAB
 size = 2.5,18.2,2.5

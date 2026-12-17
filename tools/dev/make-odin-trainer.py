@@ -63,7 +63,7 @@ def ctrl_block():
     cut = next(i for i, l in enumerate(b) if l == "\tMODULE")
     return b[:cut] + ["\tMODULE", "\t{", "\t\tname = ModuleNukeDefenceController", "\t\tisEnabled = True", "\t\tarmed = True", "\t\tstagingEnabled = True", "\t\tEVENTS", "\t\t{", "\t\t}", "\t\tACTIONS", "\t\t{", "\t\t}", "\t\tUPGRADESAPPLIED", "\t\t{", "\t\t}", "\t}", "\t}"]
 
-out = ["ship = O.D.I.N. Trainer", "version = 1.12.5",
+out = ["ship = O.D.I.N. Trainer", "version = 1.10.0",
        "description = A small orbital defence station for learning O.D.I.N.: stock probe core and SAS module, a big battery, RTGs and a dish, topped with the O.D.I.N. defence controller and one nuclear railgun. Launch it as one stack (it needs a lifter that can carry about 15 tonnes to orbit)\\nthen open the strike planner (railgun) or arm the controller in its part menu (asteroids).",
        "type = VAB", "size = 2.5,18.2,2.5", "steamPublishedFileId = 0", "persistentId = 2718281828", "rot = 0,0,0,0",
        "missionFlag = Squad/Flags/default", "vesselType = Station", "OverrideDefault = False,False,False,False",
