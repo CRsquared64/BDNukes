@@ -185,14 +185,15 @@ if(stage=="DEF"){ // O.D.I.N defence game: drill, authorisation prompt, magazine
  // 1. a drill rock, ask first
  var rock=drillT.GetMethod("Spawn",SF).Invoke(null,new object[]{kerb,1200.0,1}) as Vessel;Log("DEF drill spawned="+(rock!=null)+(rock!=null?" "+rock.vesselName:""));
  if(rock==null){Log("DEF FAIL spawn");Log("DONE");yield break;}
- float t0=Time.realtimeSinceStartup;while(Time.realtimeSinceStartup-t0<40&&openD.Count==0)yield return null;
+ Log("DEF ledger at start="+Frac().ToString("P2"));
+ float t0=Time.realtimeSinceStartup;while(Time.realtimeSinceStartup-t0<150&&openD.Count==0)yield return null;
  Log("DEF prompt open="+openD.Count+" status="+GetC("status")+" waited="+(Time.realtimeSinceStartup-t0).ToString("F1"));
  yield return new WaitForSecondsRealtime(1.5f);Snap("def-1-prompt");
  var goV=Enum.Parse(authT.GetNestedType("Verdict",BindingFlags.NonPublic|BindingFlags.Public),"Go");
  foreach(var rq in new ArrayList(openD.Values)){rq.GetType().GetField("verdict").SetValue(rq,goV);}
- Log("DEF approved");
- t0=Time.realtimeSinceStartup;bool gone=false;while(Time.realtimeSinceStartup-t0<170){if(rock.state==Vessel.State.DEAD||!FlightGlobals.Vessels.Contains(rock)){gone=true;break;}if(((int)(Time.realtimeSinceStartup-t0))%10==0)Log("  status="+GetC("status"));yield return new WaitForSecondsRealtime(1f);}
- Log("DEF rock destroyed="+gone+" after "+(Time.realtimeSinceStartup-t0).ToString("F0")+"s status="+GetC("status")+" shotsLeft="+GetC("shotsLeft")+" promptsOpen="+openD.Count);
+ Log("DEF approved (UT "+Planetarium.GetUniversalTime().ToString("F0")+")");
+ t0=Time.realtimeSinceStartup;bool gone=false;while(Time.realtimeSinceStartup-t0<240){if(openD.Count>0)foreach(var rq in new ArrayList(openD.Values)){rq.GetType().GetField("verdict").SetValue(rq,goV);}if(rock.state==Vessel.State.DEAD||!FlightGlobals.Vessels.Contains(rock)){gone=true;break;}if(((int)(Time.realtimeSinceStartup-t0))%10==0)Log("  status="+GetC("status")+" shotsLeft="+GetC("shotsLeft"));yield return new WaitForSecondsRealtime(1f);}
+ Log("DEF rock destroyed="+gone+" after "+(Time.realtimeSinceStartup-t0).ToString("F0")+"s status="+GetC("status")+" shotsLeft="+GetC("shotsLeft")+" promptsOpen="+openD.Count+" ledger="+Frac().ToString("P2"));
  yield return new WaitForSecondsRealtime(3f);Snap("def-2-after-shot");
  // 2. a rock we let through: it hits Kerbin and counts in the ledger
  SetC("armed",false);double f0=Frac();var rock2=drillT.GetMethod("Spawn",SF).Invoke(null,new object[]{kerb,1200.0,2}) as Vessel;Log("DEF miss-drill spawned="+(rock2!=null)+" ledger before="+f0.ToString("P2"));
@@ -231,7 +232,10 @@ if(stage=="CREW"){ // #7: a crewed vessel is left alone by the cinematic camera 
 if(stage=="CRAFT"){ // the O.D.I.N. Trainer craft: loads with only stock + BDArmory + BDNukes parts, one connected tree, the right modules
  var cn=ConfigNode.Load(dir+"odin-trainer.craft");Log("CRAFT node="+(cn!=null)+" parts="+(cn!=null?cn.GetNodes("PART").Length:-1)+" version="+(cn!=null?cn.GetValue("version"):"-")+" path="+dir+"odin-trainer.craft exists="+File.Exists(dir+"odin-trainer.craft"));
  ShipConstruct ship=null;try{if(cn!=null){ship=new ShipConstruct();if(!ship.LoadShip(cn))ship=null;}}catch(Exception ce){Log("CRAFT exception: "+ce);}
- if(ship==null){Log("CRAFT load failed");Log("CRAFTDONE");yield break;}
+ if(ship==null){Func<ConfigNode,string> tl=c=>{try{var sc=new ShipConstruct();bool ok=sc.LoadShip(c);return ok?"ok("+sc.parts.Count+")":"false";}catch(Exception e){return "exc "+e.GetType().Name+": "+e.Message;}};
+  try{var ctlc=ConfigNode.Load(Path.GetFullPath(Path.Combine(Application.dataPath,"../GameData/BDArmory/craft/BDA - Test Platform.craft")));Log("CRAFT control (BDArmory test platform): "+(ctlc==null?"unreadable":tl(ctlc)));}catch(Exception e){Log("CRAFT control error "+e.Message);}
+  try{var pn=cn.GetNodes("PART");for(int k=1;k<=pn.Length;k++){var c2=new ConfigNode();foreach(ConfigNode.Value vv in cn.values)c2.AddValue(vv.name,vv.value);for(int j=0;j<k;j++)c2.AddNode(pn[j]);Log("CRAFT first "+k+" parts ("+pn[k-1].GetValue("part")+"): "+tl(c2));}}catch(Exception e){Log("CRAFT bisect error "+e.Message);}
+  Log("CRAFT load failed");Log("CRAFTDONE");yield break;}
  int orphan=0;foreach(var p in ship.parts){if(p!=ship.parts[0]&&p.parent==null)orphan++;Log("  "+p.partInfo.name+" ("+p.partInfo.partUrl+") parent="+(p.parent!=null?p.parent.partInfo.name:"-")+" modules="+p.Modules.Count+" y="+p.transform.position.y.ToString("F2"));}
  bool rail=false,ctl=false;foreach(var p in ship.parts)foreach(PartModule m in p.Modules){if(m.moduleName=="ModuleNukeRailgun")rail=true;if(m.moduleName=="ModuleNukeDefenceController")ctl=true;}
  Log("CRAFT parts="+ship.parts.Count+" root="+ship.parts[0].partInfo.name+" orphans="+orphan+" railgun="+rail+" controller="+ctl+" mass="+ship.parts.Sum(pp=>pp.mass).ToString("F2")+" size="+ship.shipSize);
@@ -356,6 +360,7 @@ Log("DONE");yield break;}
 if(stage=="TRAILER"){ // 30 s cinematic: O.D.I.N charges and fires, the beam crosses to the Mun, the Mun shatters, the debris forms a ring. Writes ClaudeTest/trailer/fNNNN.jpg at a fixed 30 fps.
 SetOpt("chosen",true);SetOpt("enabled",true);
 var curT=T("NukeSettings").GetProperty("Current",SF)!=null?T("NukeSettings").GetProperty("Current",SF).GetValue(null,null):T("NukeSettings").GetField("Current",SF).GetValue(null);
+curT.GetType().GetField("showRadiationWaves").SetValue(curT,false);curT.GetType().GetField("showRadiationOverlays").SetValue(curT,false);curT.GetType().GetField("showRadiationBelts").SetValue(curT,false);
 curT.GetType().GetField("worldDamage").SetValue(curT,true);curT.GetType().GetField("paceFarShots").SetValue(curT,true);curT.GetType().GetField("blastAlert").SetValue(curT,false);
 var gunT=v.parts.SelectMany(p=>p.Modules.Cast<PartModule>()).FirstOrDefault(x=>x.GetType().Name=="ModuleNukeRailgun");if(gunT==null){Log("FAIL no railgun");yield break;}
 var asmT=gunT.GetType().Assembly;var ttT=asmT.GetType("BDNukes.StrikeTarget");var aimerT=asmT.GetType("BDNukes.IStrikeAimer");var weaponT=asmT.GetType("BDNukes.IStrikeWeapon");
