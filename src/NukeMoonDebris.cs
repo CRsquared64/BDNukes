@@ -490,17 +490,24 @@ namespace BDNukes
                         Vector3 cc = parentS + frame * (Vector3)((centre + f.cq[c] + f.cv[c] * S) * inv);
                         Quaternion q = Quaternion.AngleAxis(f.cSpin[c] * (float)tb / 40f, f.cAxis[c]) * f.cRot[c];
                         float sz = f.cSize[c] * inv;
-                        float heat = Mathf.Exp(-(float)tb / 11f) * 0.5f;
+                        float heat = Mathf.Exp(-(float)tb / 7f) * 0.2f;
+                        Color rock = Color.Lerp(f.baseColor, Color.white * ((f.baseColor.r + f.baseColor.g + f.baseColor.b) / 3f), 0.6f);   // grey rock, not a tinted one
                         for (int fi = 0; fi < 20; fi++)
                         {
                             int i0 = icoF[fi * 3], i1 = icoF[fi * 3 + 1], i2 = icoF[fi * 3 + 2];
                             Vector3 a = cc + q * Vector3.Scale(ico[i0], f.cShape[c * 12 + i0]) * sz, b = cc + q * Vector3.Scale(ico[i1], f.cShape[c * 12 + i1]) * sz, d = cc + q * Vector3.Scale(ico[i2], f.cShape[c * 12 + i2]) * sz;
                             Vector3 n = Vector3.Cross(b - a, d - a).normalized;
                             if (Vector3.Dot(n, (a + b + d) * (1f / 3f) - cc) < 0f) n = -n;
-                            float k = (0.12f + 0.88f * Mathf.Max(0f, Vector3.Dot(n, L))) * (0.62f + 0.05f * (c % 8)) * (0.8f + 0.2f * ((fi * 37 + c * 11) % 7) / 7f);
-                            Color32 col = ToC32(f.baseColor.r * k + heat * 1.5f * (0.4f + 0.6f * ((fi + c) % 3) / 2f), f.baseColor.g * k + heat * 0.55f, f.baseColor.b * k + heat * 0.1f);
+                            float jitter = (0.9f + 0.1f * ((fi * 37 + c * 11) % 7) / 7f) * (0.7f + 0.04f * (c % 8));
                             f.chunkV[vi] = a; f.chunkV[vi + 1] = b; f.chunkV[vi + 2] = d;
-                            f.chunkC[vi] = col; f.chunkC[vi + 1] = col; f.chunkC[vi + 2] = col;
+                            for (int vv = 0; vv < 3; vv++)
+                            {
+                                // shade each corner with a mostly round normal so the lumps read as rock, not as cut glass
+                                Vector3 pv = vv == 0 ? a : vv == 1 ? b : d;
+                                Vector3 nv = ((pv - cc).normalized * 0.75f + n * 0.25f).normalized;
+                                float k = (0.1f + 0.9f * Mathf.Max(0f, Vector3.Dot(nv, L))) * jitter;
+                                f.chunkC[vi + vv] = ToC32(rock.r * k + heat * 1.2f, rock.g * k + heat * 0.45f, rock.b * k + heat * 0.1f);
+                            }
                             vi += 3;
                         }
                     }
