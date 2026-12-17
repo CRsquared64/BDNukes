@@ -376,6 +376,22 @@ namespace BDNukes
             Say(was && !restored ? b.bodyName + ": reload the save to bring it back" : b.bodyName + (was ? " is whole again" : ": damage cleared"));
         }
 
+        /// <summary>Restores every damaged, wrecked or shattered world and moon in one go. Returns how many were restored.</summary>
+        public static int RestoreAll()
+        {
+            var names = new List<string>();
+            foreach (var r in records.Values) names.Add(r.body);
+            int n = 0;
+            foreach (var name in names)
+            {
+                var b = FlightGlobals.GetBodyByName(name);
+                if (b == null) { records.Remove(name); continue; }
+                Reset(b); n++;
+            }
+            if (n == 0) Say("Every world is already whole");
+            return n;
+        }
+
         // ------------------------------------------------------------------------------------------------------
         // Save
         // ------------------------------------------------------------------------------------------------------

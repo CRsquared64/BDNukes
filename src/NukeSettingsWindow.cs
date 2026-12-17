@@ -407,6 +407,19 @@ namespace BDNukes
             var body = FlightGlobals.currentMainBody;
             if (body != null && NukeWorldDamage.TryGet(body.bodyName, out _) && GUILayout.Button("Reset this world"))
                 NukeWorldDamage.Reset(body);
+            int damaged = 0; foreach (var dr in NukeWorldDamage.All) damaged++;
+            if (damaged > 0)
+            {
+                if (!confirmRestoreAll) { if (GUILayout.Button("Restore ALL planets and moons (" + damaged + ")")) confirmRestoreAll = true; }
+                else
+                {
+                    GUILayout.Label("Heal every damaged world and bring back every shattered moon?");
+                    GUILayout.BeginHorizontal();
+                    if (GUILayout.Button("Yes, restore all")) { NukeWorldDamage.RestoreAll(); confirmRestoreAll = false; }
+                    if (GUILayout.Button("Cancel")) confirmRestoreAll = false;
+                    GUILayout.EndHorizontal();
+                }
+            }
             foreach (var wr in NukeWorldDamage.All)
                 if (wr.shattered && GUILayout.Button("Watch " + wr.body + "'s breakup and ring in map view")) NukeMoonDebris.Watch(FlightGlobals.GetBodyByName(wr.body));
             if (ResetSection())
@@ -420,6 +433,8 @@ namespace BDNukes
                 s.worldConsequences = Defaults.worldConsequences;
             }
         }
+
+        bool confirmRestoreAll;
 
         void DrawAlert(NukeSettings s)
         {

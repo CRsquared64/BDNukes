@@ -463,6 +463,9 @@ yield return new WaitForEndOfFrame();bool anyR=munP.scaledBody!=null&&munP.scale
 MapView.EnterMapView();yield return new WaitForSecondsRealtime(3);var pcP=PlanetariumCamera.fetch;pcP.SetTarget(kerbP.MapObject);pcP.SetDistance(Mathf.Clamp((float)(munP.orbit.semiMajorAxis*ScaledSpace.InverseScaleFactor*3.0),pcP.minDistance,pcP.maxDistance));pcP.camPitch=0.45f;
 foreach(var days in new[]{1.0,20.0,46.0}){Planetarium.SetUniversalTime(utH+days*21600.0+60.0);yield return new WaitForSecondsRealtime(3);Snap("p3-ring-day"+days.ToString("F0"));}
 var getF=mdP.GetMethod("Get",BindingFlags.NonPublic|BindingFlags.Static);try{var fld=getF.Invoke(null,new object[]{munP,recO});Chk("ring.rocks-orbiting",fld!=null&&Convert.ToInt32(fld.GetType().GetField("n").GetValue(fld))>=1000,fld==null?"null":"n="+fld.GetType().GetField("n").GetValue(fld));}catch(Exception e){Chk("ring.rocks-orbiting",false,e.Message);}
+int nRest=(int)wdP.GetMethod("RestoreAll",SF).Invoke(null,null);yield return new WaitForSecondsRealtime(2);yield return new WaitForEndOfFrame();
+Chk("restore.all-worlds",nRest>=1&&!(bool)wdP.GetMethod("TryGet",SF).Invoke(null,new object[]{"Mun",null})&&munP.scaledBody.GetComponentsInChildren<Renderer>().Any(x=>x.enabled),"restored="+nRest+" mun renderers on="+munP.scaledBody.GetComponentsInChildren<Renderer>().Count(x=>x.enabled)+" status="+Call(wdP,"Status",munP));
+MapView.ExitMapView();yield return new WaitForSecondsRealtime(2);Snap("p4-after-restore");
 Log("DONE");yield break;}
 if(stage=="TRAILER"){ // 30 s cinematic: O.D.I.N charges and fires, the beam crosses to the Mun, the Mun shatters, the debris forms a ring. Writes ClaudeTest/trailer/fNNNN.jpg at a fixed 30 fps.
 SetOpt("chosen",true);SetOpt("enabled",true);
