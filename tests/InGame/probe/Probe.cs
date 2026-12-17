@@ -157,6 +157,13 @@ foreach(string env in envs){
   Log("  "+env+" "+kt+"kt done dist="+dist.ToString("F0")+" h="+h.ToString("F0"));}
  Wipe();}
 Log("MDONE "+string.Join(" ",envs));yield break;}
+if(stage=="CRAFT"){ // the O.D.I.N. Trainer craft: loads with only stock + BDArmory + BDNukes parts, one connected tree, the right modules
+ var ship=ShipConstruction.LoadShip(dir+"odin-trainer.craft");
+ if(ship==null){Log("CRAFT load failed");Log("CRAFTDONE");yield break;}
+ int orphan=0;foreach(var p in ship.parts){if(p!=ship.parts[0]&&p.parent==null)orphan++;Log("  "+p.partInfo.name+" ("+p.partInfo.partUrl+") parent="+(p.parent!=null?p.parent.partInfo.name:"-")+" modules="+p.Modules.Count+" y="+p.transform.position.y.ToString("F2"));}
+ bool rail=false,ctl=false;foreach(var p in ship.parts)foreach(PartModule m in p.Modules){if(m.moduleName=="ModuleNukeRailgun")rail=true;if(m.moduleName=="ModuleNukeDefenceController")ctl=true;}
+ Log("CRAFT parts="+ship.parts.Count+" root="+ship.parts[0].partInfo.name+" orphans="+orphan+" railgun="+rail+" controller="+ctl+" mass="+ship.parts.Sum(pp=>pp.mass).ToString("F2")+" size="+ship.shipSize);
+ Log("CRAFTDONE");yield break;}
 if(stage=="11"){ // crater scar + Fill in all craters
 SetOpt("chosen",true);SetOpt("enabled",true);double la=v.latitude,lo=v.longitude+OffLon(la,4000);double h0=b.TerrainAltitude(la,lo,true);
 camFree=false;filming=true;tgt=b.GetWorldSurfacePosition(la,lo,h0);camUp=250;look=0;yield return new WaitForSecondsRealtime(3);Snap("90-crater-before");

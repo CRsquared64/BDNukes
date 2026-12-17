@@ -5,6 +5,7 @@
 set -u
 exec 9>"$HOME/bdnukes/ksp-full.lock"; flock 9      # one KSP test run at a time (shared with other agents)
 HERE="$(cd "$(dirname "$0")" && pwd)"
+[ -n "${PRE_HOOK:-}" ] && bash -c "$PRE_HOOK"      # runs once we hold the lock and the game is idle (e.g. install a freshly built DLL)
 KSP="${KSP_TEST_DIR:?set KSP_TEST_DIR to a KSP copy}"
 LAUNCH_CMD="${LAUNCH_CMD:?set LAUNCH_CMD}"
 STAGE="${1:?stage}"; WD="${2:-}"; WAIT="${3:-600}"
