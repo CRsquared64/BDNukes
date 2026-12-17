@@ -277,23 +277,34 @@ namespace BDNukes
 
         static Texture2D MakeDust(Field f)
         {
-            const int w = 512, h = 128;
+            // One circumference, with periodic, sheared clouds at several
+            // scales. Let dense streams meander inside the orbital bands.
+            const int w = 2048, h = 128;
             var px = new Color32[w * h];
             var rng = new System.Random(f.seed ^ 0x77);
-            for (int y = 0; y < h; y++)
+            float phase = 40f + 100f * (float)rng.NextDouble();
+            for (int x = 0; x < w; x++)
             {
-                float v = y / (float)(h - 1), d = f.profile[Mathf.Clamp((int)(v * 255f), 0, 255)];
-                for (int x = 0; x < w; x++)
+                float angle = x * (2f * Mathf.PI / w);
+                float c = Mathf.Cos(angle), s = Mathf.Sin(angle);
+                float warp = Mathf.PerlinNoise(phase + 4f * c, 31f + 4f * s) - 0.5f;
+                for (int y = 0; y < h; y++)
                 {
-                    float grain = 0.55f + 0.45f * (float)rng.NextDouble();
-                    float stripe = 0.8f + 0.2f * Mathf.Sin(y * 1.7f + x * 0.013f);
-                    byte a = (byte)Mathf.Clamp(Mathf.Sqrt(d) * grain * stripe * 305f, 0f, 255f);
-                    Color c = f.baseColor * (0.8f + 0.4f * grain);
-                    px[y * w + x] = new Color32((byte)Mathf.Min(255f, c.r * 255f * 1.4f), (byte)Mathf.Min(255f, c.g * 255f * 1.4f), (byte)Mathf.Min(255f, c.b * 255f * 1.4f), a);
+                    float v = y / (float)(h - 1);
+                    float cloud = Mathf.PerlinNoise(phase + 9f * c + 4f * v, 32f + 9f * s + 7f * v);
+                    float wisps = Mathf.PerlinNoise(phase + 34f * c + 19f * v, 44f + 34f * s - 23f * v);
+                    float r = v + 0.102f * warp + 0.055f * (cloud - 0.5f);
+                    float d = f.profile[Mathf.Clamp((int)(r * 255f), 0, 255)];
+                    float grain = (float)rng.NextDouble();
+                    float density = Mathf.Clamp(1.67f * cloud + 0.96f * wisps - 0.36f, 0.14f, 1.28f);
+                    float opacity = Mathf.Sqrt(d) * density * (0.38f + 0.64f * grain);
+                    Color tint = f.baseColor * (1.04f + 0.42f * grain);
+                    tint.a = Mathf.Clamp01(opacity) * Mathf.Clamp01(32f * Mathf.Min(v, 1f - v));
+                    px[y * w + x] = tint;
                 }
             }
             var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
-            t.SetPixels32(px); t.Apply(false);
+            t.SetPixels32(px); t.Apply(false, true);
             return t;
         }
 
@@ -311,7 +322,7 @@ namespace BDNukes
                     float a = 2f * Mathf.PI * i / seg, rr = 1f + hw * (2f * j / rad - 1f);
                     int k = i * (rad + 1) + j;
                     f.dustLocal[k] = new Vector3(Mathf.Cos(a) * rr, 0f, Mathf.Sin(a) * rr);
-                    uvs[k] = new Vector2(i / (float)seg * 10f, j / (float)rad);
+                    uvs[k] = new Vector2(i / (float)seg, j / (float)rad);
                     f.dustCol[k] = Color.white;
                 }
             int t = 0;
@@ -420,7 +431,6 @@ namespace BDNukes
             gt.Add(i); gt.Add(i + 2); gt.Add(i + 1); gt.Add(i); gt.Add(i + 3); gt.Add(i + 2);
         }
 
-        /// <summary>Called every frame for a shattered moon, from the world visuals.</summary>
         static CelestialBody focusBody; static Vector3 focusPos;
 
         /// <summary>Where the breakup is, in scaled space (the debris flies ahead of the moon along its orbit while time is compressed): for a camera that follows it.</summary>
@@ -430,6 +440,10 @@ namespace BDNukes
             return focusBody == body;
         }
 
+        // Only the debris fast-forwards during the wide. Stepping the entire
+        // flight scene by days per frame also smears the planet and sky.
+        internal static double CaptureAge = -1d;
+
         public static void Draw(CelestialBody body, NukeWorldRecord r)
         {
             var parent = body.referenceBody;
@@ -437,6 +451,8 @@ namespace BDNukes
             if (!(HighLogic.LoadedSceneIsFlight || HighLogic.LoadedScene == GameScenes.TRACKSTATION)) return;
             double ut = Planetarium.GetUniversalTime();
             double tb = ut - (r.shatterUT + Fuse);            // negative while the fuse burns
+            bool lapse = Time.captureFramerate > 0 && CaptureAge >= Tc;
+            if (lapse) tb = CaptureAge;
             if (tb >= 0d) SetBodyVisible(body, false);
             var cam = NukeSpaceFx.ViewCamera();
             if (cam == null) return;
@@ -495,8 +511,10 @@ namespace BDNukes
                 // some a soft dust envelope until the continuous bands take over.
                 float distance = (cam.transform.position - parentS).magnitude;
                 float pixel = 2f * distance * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad * 0.5f) / 720f;
+                float days = (float)(tb / Day);
+                float settling = (float)Smooth(days / 34f);
                 float haze = Time.captureFramerate > 0
-                    ? Mathf.Clamp01(pixel / moonRs * 12f - 0.5f) * (1f - (float)Smooth(tb / (18d * Day))) : 0f;
+                    ? Mathf.Clamp01(pixel / moonRs * 12f - 0.5f) * (1f - 0.74f * settling) : 0f;
                 // A time-lapse can advance a sizeable fraction of an orbit per
                 // frame. Don't interleave positions from different epochs.
                 bool refresh = compressed || Time.captureFramerate > 0;
@@ -529,25 +547,47 @@ namespace BDNukes
                         Vector3 rs = frame * (Vector3)(rel * inv);                 // relative to the planet, scaled units
                         float along = Vector3.Dot(rs, L), sh = 1f;
                         if (along < 0f) sh = Mathf.Lerp(0.07f, 1f, (float)Smooth(((rs - L * along).magnitude / shadowR - 0.97f) / 0.08f));
-                        if (haze > 0f && (i & 3) == 0)
-                            GlowQuad(parentS + rs, pixel * 2.8f, new Color(0.95f, 0.86f, 0.74f, 0.32f * haze * sh), right, up);
+                        if (haze > 0f && (i & 1) == 0)
+                        {
+                            float size = Mathf.Lerp(3.8f, 1.8f, settling) * (0.7f + 0.65f * f.hot[i]);
+                            GlowQuad(parentS + rs, pixel * size, new Color(1f, 0.86f, 0.69f, (0.2f + 0.39f * f.hot[i]) * haze * sh), right, up);
+                        }
                         Rock(V, C, vi, parentS + rs, f.bx[i], f.by[i], f.bz[i], L, f.shade[i] * sh, f.baseColor, heatBase * f.hot[i] * sh);
                     }
                     DrawMesh(f, m, parentS);
                 }
 
-                // the dust disc fills the ring in as the rocks spread
-                float dust = (float)Smooth((tb / Day - 3d) / 35d) * 0.9f;
+                // During the time-lapse the first dust travels with the
+                // debris. Spread that arc around the orbit before it settles.
+                float dust = lapse ? 0.58f + 0.32f * settling : (float)Smooth((days - 3f) / 35f) * 0.9f;
                 if (dust > 0.01f)
                 {
                     Vector3 nW = (frame * (Vector3)f.nRing).normalized;
                     var M = Matrix4x4.TRS(parentS, Quaternion.FromToRotation(Vector3.up, nW), Vector3.one * ((float)f.aMoon * inv));
+                    const float WrapDays = 8f;
+                    bool arc = lapse && days < WrapDays;
+                    Vector3 head = arc ? frame * ((Vector3)body.orbit.getRelativePositionAtUT(f.utB + SimEnd + tb - Tc).xzy).normalized : Vector3.zero;
+                    float extent = Mathf.Lerp(0.32f, Mathf.PI + 0.4f, days / WrapDays);
+                    float phase = arc ? (float)(tb * 2d * Math.PI / body.orbit.period) : 0f;
                     for (int k = 0; k < f.dustLocal.Length; k++)
                     {
-                        Vector3 rs = M.MultiplyPoint3x4(f.dustLocal[k]) - parentS;
+                        Vector3 rs = M.MultiplyVector(f.dustLocal[k]);
                         float along = Vector3.Dot(rs, L), sh = 1f;
-                        if (along < 0f) sh = Mathf.Lerp(0.05f, 1f, (float)Smooth(((rs - L * along).magnitude / shadowR - 0.97f) / 0.08f));
-                        f.dustCol[k] = new Color(sh, sh, sh, dust);
+                        // Indirect illumination and a broad penumbra keep the
+                        // far arc continuous through the planet's shadow.
+                        if (along < 0f) sh = Mathf.Lerp(0.64f, 1f, (float)Smooth(((rs - L * along).magnitude / shadowR - 0.2f) / 2.6f));
+                        float cover = 1f;
+                        if (arc)
+                        {
+                            // Shear the ends of the arc. Inner dust overtakes the
+                            // centre at a rate proportional to radius^(-3/2).
+                            float radius = f.dustLocal[k].magnitude;
+                            float lag = phase * (1f - 1f / (radius * Mathf.Sqrt(radius)));
+                            float angle = Mathf.Atan2(Vector3.Dot(Vector3.Cross(head, rs), nW), Vector3.Dot(head, rs));
+                            float gap = Mathf.Abs(Mathf.Repeat(angle + lag + Mathf.PI, 2f * Mathf.PI) - Mathf.PI);
+                            cover = (float)Smooth((extent + 0.4f - gap) / 0.8f);
+                        }
+                        f.dustCol[k] = new Color(sh, sh * (0.86f + 0.14f * settling), sh * (0.68f + 0.32f * settling), dust * cover);
                     }
                     f.dust.colors = f.dustCol;
                     dustMat.mainTexture = f.dustTex;
