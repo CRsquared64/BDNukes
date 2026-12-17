@@ -454,7 +454,7 @@ namespace BDNukes
         /// Queues the cloud for this frame. W (kt), t (s since the burst), riseTime, overOcean and groundBurst only matter
         /// for cloud style 2, which reshapes a copy of the state (the caller's state is never changed).
         /// </summary>
-        public void Update(ref NukeVolumeState v0, int steps, float W, float R, float t, float riseTime, bool overOcean, bool groundBurst)
+        public void Update(ref NukeVolumeState v0, int steps, float W, float R, float t, float riseTime, bool overOcean, bool groundBurst, float shadowScale = 1f)
         {
             bool v2 = StyleV2 && W > 0f;
             NukeVolumeState v = v0;
@@ -466,7 +466,7 @@ namespace BDNukes
                 mat = matV2;
             }
             bool on = NukeVolumeShader.Visible(ref v);
-            bool shadow = on && shadowMat != null && !NukePerf.NoShadow && NukeSettings.Current.cloudShadows && v.daylight > 0.02f;
+            bool shadow = on && shadowScale > .001f && shadowMat != null && !NukePerf.NoShadow && NukeSettings.Current.cloudShadows && v.daylight > 0.02f;
             if (!on) return;
             NukeVolumeShader.Bounds(ref v, out var min, out var max);
             box.transform.localPosition = 0.5f * (min + max);
@@ -485,7 +485,7 @@ namespace BDNukes
                 NukeVolumeShader.Apply(shadowMat, ref v, owner.worldToLocalMatrix, min, max, steps);
                 shadowMat.SetVector("_ShadowMin", smin);
                 shadowMat.SetVector("_ShadowMax", smax);
-                shadowMat.SetVector("_ShadowParams", new Vector4(NukeSettings.Current.cloudShadowStrength, 6f * Mathf.Max(1f, max.y - v.groundY), 0f, 0f));
+                shadowMat.SetVector("_ShadowParams", new Vector4(NukeSettings.Current.cloudShadowStrength * shadowScale, 6f * Mathf.Max(1f, max.y - v.groundY), 0f, 0f));
             }
             lowResItems.Add(new NukeVolumeCompositor.Item
                 {

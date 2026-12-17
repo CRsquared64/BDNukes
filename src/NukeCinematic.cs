@@ -62,7 +62,15 @@ namespace BDNukes
         float rScorch, rOuter;
 
         // --- derived physics ---
-        float R;            // fireball radius (m)
+        float R;            // rendered fireball radius (m)
+        float burstRadius;  // full radius for world effects and flash fluence
+        float extreme, classicExtreme;
+        // Preserve the unscaled cloud for live style changes. Water always uses the classic shader.
+        struct CloudModel
+        {
+            public float capRadius, riseDelta, riseTime, tauG, tauGlow;
+        }
+        CloudModel model;
         float tauG;         // fireball evolution e-fold time (s): drives the sphere->torus morph
         float tauGlow;      // incandescence e-fold time (s): tauG * profile glowScale
         float riseDelta;    // cap rise above burst point (m)
@@ -197,7 +205,7 @@ namespace BDNukes
             Vector3 d = pos - here;
             float vert = Mathf.Abs(Vector3.Dot(d, up));
             float horiz = (d - up * Vector3.Dot(d, up)).magnitude;
-            return horiz < s.salvoMergeRadius * capRadius && vert < Mathf.Max(3f * R, 0.5f * capRadius);
+            return horiz < s.salvoMergeRadius * model.capRadius && vert < Mathf.Max(3f * burstRadius, 0.5f * model.capRadius);
         }
 
         public static void Spawn(Vector3 worldPos, float yield, float delay, NukeCloudProfile profile = null)
@@ -298,7 +306,7 @@ namespace BDNukes
                 rho = (float)FlightGlobals.getAtmDensity(FlightGlobals.getStaticPressure(pos), FlightGlobals.getExternalTemperature(pos));
             float densRatio = Mathf.Clamp(rho / 1.225f, 0.05f, 1f);
 
-            R = 70f * Mathf.Pow(W, 0.4f) * s.sizeScale;
+            burstRadius = R = 70f * Mathf.Pow(W, 0.4f) * s.sizeScale;
             tMax = Mathf.Clamp(0.0417f * Mathf.Pow(W, 0.44f), 0.03f, 6f);
             tauG = (2.5f + 2.2f * Mathf.Pow(W, 0.3f)) * s.glowTimeScale;
             float H = 5800f * Mathf.Pow(W, 0.26f) * s.cloudHeightScale * s.sizeScale;
@@ -421,6 +429,11 @@ namespace BDNukes
                 catch (System.Exception e) { Debug.LogWarning("[BDNukes]: Water waves failed: " + e.Message); }
             }
             if (debrisFx) NukeDebrisTrails.Spawn(body, lat, lon, alt + groundY, W, R, spawnTime + delay, s.particleDensity * lod * budget);
+            // All world effects, including the fallout model, have taken their physical
+            // dimensions. Bound only the local cloud, including its sprite fallback.
+            model = new CloudModel { capRadius = capRadius, riseDelta = riseDelta, riseTime = riseTime, tauG = tauG, tauGlow = tauGlow };
+            extreme = airFx || underwater ? NukeExtreme.Weight(W) : 0f;
+            SetCloudScale();
             NukeFXManager.Instance.Register(this);
             GameEvents.onGameSceneLoadRequested.Add(OnSceneChange);
             if (!restored)
@@ -560,10 +573,35 @@ namespace BDNukes
 
         static Color Clamp(Color c) => new Color(Mathf.Clamp01(c.r), Mathf.Clamp01(c.g), Mathf.Clamp01(c.b), 1f);
 
+        void SetCloudScale()
+        {
+            // A clipped exit face leaves no fragments for the march when the eye is
+            // inside the box. Scale the density field itself, never crop its bounds.
+            float k = extreme;
+            if (k > 0f && !underwater && volume != null && NukeVolumetric.StyleV2) k = 0f;
+            if (k == classicExtreme) return;
+            classicExtreme = k;
+            R = NukeExtreme.Radius(burstRadius, (float)body.Radius, k);
+            if (underwater)
+            {
+                SetupWater();
+                life = lifeWater;
+                return;
+            }
+            capRadius = Mathf.Lerp(model.capRadius, Mathf.Min(model.capRadius, 2.2f * R), k);
+            riseDelta = Mathf.Lerp(model.riseDelta, Mathf.Min(model.riseDelta, 4.5f * R), k);
+            riseTime = Mathf.Lerp(model.riseTime, Mathf.Min(model.riseTime, 120f), k);
+            tauRise = riseTime / 2.3f;
+            tauG = Mathf.Lerp(model.tauG, Mathf.Min(model.tauG, 10f), k);
+            tauGlow = Mathf.Lerp(model.tauGlow, Mathf.Min(model.tauGlow, 6f), k);
+            t0 = .4f * tauG;
+            windLag = .45f * riseTime;
+        }
+
         /// <summary>Crossroads Baker scaling: column ~7.5 R tall, ~2.4 R across, collapsing into a base surge.</summary>
         void SetupWater()
         {
-            depthF = Mathf.Clamp(1f - depth / (12f * R), 0.15f, 1f);
+            depthF = Mathf.Clamp(1f - depth / (12f * burstRadius), 0.15f, 1f);
             colR = R * (0.9f + 0.4f * depthF);
             colH = R * 7.5f * depthF;
             tauCol = 0.9f + 0.12f * Mathf.Sqrt(colH);
@@ -792,7 +830,11 @@ namespace BDNukes
 
         float Rise(float time) => 1f - Mathf.Exp(-Mathf.Max(0f, time - t0) / tauRise);
         float CapHeight(float time) => riseDelta * Rise(time);
-        float CapScale(float time) => R * (1f + (capRadius / R - 1f) * Rise(time)) * (1f + 0.12f * Mathf.Max(0f, time - riseTime) / riseTime);
+        float CapScale(float time)
+        {
+            float spread = 0.12f * Mathf.Max(0f, time - riseTime) / riseTime;
+            return R * (1f + (capRadius / R - 1f) * Rise(time)) * (1f + Mathf.Lerp(spread, Mathf.Min(spread, .2f), classicExtreme));
+        }
         float Glow(float time) => Mathf.Exp(-Mathf.Max(0f, time) / tauGlow);
         float ShockRadius(float time) => R + c * Mathf.Max(0f, time);
         bool flashInit;
@@ -842,6 +884,7 @@ namespace BDNukes
         float HiGlow(float time) => Mathf.Exp(-Mathf.Max(0f, time) / (0.45f * hiLife));
 
         // water column
+        float WaterSurgeReach => R * Mathf.Lerp((6f + 8f * depthF) * Mathf.Sqrt(Mathf.Max(0.3f, prof.skirtScale)), 3.5f, classicExtreme);
         float ColTop(float time) => colH * (1f - Mathf.Exp(-Mathf.Max(0f, time) / tauCol));
         float Collapse(float time) => SS(tCollapse, tCollapse + tFall, time);
 
@@ -860,6 +903,7 @@ namespace BDNukes
                 return;
             }
 
+            SetCloudScale();
             UpdateAnchor();
             UpdateFxRateAudio();
             t = (float)(NukeFXManager.FxTime - spawnTime - delay);
@@ -1176,6 +1220,18 @@ namespace BDNukes
                     NukeVolumeGround.LandBaseDust(ref vs, R, hb, rs, c, t, groundFactor, ks, FadeOut);
             }
 
+            // Surge height used to keep growing even after the ring dispersed.
+            // Bounds includes both shapes while either one is visible.
+            if (groundFx && classicExtreme > 0f)
+            {
+                float k = classicExtreme;
+                vs.skirtR = Mathf.Lerp(vs.skirtR, Mathf.Min(vs.skirtR, 2f * R), k);
+                vs.skirtH = Mathf.Lerp(vs.skirtH, Mathf.Min(vs.skirtH, .55f * R), k);
+                vs.surgeR = Mathf.Lerp(vs.surgeR, Mathf.Min(vs.surgeR, 3f * R), k);
+                vs.surgeH = Mathf.Lerp(vs.surgeH, Mathf.Min(vs.surgeH, .35f * R), k);
+                vs.surgeWidth = Mathf.Lerp(vs.surgeWidth, Mathf.Min(vs.surgeWidth, .6f * R), k);
+            }
+
             // ---- thermal precursor and fallout plume ----
             vs.precursorDensity = 0f;
             if (groundFx && !overOcean && s.precursorDust)
@@ -1226,7 +1282,7 @@ namespace BDNukes
                     float tk = y0 / c * 0.6f + 0.2f + 0.15f * k;
                     float hold = 3f + 0.5f * tauG;
                     float vis = SS(tk, tk + 0.6f, t) * (1f - SS(tk + hold, tk + hold + 4f + 0.5f * tauG, t)) * airW;
-                    float rk = R * (1.5f + 0.32f * k) * (1f + 0.015f * t) * (1f + 0.4f * Rise(t));
+                    float rk = R * (1.5f + 0.32f * k) * (1f + 0.015f * Mathf.Lerp(t, Mathf.Min(t, 15f), classicExtreme)) * (1f + 0.4f * Rise(t));
                     var ring = new Vector4(y0 + 0.4f * CapHeight(t), rk, 0.3f * R, 0.3f * vis * (0.6f + 0.6f * prof.humidity));
                     ring.w *= 1f - column;   // no condensation rings on a small desert column
                     if (k == 0) vs.ring0 = ring; else if (k == 1) vs.ring1 = ring; else vs.ring2 = ring;
@@ -1394,7 +1450,7 @@ namespace BDNukes
             int active = NukeFXManager.Existing != null ? NukeFXManager.Existing.ActiveCount : 1;
             steps *= Mathf.Clamp(1f / Mathf.Sqrt(Mathf.Max(1, active)), 0.35f, 1f);
             steps *= NukeFXManager.StepScale; // adaptive performance
-            volume.Update(ref vs, Mathf.Clamp(Mathf.RoundToInt(steps), 16, 128), underwater ? 0f : W, R, t, riseTime, overOcean, groundFx);
+            volume.Update(ref vs, Mathf.Clamp(Mathf.RoundToInt(steps), 16, 128), underwater ? 0f : W, R, t, riseTime, overOcean, groundFx, NukeExtreme.Shadow(classicExtreme, t));
         }
 
         double lowestGround = double.NaN;
@@ -2166,7 +2222,7 @@ namespace BDNukes
                 return;
             }
             float y = y0 + 0.4f * CapHeight(t);
-            float rk = R * (1.5f + 0.32f * k) * (1f + 0.015f * t) * (1f + 0.4f * (Rise(t)));
+            float rk = R * (1.5f + 0.32f * k) * (1f + 0.015f * Mathf.Lerp(t, Mathf.Min(t, 15f), classicExtreme)) * (1f + 0.4f * (Rise(t)));
             float glow = Mathf.Pow(Glow(t), 0.4f);
             float alpha = 0.3f * (0.6f + 0.6f * prof.humidity);
             for (int i = 0; i < n; i++)
@@ -2407,10 +2463,10 @@ namespace BDNukes
 
             // head: a bulbous dome of spray on top of the column, widening as the column slumps back into it
             float headTop = top * (1f - 0.55f * slump);
-            vs.capScale = Mathf.Max(1f, colR * (1.5f + 0.5f * grow) * (1f + 1.4f * slump));
+            vs.capScale = Mathf.Max(1f, colR * (1.5f + 0.5f * grow) * (1f + Mathf.Lerp(1.4f, .2f, classicExtreme) * slump));
             vs.capCenter = new Vector3(0f, groundY + headTop, 0f);
             NukeVolumeShapes.Cap(1f, 0.1f, 0.75f, 1f, out vs.ringR, out vs.tube, out vs.dome, out vs.squash);
-            vs.xzSpread = 1f + 0.5f * slump;
+            vs.xzSpread = 1f + 0.5f * slump * (1f - classicExtreme);
             vs.overhang = 0.5f * (1f - slump);
             vs.capDensity = fade * SS(0f, 0.25f, t);
             vs.roughness = 1f;
@@ -2437,7 +2493,7 @@ namespace BDNukes
             // base surge: forms as the column collapses and rolls out across the sea
             float ts = tCollapse + 0.25f * tFall;
             float tt = Mathf.Max(0f, t - ts);
-            float radMax = R * (6f + 8f * depthF) * Mathf.Sqrt(Mathf.Max(0.3f, prof.skirtScale));
+            float radMax = WaterSurgeReach;
             float radS = colR + (radMax - colR) * (1f - Mathf.Exp(-tt / (25f * yieldTimeScale)));
             float hS = R * (0.5f + 0.9f * depthF) * (0.4f + 0.6f * (1f - Mathf.Exp(-tt / 10f)));
             float surgeVis = SS(ts - 2f, ts + 4f, t) * (1f - SS(lifeWater * 0.6f, lifeWater - 5f, t)) * fade;
@@ -2450,6 +2506,11 @@ namespace BDNukes
             vs.outflow = 25f * Mathf.Exp(-tt / 20f) + 2f;
             vs.surgeR = radS; vs.surgeH = hS; vs.surgeWidth = 0.9f * hS + 0.04f * radS;
             vs.surgeDensity = 0.5f * surgeVis;
+            // The collapsing spray disperses. Otherwise the dense head sits at
+            // half height for the entire yield-scaled lifetime.
+            float disperse = classicExtreme * SS(ts, tCollapse + tFall + 10f, t);
+            vs.capDensity *= 1f - disperse;
+            vs.stemDensity *= 1f - disperse;
 
             // everything else of the air burst is off
             vs.precursorDensity = 0f; vs.machDensity = 0f; vs.groundFire = 0f; vs.plumeDensity = 0f;
@@ -2515,7 +2576,7 @@ namespace BDNukes
             int n = waterSurge.Begin();
             float ts = tCollapse + 0.25f * tFall;
             float tt = Mathf.Max(0f, t - ts);
-            float radMax = R * (6f + 8f * depthF) * Mathf.Sqrt(Mathf.Max(0.3f, prof.skirtScale));
+            float radMax = WaterSurgeReach;
             float radS = colR + (radMax - colR) * (1f - Mathf.Exp(-tt / (25f * yieldTimeScale)));
             float hS = R * (0.5f + 0.9f * depthF) * (0.4f + 0.6f * (1f - Mathf.Exp(-tt / 10f)));
             float vis = SS(ts, ts + 3f, t) * (1f - SS(lifeWater * 0.6f, lifeWater - 5f, t)) * FadeWater;
@@ -2891,7 +2952,7 @@ namespace BDNukes
             if (Physics.Raycast(cam.transform.position, toFire, d * 0.98f, 1 << 15)) vis *= 0.3f;
 
             // In vacuum nothing scatters or absorbs the X-ray/optical pulse, so it blinds from much further away.
-            float reach = 56f * R * airW + 30f * R * hiW + 80f * R * vacW;      // distance where the flash is full strength; it falls off as 1/d^2 beyond
+            float reach = 56f * burstRadius * airW + 30f * R * hiW + 80f * R * vacW;      // distance where the flash is full strength; it falls off as 1/d^2 beyond
             // the eye (or camera) stops down after the first instants, so a megaton's seconds-long thermal pulse
             // reads as a blinding glare rather than seconds of solid white screen
             float stare = SS(0.55f, 0.93f, facing);

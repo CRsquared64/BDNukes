@@ -38,6 +38,26 @@ if (legacy.volumetricQuality != NukeQuality.Custom || legacy.volumetricSteps != 
     throw new Exception("Legacy overrides or missing-key defaults changed");
 RoundTrip("legacy overrides", legacy);
 
+// Stage M offsets its target into the ocean. At full depth factor the
+// spray head starts at 1.5 * 1.3 R and the skirt reaches 1.3 * 1.3 R.
+// Exercise the production scale across the full range, including the handoff.
+float lastRadius = 0f;
+for (int i = 0; i <= 90; i++)
+{
+    float kt = MathF.Pow(10f, i / 10f);
+    float weight = NukeExtreme.Weight(kt);
+    float physical = 70f * MathF.Pow(kt, .4f);
+    float radius = NukeExtreme.Radius(physical, 600000f, weight);
+    if (radius < lastRadius || radius > 28000f || (kt <= 1e6f && radius != physical))
+        throw new Exception("Unexpected classic radius at " + kt);
+    if (kt <= 1e5f && (weight != 0f || NukeExtreme.Shadow(weight, 0f) != 1f))
+        throw new Exception("Ordinary burst affected at " + kt);
+    if (kt >= 1e6f && (1.69f * radius >= 97200f || NukeExtreme.Shadow(weight, 30f) != 0f))
+        throw new Exception("Planet-scale spray or flat shadow at " + kt);
+    lastRadius = radius;
+}
+Console.WriteLine("PASS classic cloud scale and shadow through 1 Tt");
+
 static void ChangeFields(object settings)
 {
     foreach (var field in settings.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public))
