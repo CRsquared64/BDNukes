@@ -17,12 +17,20 @@ Includes everything in 2.0.1 below.
 - **EMP Backup Circuit** part.
 - Settings window: *World damage* section (toggles, wreck-yield slider, a readout, *Test: +10% to this world*, *Test: blow up this moon*, *Watch the breakup*).
 
+- **O.D.I.N. defence game (#34).** The controller can *ask first*: it stops time warp, opens an authorisation prompt (Fire / Hold) and, unanswered, fires on its own in the last minutes before impact (*Fire if unanswered*). Each station has a shot magazine (six shots, one more per game hour), kept in the background for stations out of range. *Defence drill* (part menu: small, medium or large rock) puts an asteroid on a 20-minute collision course with the world you orbit: stop it for funds and reputation (career), miss it and it hits the world and counts into the world-damage ledger.
+- **O.D.I.N. Trainer** craft (stock parts plus BDNukes), a tutorial section in the README, and `Ships/VAB` in the package (#35).
+- **World consequences (#33).** Mission Control reports when a world passes into a worse stage (or recovers one), a damaged world hazes its low sky with ash (setting), and in career a worse stage can cost reputation (setting, off by default).
+- **Audio (#32):** railgun and aftermath volume sliders, and a megaton-class shock now rolls back as one or two softer echoes.
+- **Frame budget log (#29):** blasts of 1 Mt and up, and world-damage events, log average / 95th percentile / worst frame time for the next minute (`[BDNukes]: Frame budget ...`).
+- `tests/InGame/tools/flatcheck.py` screens screenshots for hard-edged slabs, long straight edges, solid black blobs and washed-out pink (#26).
+
 ### Changed
 - **Flash brightness follows the inverse square of distance**, for the screen flash and for bursts seen from afar (thermal fluence against sunlight): blinding up close, a faint point far off.
 - The cinematic camera leaves crewed vessels and EVA kerbals alone unless "also when the vessel has crew aboard" is ticked (#7).
 - New setting *Pace far railgun shots*: a shot over 100 km takes about 6 s to cross so it can be watched; the beam is drawn along its whole length from orbit.
 
 ### Fixed
+- Space effects (railgun beam seen from the map, burst sprites, debris) are drawn from the view camera's pre-cull, so they no longer lag or slide while the camera moves (#27).
 - The railgun beam drew as a huge flat wedge across the screen (its halo was 150 m wide at the muzzle). It is now thin at the muzzle and widens with distance.
 - Crack and lava textures are painted on a worker thread (they froze the game for 1-2 s per damage event), and the quarried ground uses small steps so it no longer pops when the terrain swaps detail levels.
 - Cracks, lava ribbons and the debris ring are drawn in each camera's pre-cull from its final pose, so they stay locked to the ground and planet while the camera moves (they lagged a frame and jumped).
