@@ -49,4 +49,4 @@ Same as before: copy `GameData/BDNukes` (and `Ships` for the Trainer craft) into
 
 Download: GitHub releases. Source and changelog: the repository.
 
-TRAILER: link
+TRAILER: link (the trailer uses scripted cameras, a ring time-lapse and a mixed soundtrack; see docs/TRAILER-PARITY.md for what is identical to the game)
