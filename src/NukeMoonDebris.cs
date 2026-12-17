@@ -131,10 +131,10 @@ namespace BDNukes
             for (int c = 0; c < Chunks; c++)
             {
                 Vector3d dir = RandUnit(rng);
-                f.cq[c] = dir * (f.moonR * (0.1d + 0.75d * Math.Pow(rng.NextDouble(), 0.6)));
+                f.cq[c] = dir * (f.moonR * (0.3d + 0.6d * Math.Sqrt(rng.NextDouble())));   // the great chunks start packed into the moon's own outline, so it reads as the moon cracking apart
                 Vector3d vd = (dir + RandUnit(rng) * 0.35).normalized;
                 f.cv[c] = vd * (vEsc * (0.06d + 0.4d * Math.Pow(rng.NextDouble(), 1.6)));
-                f.cSize[c] = (float)(f.moonR * (0.14d + 0.12d * rng.NextDouble()));
+                f.cSize[c] = (float)(f.moonR * (0.2d + 0.16d * rng.NextDouble()));
                 f.cTf[c] = (float)(5d + 23d * rng.NextDouble());
                 f.cSf[c] = Sim(f.cTf[c]);
                 f.cSpin[c] = (float)(10d + 50d * rng.NextDouble());
@@ -518,7 +518,7 @@ namespace BDNukes
                         Vector3 cc = parentS + frame * (Vector3)((centre + f.cq[c] + f.cv[c] * S) * inv);
                         Quaternion q = Quaternion.AngleAxis(f.cSpin[c] * (float)tb / 40f, f.cAxis[c]) * f.cRot[c];
                         float sz = f.cSize[c] * inv;
-                        float heat = Mathf.Exp(-(float)tb / 7f) * 0.2f;
+                        float heat = Mathf.Exp(-(float)tb / 7f) * 0.1f;
                         Color rock = Color.Lerp(f.baseColor, Color.white * ((f.baseColor.r + f.baseColor.g + f.baseColor.b) / 3f), 0.6f);   // grey rock, not a tinted one
                         for (int fi = 0; fi < 20; fi++)
                         {
