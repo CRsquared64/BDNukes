@@ -224,6 +224,14 @@ namespace BDNukes
                 if (wr.shattered && GUILayout.Button("Watch " + wr.body + "'s breakup and ring in map view")) NukeMoonDebris.Watch(FlightGlobals.GetBodyByName(wr.body));
 
             GUILayout.Space(6f);
+            GUILayout.Label("Detonation alert");
+            s.blastAlert = Toggle("Show the detonation alert window", s.blastAlert);
+            s.blastAlertSound = Toggle("Alert sound", s.blastAlertSound);
+            GUILayout.Label("Theme");
+            s.alertTheme = GUILayout.SelectionGrid(Mathf.Clamp(s.alertTheme, 0, 3), new[] { "Classic", "DEFCON", "Geiger", "Minimal" }, 4);
+            GUILayout.Label("Sound");
+            s.alertSound = GUILayout.SelectionGrid(Mathf.Clamp(s.alertSound, 0, 4), new[] { "Warning", "Launch", "Lock", "Ping", "Crackle" }, 5);
+            GUILayout.Space(6f);
             GUILayout.Label("Fallout radiation");
             s.falloutRadiation = Toggle("Radiation hazard (kills kerbals)", s.falloutRadiation);
             s.geigerCounter = Toggle("Geiger counter sound", s.geigerCounter);

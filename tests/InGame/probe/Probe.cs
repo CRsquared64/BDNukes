@@ -243,6 +243,30 @@ pc.SetTarget(kerb.MapObject);pc.SetDistance(Mathf.Clamp((float)(mun.orbit.semiMa
 foreach(var days in new[]{0.0,1.0,5.0,20.0,45.0,90.0}){Planetarium.SetUniversalTime(ut0+days*21600.0+60.0);yield return new WaitForSecondsRealtime(3);Snap("m2-day"+days.ToString("F0"));}
 pc.SetDistance(Mathf.Clamp((float)(mun.orbit.semiMajorAxis*ScaledSpace.InverseScaleFactor*0.45),pc.minDistance,pc.maxDistance));pc.camPitch=0.12f;yield return new WaitForSecondsRealtime(3);Snap("m3-ring-close");
 Log("MDONE");Log("DONE");yield break;}
+if(stage=="ODIN"){ // fire the O.D.I.N railgun at the bodies listed in odin.txt ("Body lat lon kt"), filming flight and map views
+SetOpt("chosen",true);SetOpt("enabled",true);
+var curO=T("NukeSettings").GetProperty("Current",SF)!=null?T("NukeSettings").GetProperty("Current",SF).GetValue(null,null):T("NukeSettings").GetField("Current",SF).GetValue(null);
+curO.GetType().GetField("worldDamage").SetValue(curO,true);
+var gun=v.parts.SelectMany(p=>p.Modules.Cast<PartModule>()).FirstOrDefault(x=>x.GetType().Name=="ModuleNukeRailgun");if(gun==null){Log("FAIL no railgun module");yield break;}
+var asmO=gun.GetType().Assembly;var ttO=asmO.GetType("BDNukes.StrikeTarget");var aimerO=asmO.GetType("BDNukes.IStrikeAimer");var weaponO=asmO.GetType("BDNukes.IStrikeWeapon");
+var yf=gun.GetType().GetField("yieldOverrideKt",BindingFlags.NonPublic|BindingFlags.Instance);var rdy=gun.GetType().GetProperty("IsReady",BindingFlags.NonPublic|BindingFlags.Instance);
+var aimAtO=aimerO.GetMethod("AimAt");int shot=0;
+Log("O.D.I.N on "+v.mainBody.name+" alt="+v.altitude.ToString("F0"));yield return new WaitForSecondsRealtime(3);Snap("o0-station");
+foreach(var line in File.ReadAllLines(dir+"odin.txt")){var pr=line.Split(' ');if(pr.Length<4)continue;shot++;
+var tb=FlightGlobals.Bodies.Find(x=>x.bodyName==pr[0]);if(tb==null){Log("no body "+pr[0]);continue;}
+object target=Activator.CreateInstance(ttO);ttO.GetField("body").SetValue(target,tb);ttO.GetField("lat").SetValue(target,double.Parse(pr[1]));ttO.GetField("lon").SetValue(target,double.Parse(pr[2]));ttO.GetField("name").SetValue(target,"ODIN-"+pr[0]);
+object[] reach={target,null,0d};bool okR=(bool)weaponO.GetMethod("CanReach").Invoke(gun,reach);Log("TARGET "+pr[0]+" "+pr[3]+" kt CanReach="+okR+" "+reach[1]);if(!okR)continue;
+float w0=Time.realtimeSinceStartup;while(!(bool)rdy.GetValue(gun,null)&&Time.realtimeSinceStartup-w0<120)yield return null;
+if(MapView.MapIsEnabled){MapView.ExitMapView();yield return new WaitForSecondsRealtime(2);}
+FlightCamera.fetch.SetTargetVessel(v);FlightCamera.fetch.SetDistance(80);
+w0=Time.realtimeSinceStartup;while(true){aimAtO.Invoke(gun,new object[]{target});if((bool)aimerO.GetProperty("Aiming").GetValue(gun,null))break;if(Time.realtimeSinceStartup-w0>150){Log("aim timeout");break;}yield return null;}
+Snap("o"+shot+"-"+pr[0]+"-aligned");yf.SetValue(gun,float.Parse(pr[3]));
+object[] launch={target,null};weaponO.GetMethod("Launch").Invoke(gun,launch);Log("Launch: "+launch[1]);
+foreach(var dt in new[]{0.5f,1f,1f,1.5f,2f,3f}){yield return new WaitForSecondsRealtime(dt);Snap("o"+shot+"-"+pr[0]+"-fire-"+Time.frameCount);}
+MapView.EnterMapView();yield return new WaitForSecondsRealtime(2);var pcO=PlanetariumCamera.fetch;pcO.SetTarget(tb.MapObject);pcO.SetDistance(Mathf.Clamp((float)(tb.Radius*ScaledSpace.InverseScaleFactor*4d),pcO.minDistance,pcO.maxDistance));
+foreach(var dt in new[]{2f,3f,4f,6f}){yield return new WaitForSecondsRealtime(dt);Snap("o"+shot+"-"+pr[0]+"-map-"+Time.frameCount);}
+Log("shot "+shot+" done: "+Call(T("NukeWorldDamage"),"Status",tb));}
+Log("DONE");yield break;}
 Log("unknown stage");
 }
 void OnEnable(){Camera.onPreCull+=Cull;} void OnDisable(){Camera.onPreCull-=Cull;} void Cull(Camera cam){if(FlightCamera.fetch!=null && cam==FlightCamera.fetch.mainCamera) Aim();} void LateUpdate(){Aim();}

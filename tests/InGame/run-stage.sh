@@ -16,9 +16,9 @@ build() { dotnet build "$HERE/$1/$1.csproj" -c Release -p:KSPDir="$KSP" -o "$HER
 for proj in loader probe; do out=$(build $proj); [ -n "$out" ] && { echo "build of $proj failed:"; echo "$out" | head -5; exit 1; }; done
 cp "$HERE/obj-out/loader/ClaudeTest.dll" "$KSP/GameData/ClaudeTest/Plugins/"; cp "$HERE/obj-out/probe/ClaudeProbe.dll" "$KSP/ClaudeTest/probe.dll"
 echo game > "$KSP/ClaudeTest/quality.txt"; [ -n "$WD" ] && echo "$WD" > "$KSP/ClaudeTest/wd.txt"
-cp "$HERE/saves/land.sfs" "$KSP/saves/Claude-Test/persistent.sfs"
+cp "${SAVE_SRC:-$HERE/saves/land.sfs}" "$KSP/saves/Claude-Test/persistent.sfs"; [ -n "${ODIN_LIST:-}" ] && printf "%s\n" "$ODIN_LIST" > "$KSP/ClaudeTest/odin.txt"
 before="$(pids)"
-echo "L:Claude-Test:persistent:Observation probe" > "$KSP/ClaudeTest/stage.txt"; touch "$KSP/ClaudeTest/run.txt"
+echo "L:Claude-Test:persistent:${LOAD_VESSEL:-Observation probe}" > "$KSP/ClaudeTest/stage.txt"; touch "$KSP/ClaudeTest/run.txt"
 hook working
 ( cd "$KSP"; setsid bash -c "$LAUNCH_CMD" >/dev/null 2>&1 & )
 for i in $(seq 1 240); do grep -q "loading Claude-Test/persistent" "$LOG" && break; sleep 5; done

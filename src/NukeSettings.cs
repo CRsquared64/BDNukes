@@ -229,6 +229,8 @@ namespace BDNukes
         // ---- detonation alert ----
         public bool blastAlert = true;             // alarm and warning window for every detonation anywhere in the system
         public bool blastAlertSound = true;
+        public int alertTheme = 0;                 // 0 classic, 1 DEFCON, 2 Geiger, 3 minimal
+        public int alertSound = 0;                 // 0 warning, 1 launch warning, 2 missile lock, 3 radar ping, 4 Geiger crackle
         public bool showRadiationOverlays = true;  // burst sites and fallout footprints in map view (belts and fronts have their own)
         public float blastMarkerDays = 1f;         // Kerbin days a burst site stays marked (x3 for atmospheric bursts)
 
@@ -260,6 +262,8 @@ namespace BDNukes
             n.TryGetValue("waveStopWarp", ref waveStopWarp);
             n.TryGetValue("blastAlert", ref blastAlert);
             n.TryGetValue("blastAlertSound", ref blastAlertSound);
+            n.TryGetValue("alertTheme", ref alertTheme);
+            n.TryGetValue("alertSound", ref alertSound);
             n.TryGetValue("showRadiationOverlays", ref showRadiationOverlays);
             n.TryGetValue("blastMarkerDays", ref blastMarkerDays);
         }
@@ -704,6 +708,10 @@ namespace BDNukes
                 n.AddValue("falloutDuration", F(falloutDuration));
                 n.AddValue("falloutRadiation", B(falloutRadiation));
                 n.AddValue("geigerCounter", B(geigerCounter));
+                n.AddValue("blastAlert", B(blastAlert));
+                n.AddValue("blastAlertSound", B(blastAlertSound));
+                n.AddValue("alertTheme", alertTheme.ToString(CultureInfo.InvariantCulture));
+                n.AddValue("alertSound", alertSound.ToString(CultureInfo.InvariantCulture));
                 n.AddValue("scorchLifetime", F(scorchLifetime));
                 n.AddValue("groundAfterglow", B(groundAfterglow));
                 n.AddValue("fireDuration", F(fireDuration));
