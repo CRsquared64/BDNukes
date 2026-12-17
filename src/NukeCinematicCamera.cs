@@ -108,19 +108,27 @@ namespace BDNukes
         {
             instance = this;
             GameEvents.onVesselChange.Add(OnVesselChange);
+            GameEvents.onVesselWillDestroy.Add(OnVesselWillDestroy);
             GameEvents.onGameSceneLoadRequested.Add(OnSceneLoad);
         }
 
         void OnDestroy()
         {
             GameEvents.onVesselChange.Remove(OnVesselChange);
+            GameEvents.onVesselWillDestroy.Remove(OnVesselWillDestroy);
             GameEvents.onGameSceneLoadRequested.Remove(OnSceneLoad);
             End(true);
             if (instance == this) instance = null;
         }
 
+        // A vessel that is being destroyed (the aircraft the blast just killed) must never be handed the camera: the game drops it on the
+        // next frames and the view was left hanging on a transform that vanished (it flew off into space).
+        readonly System.Collections.Generic.HashSet<Vessel> dying = new System.Collections.Generic.HashSet<Vessel>();
+        bool Alive(Vessel v) => v != null && !dying.Contains(v);
+        void OnVesselWillDestroy(Vessel v) { if (v != null) dying.Add(v); }
+
         void OnVesselChange(Vessel v) { End(false); }   // the game targets the new vessel itself
-        void OnSceneLoad(GameScenes s) { End(true); }
+        void OnSceneLoad(GameScenes s) { End(true); dying.Clear(); }
 
         static bool CameraIsFlight()
         {
@@ -192,7 +200,7 @@ namespace BDNukes
                     fc.maxDistance = savedMaxDist;
                     if (restoreTarget)
                     {
-                        var av = FlightGlobals.ActiveVessel;
+                        var av = Alive(FlightGlobals.ActiveVessel) ? FlightGlobals.ActiveVessel : null;
                         if (savedTargetMode == FlightCamera.TargetMode.Part && savedPart != null && savedPart.vessel == av) fc.SetTargetPart(savedPart);
                         else if (savedTargetMode == FlightCamera.TargetMode.Vessel && savedVessel != null && savedVessel == av) fc.SetTargetVessel(savedVessel);
                         else if (savedTargetMode == FlightCamera.TargetMode.Transform && savedTarget != null) fc.SetTargetTransform(savedTarget);
@@ -205,7 +213,7 @@ namespace BDNukes
                     else if (fc.Target == (pivot != null ? pivot.transform : null))
                     {
                         // nothing retargeted it: don't leave the camera on a transform that's about to go
-                        var av = FlightGlobals.ActiveVessel;
+                        var av = Alive(FlightGlobals.ActiveVessel) ? FlightGlobals.ActiveVessel : null;
                         if (av != null) fc.SetTargetVessel(av);
                         else keepPivot = true;   // the active vessel is gone (it died in the blast): hold the view until the game picks one
                     }
@@ -227,6 +235,8 @@ namespace BDNukes
                 // the camera still hangs on this transform and there is no vessel to hand it to yet: destroying it would
                 // leave the view on nothing (it flew off into the distance). Held until a vessel exists.
                 orphanPivot = pivot;
+                orphanBody = target != null ? target.Body : FlightGlobals.currentMainBody;
+                if (orphanBody != null) { orphanLat = orphanBody.GetLatitude(pivot.transform.position); orphanLon = orphanBody.GetLongitude(pivot.transform.position); orphanAlt = orphanBody.GetAltitude(pivot.transform.position); }
                 pivot = null;
                 keepPivot = false;
                 return;
@@ -237,6 +247,8 @@ namespace BDNukes
         }
 
         GameObject orphanPivot;
+        CelestialBody orphanBody;
+        double orphanLat, orphanLon, orphanAlt;
         bool keepPivot;
 
         /// <summary>Gives a held pivot's camera to the active vessel as soon as there is one.</summary>
@@ -247,7 +259,10 @@ namespace BDNukes
             var av = FlightGlobals.ActiveVessel;
             if (fc == null) { Destroy(orphanPivot); orphanPivot = null; return; }
             if (fc.Target != orphanPivot.transform) { Destroy(orphanPivot); orphanPivot = null; return; }   // someone else already took it
-            if (av == null) return;
+            // keep the held view where it was on the planet: the floating origin moves when the game picks a new vessel, and a plain
+            // world position would then point somewhere far away
+            if (orphanBody != null) orphanPivot.transform.position = (Vector3)orphanBody.GetWorldSurfacePosition(orphanLat, orphanLon, orphanAlt);
+            if (!Alive(av)) return;
             try
             {
                 fc.SetTargetVessel(av);
@@ -290,7 +305,7 @@ namespace BDNukes
             if (!active) return;
 
             var fc = FlightCamera.fetch;
-            if (target == null || target.Body == null || fc == null || pivot == null || FlightGlobals.ActiveVessel == null
+            if (target == null || target.Body == null || fc == null || pivot == null || !Alive(FlightGlobals.ActiveVessel)
                 || !CameraIsFlight() || Time.unscaledTime > endTime || !s.cinematicCamera)
             {
                 End(true);
