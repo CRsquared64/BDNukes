@@ -85,6 +85,19 @@ if (NukeExtreme.Stem(0f, 3f, 100f) != 1f || NukeExtreme.GroundBake(0f, 5f, 4f) !
     throw new Exception("Ordinary ground fireball changed");
 Console.WriteLine("PASS ground dome and rising stem at 1 Gt and 1 Tt");
 
+// Reproduce the classic skylight probe across the underside of the cap.
+// At 24/R extinction and cap scale 1.84 R it used to lose .60 of ambient.
+float depth = .6f * 24f * 1.84f;
+float transfer = NukeExtreme.DiffuseTransfer(1f, .9f, depth);
+float contrast = .6f * (1f - MathF.Exp(-depth)) * (1f - transfer);
+float midStem = .55f * (1f - transfer) + .6f * .6f * 1.65f * transfer;
+if (contrast > .08f || midStem < .55f || midStem > 1.15f ||
+    NukeExtreme.DiffuseTransfer(0f, .9f, depth) != 0f ||
+    NukeExtreme.DiffuseTransfer(1f, 0f, depth) != 0f ||
+    NukeExtreme.DiffuseTransfer(1f, .9f, 2f) != 0f)
+    throw new Exception("Classic stem skylight discontinuity");
+Console.WriteLine("PASS diffuse lighting across the opaque cap shadow");
+
 // First time each envelope reaches its maximum on the normal-speed timeline.
 static float Peak(Func<float, float> curve)
 {

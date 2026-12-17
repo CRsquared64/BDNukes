@@ -52,6 +52,12 @@ namespace BDNukes
         public static float GroundBake(float weight, float age, float liftTime) =>
             1f - weight * Smooth(.4f * liftTime, Math.Max(.01f, liftTime), age);
 
+        // Classic estimates the visible sky from ONE sample half a cap scale
+        // overhead. At high optical depth its exponential is practically a
+        // switch. Move diffuse light to the continuous height term instead.
+        public static float DiffuseTransfer(float weight, float stemDensity, float opticalDepth) =>
+            .88f * weight * Smooth(0f, .8f, stemDensity) * Smooth(4f, 20f, opticalDepth);
+
         // A flat shadow receiver with a 200 m allowance below the tangent plane
         // already loses the sea at sqrt(2 * 600000 * 200) = 15.5 km on Kerbin.
         public static float Shadow(float weight, float age) =>

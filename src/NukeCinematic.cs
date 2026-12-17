@@ -1419,6 +1419,15 @@ namespace BDNukes
                 vs.ambient = Color.Lerp(vs.ambient, new Color(Mathf.Max(vs.ambient.r, .16f),
                     Mathf.Max(vs.ambient.g, .17f), Mathf.Max(vs.ambient.b, .2f)), classicExtreme);
                 vs.capDensity *= Mathf.Lerp(1f, SS(0f, 1.5f, t), classicExtreme);
+                if (groundFx && !underwater && !overOcean)
+                {
+                    float depth = .6f * vs.capScale * vs.extinction * vs.capDensity;
+                    float transfer = NukeExtreme.DiffuseTransfer(classicExtreme, vs.stemDensity, depth);
+                    // The bounce term is weighted by .6 * (1 - height fraction).
+                    // Match the unoccluded foot (1.15) less a little for the dust.
+                    vs.groundCol += vs.ambient * (1.65f * transfer);
+                    vs.ambient *= 1f - transfer;
+                }
             }
             // the baked fluid simulation is the fireball while it burns and rolls up, then hands over to the cap
             if (s.fluidSim && !underwater)
