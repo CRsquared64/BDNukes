@@ -14,7 +14,7 @@ OverrideAxisControl = 0,0,0,0
 OverrideGroupNames = ,,,
 PART
 {
-	part = probeStackLarge_4470113154
+	part = probeStackLarge_4290012345
 	partName = Part
 	persistentId = 3038594426
 	pos = 0,20,0
@@ -38,10 +38,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = asasmodule1-2_4741817265
-	link = rtg_4594997414
-	attN = top,asasmodule1-2_4741817265_0|0.19|0_0|1|0_0|0.19|0_0|1|0
-	attN = bottom,rtg_4594997414_0|-0.19|0_0|-1|0_0|-0.19|0_0|-1|0
+	link = asasmodule1-2_4290020264
+	link = rtg_4290028183
+	attN = top,asasmodule1-2_4290020264_0|0.19|0_0|1|0_0|0.19|0_0|1|0
+	attN = bottom,rtg_4290028183_0|-0.19|0_0|-1|0_0|-0.19|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -275,7 +275,7 @@ PART
 }
 PART
 {
-	part = asasmodule1-2_4741817265
+	part = asasmodule1-2_4290020264
 	partName = Part
 	persistentId = 3200982799
 	pos = 0,20.44,0
@@ -299,9 +299,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = batteryBankLarge_5033631599
-	attN = top,batteryBankLarge_5033631599_0|0.25|0_0|1|0_0|0.25|0_0|1|0
-	attN = bottom,probeStackLarge_4470113154_0|-0.25|0_0|-1|0_0|-0.25|0_0|-1|0
+	link = batteryBankLarge_4290036102
+	attN = top,batteryBankLarge_4290036102_0|0.25|0_0|1|0_0|0.25|0_0|1|0
+	attN = bottom,probeStackLarge_4290012345_0|-0.25|0_0|-1|0_0|-0.25|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -532,7 +532,7 @@ PART
 }
 PART
 {
-	part = batteryBankLarge_5033631599
+	part = batteryBankLarge_4290036102
 	partName = Part
 	persistentId = 1788475666
 	pos = 0,20.832,0
@@ -556,9 +556,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = bdnukesODINController_4741856381
-	attN = top,bdnukesODINController_4741856381_0|0.11|0_0|1|0_0|0.11|0_0|1|0
-	attN = bottom,asasmodule1-2_4741817265_0|-0.142|0_0|-1|0_0|-0.142|0_0|-1|0
+	link = bdnukesODINController_4290044021
+	attN = top,bdnukesODINController_4290044021_0|0.11|0_0|1|0_0|0.11|0_0|1|0
+	attN = bottom,asasmodule1-2_4290020264_0|-0.142|0_0|-1|0_0|-0.142|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -763,7 +763,7 @@ PART
 }
 PART
 {
-	part = bdnukesODINController_4741856381
+	part = bdnukesODINController_4290044021
 	partName = Part
 	persistentId = 3169319912
 	pos = 0,21.342,0
@@ -787,9 +787,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = bdnukesNuclearRailgun_4974825998
-	attN = top,bdnukesNuclearRailgun_4974825998_0|0.4|0_0|1|0_0|0.4|0_0|1|0
-	attN = bottom,batteryBankLarge_5033631599_0|-0.4|0_0|-1|0_0|-0.4|0_0|-1|0
+	link = bdnukesNuclearRailgun_4290051940
+	attN = top,bdnukesNuclearRailgun_4290051940_0|0.4|0_0|1|0_0|0.4|0_0|1|0
+	attN = bottom,batteryBankLarge_4290036102_0|-0.4|0_0|-1|0_0|-0.4|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -856,7 +856,7 @@ PART
 	}
 PART
 {
-	part = bdnukesNuclearRailgun_4974825998
+	part = bdnukesNuclearRailgun_4290051940
 	partName = Part
 	persistentId = 3265802646
 	pos = 0,21.742,0
@@ -880,7 +880,7 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	attN = bottom,bdnukesODINController_4741856381_0|0|0_0|0|-1_0|0|0_0|0|-1
+	attN = bottom,bdnukesODINController_4290044021_0|0|0_0|0|-1_0|0|0_0|0|-1
 	EVENTS
 	{
 	}
@@ -1090,7 +1090,7 @@ PART
 }
 PART
 {
-	part = rtg_4594997414
+	part = rtg_4290028183
 	partName = Part
 	persistentId = 2013854358
 	pos = 0,19.4831975,0
@@ -1114,9 +1114,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = rtg_4807430212
-	attN = top,probeStackLarge_4470113154_0|0.3268025|0_0|1|0_0|0.3268025|0_0|1|0
-	attN = bottom,rtg_4807430212_0|-0.3268025|0_0|-1|0_0|-0.3268025|0_0|-1|0
+	link = rtg_4290059859
+	attN = top,probeStackLarge_4290012345_0|0.3268025|0_0|1|0_0|0.3268025|0_0|1|0
+	attN = bottom,rtg_4290059859_0|-0.3268025|0_0|-1|0_0|-0.3268025|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -1347,7 +1347,7 @@ PART
 }
 PART
 {
-	part = rtg_4807430212
+	part = rtg_4290059859
 	partName = Part
 	persistentId = 1013660717
 	pos = 0,18.8295925,0
@@ -1371,9 +1371,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = rtg_4524943638
-	attN = top,rtg_4594997414_0|0.3268025|0_0|1|0_0|0.3268025|0_0|1|0
-	attN = bottom,rtg_4524943638_0|-0.3268025|0_0|-1|0_0|-0.3268025|0_0|-1|0
+	link = rtg_4290067778
+	attN = top,rtg_4290028183_0|0.3268025|0_0|1|0_0|0.3268025|0_0|1|0
+	attN = bottom,rtg_4290067778_0|-0.3268025|0_0|-1|0_0|-0.3268025|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -1604,7 +1604,7 @@ PART
 }
 PART
 {
-	part = rtg_4524943638
+	part = rtg_4290067778
 	partName = Part
 	persistentId = 1060650733
 	pos = 0,18.1759875,0
@@ -1628,9 +1628,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = commDish_5144083591
-	attN = top,rtg_4807430212_0|0.3268025|0_0|1|0_0|0.3268025|0_0|1|0
-	attN = bottom,commDish_5144083591_0|-0.3268025|0_0|-1|0_0|-0.3268025|0_0|-1|0
+	link = commDish_4290075697
+	attN = top,rtg_4290059859_0|0.3268025|0_0|1|0_0|0.3268025|0_0|1|0
+	attN = bottom,commDish_4290075697_0|-0.3268025|0_0|-1|0_0|-0.3268025|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -1861,7 +1861,7 @@ PART
 }
 PART
 {
-	part = commDish_5144083591
+	part = commDish_4290075697
 	partName = Part
 	persistentId = 2593633398
 	pos = 0,17.719185,0
@@ -1885,7 +1885,7 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	attN = bottom,rtg_4524943638_0|-0.13|0_0|-1|0_0|-0.13|0_0|-1|0
+	attN = bottom,rtg_4290067778_0|-0.13|0_0|-1|0_0|-0.13|0_0|-1|0
 	EVENTS
 	{
 	}

@@ -208,8 +208,8 @@ if(stage=="DEF"){ // O.D.I.N defence game: drill, authorisation prompt, magazine
 if(stage=="UI"){ // settings window sections and the four alert themes
  SetOpt("chosen",true);SetOpt("enabled",true);Wipe();TimeWarp.SetRate(0,true);
  var cur=T("NukeSettings").GetProperty("Current",SF)!=null?T("NukeSettings").GetProperty("Current",SF).GetValue(null,null):T("NukeSettings").GetField("Current",SF).GetValue(null);var ct=cur.GetType();
- var win=FindObjectOfType(T("NukeSettingsWindow"));var wt=win.GetType();var exp=wt.GetField("expanded",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(win) as System.Collections.Generic.HashSet<string>;var showF=wt.GetField("show",BindingFlags.NonPublic|BindingFlags.Instance);
- foreach(var sec in new[]{"Test scenarios","Graphics quality","World damage","Detonation alert","Player tools","Burst effects"}){exp.Clear();exp.Add(sec);showF.SetValue(win,true);yield return new WaitForSecondsRealtime(0.8f);yield return new WaitForEndOfFrame();Snap("ui-"+sec.Replace(' ','_'));}
+ var win=FindObjectOfType(T("NukeSettingsWindow"));var wt=win.GetType();var exp=wt.GetField("expanded",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(win) as System.Collections.Generic.HashSet<string>;var showF=wt.GetField("show",BindingFlags.NonPublic|BindingFlags.Instance);var uiHF=wt.GetField("uiHidden",BindingFlags.NonPublic|BindingFlags.Instance);Log("UI window uiHidden="+uiHF.GetValue(win)+" gameUIEnabled="+(GameSettings.ADVANCED_TWEAKABLES?"":"")+"");try{GameEvents.onShowUI.Fire();}catch{}uiHF.SetValue(win,false);
+ foreach(var sec in new[]{"Test scenarios","Graphics quality","World damage","Detonation alert","Player tools","Burst effects"}){exp.Clear();exp.Add(sec);showF.SetValue(win,true);uiHF.SetValue(win,false);yield return new WaitForSecondsRealtime(0.8f);yield return new WaitForEndOfFrame();Snap("ui-"+sec.Replace(' ','_'));}
  showF.SetValue(win,false);
  ct.GetField("blastAlert").SetValue(cur,true);ct.GetField("blastAlertSound").SetValue(cur,false);
  var alertT=T("NukeAlert");var fx=FlightGlobals.currentMainBody;
@@ -220,7 +220,7 @@ if(stage=="CREW"){ // #7: a crewed vessel is left alone by the cinematic camera 
  SetOpt("chosen",true);SetOpt("enabled",true);GameEvents.onShowUI.Fire();filming=false;Wipe();
  var cur=T("NukeSettings").GetProperty("Current",SF)!=null?T("NukeSettings").GetProperty("Current",SF).GetValue(null,null):T("NukeSettings").GetField("Current",SF).GetValue(null);var ct=cur.GetType();
  ct.GetField("cinematicCamera").SetValue(cur,true);ct.GetField("blastAlert").SetValue(cur,false);ct.GetField("cinematicSlowMo").SetValue(cur,false);
- var k=HighLogic.CurrentGame.CrewRoster.GetNewKerbal();v.parts[0].protoModuleCrew.Add(k);Log("CREW crew count="+v.GetCrewCount());
+ var k=HighLogic.CurrentGame.CrewRoster.GetNewKerbal();v.parts[0].CrewCapacity=Math.Max(1,v.parts[0].CrewCapacity);v.parts[0].AddCrewmember(k);v.CrewListSetDirty();Log("CREW crew count="+v.GetCrewCount()+" partCrew="+v.parts[0].protoModuleCrew.Count);
  var camT=T("NukeCinematicCamera");var actP=camT.GetProperty("Active",SF);
  foreach(bool crewed in new[]{false,true}){
   ct.GetField("cinematicCameraCrewed").SetValue(cur,crewed);Wipe();FlightCamera.fetch.SetTargetVessel(v);FlightCamera.fetch.SetDistance(80);yield return new WaitForSecondsRealtime(3);

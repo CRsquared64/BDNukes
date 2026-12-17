@@ -49,7 +49,7 @@ namespace BDNukes
         }
 
         static float FlashTime(float W) => 0.25f + 0.12f * Mathf.Pow(W, 0.3f);
-        static float GlowTime(NukeBurstRecord r, bool nearGround) => 6f * Mathf.Pow(Mathf.Max(r.W, 0.01f), 0.3f) * (r.space ? 0.6f : 1f);
+        static float GlowTime(NukeBurstRecord r, bool nearGround) => Mathf.Min(6f * Mathf.Pow(Mathf.Max(r.W, 0.01f), 0.3f) * (r.space ? 0.6f : 1f), 45f);   // a fireball in vacuum does not hang for half an hour, however big the burst
 
         static void EnsureAssets()
         {
@@ -183,6 +183,7 @@ namespace BDNukes
 
                     float W = Mathf.Max(r.W, 0.01f);
                     float R = 70f * Mathf.Pow(W, 0.4f) * (r.space ? 2.2f : 1f);   // fireball radius (m); bigger in vacuum
+                    if (r.space) R = Mathf.Min(R, 150000f);   // a world-breaking burst must not swallow the world it breaks
                     // however far away, a bigger burst is a bigger, brighter point of light (x1 at 1 kt, ~x3 at 1 Mt)
                     float pxK = Mathf.Clamp(Mathf.Pow(W, 0.16f), 0.7f, 4f);
                     // logged once per burst for the main view and once more for a telescope, so each can be confirmed

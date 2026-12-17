@@ -47,7 +47,7 @@ parts = [
 Y0 = 20.0
 pos = []; ids = []
 for k, (name, par, pn, on, q, nodes) in enumerate(parts):
-    ids.append("%s_%d" % (name, 4293000000 + random.randint(1, 900000000)))
+    ids.append("%s_%d" % (name, 4290000000 + random.randint(1, 4000000)))
     if par is None: pos.append((0.0, Y0, 0.0)); continue
     pp = pos[par]; pnode = parts[par][5][pn][0]
     node_world = (pp[0] + pnode[0], pp[1] + pnode[1], pp[2] + pnode[2])
