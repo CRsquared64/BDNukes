@@ -29,6 +29,15 @@ foreach (var preset in Enum.GetValues<NukePreset>())
     RoundTrip(preset.ToString(), settings);
 }
 
+// Older files can specify cloud quality by hand, with no preset or recently added keys.
+File.WriteAllText(NukeSettings.UserFile, "BDNUKES_SETTINGS\n{\nvolumetricSteps = 41\nblastAlert = false\n}\n");
+NukeSettings.Reload();
+var legacy = NukeSettings.Current;
+if (legacy.volumetricQuality != NukeQuality.Custom || legacy.volumetricSteps != 41 || legacy.blastAlert ||
+    !legacy.blastAlertSound || legacy.worldHealDays != new NukeSettings().worldHealDays)
+    throw new Exception("Legacy overrides or missing-key defaults changed");
+RoundTrip("legacy overrides", legacy);
+
 static void ChangeFields(object settings)
 {
     foreach (var field in settings.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public))
