@@ -66,7 +66,10 @@ namespace BDNukes
             size = new float[n];
             colH = new float[n];
             // each fire covers its share of the burning area; grown to full size they overlap and merge
+            float extreme = NukeExtreme.Weight(W);
             float spacing = rG * Mathf.Sqrt(Mathf.PI / n);
+            // Sparse samples of a planet-wide fire must still look like local fires.
+            spacing = Mathf.Lerp(spacing, Mathf.Min(spacing, 3000f), extreme);
             float r0 = Mathf.Min(1.2f * R, 0.25f * rG);
             int land = 0;
             Vector3 sum = Vector3.zero;
@@ -84,7 +87,7 @@ namespace BDNukes
                 pos[i] = gp;
                 size[i] = water ? 0f : 0.55f * spacing * (0.7f + 0.6f * (float)rng.NextDouble());
                 // close in catches first (hotter flash); the outer fires take up to a minute to get going
-                ignite[i] = 2f + 58f * Mathf.Pow(r / rG, 1.5f) * (0.5f + 0.5f * (float)rng.NextDouble());
+                ignite[i] = 2f + 25f * extreme + 58f * Mathf.Pow(r / rG, 1.5f) * (0.5f + 0.5f * (float)rng.NextDouble());
                 colH[i] = Mathf.Clamp(0.8f * rG, 1500f, 12000f) * (0.7f + 0.5f * (float)rng.NextDouble());
                 if (!water) { land++; sum += gp; }
             }
@@ -105,7 +108,7 @@ namespace BDNukes
             light = lightGo.AddComponent<Light>();
             light.type = LightType.Point;
             light.color = new Color(1f, 0.5f, 0.2f);
-            light.range = 2f * rG;
+            light.range = Mathf.Lerp(2f * rG, Mathf.Min(2f * rG, 80000f), extreme);
             light.intensity = 0f;
             light.shadows = LightShadows.None;
             NukeLightBudget.Register(light);

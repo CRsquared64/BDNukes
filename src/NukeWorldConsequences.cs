@@ -33,7 +33,6 @@ namespace BDNukes
         {
             var s = NukeSettings.Current;
             if (!s.worldDamage) return;
-            AshSky(s);
             if (Time.realtimeSinceStartup < nextPoll) return;
             nextPoll = Time.realtimeSinceStartup + 2f;
             foreach (var r in NukeWorldDamage.All)
@@ -76,20 +75,13 @@ namespace BDNukes
         }
 
         /// <summary>Ash in the low sky of a damaged world, strongest at ground level and gone by ~6 km.</summary>
-        static void AshSky(NukeSettings s)
+        internal static float AshSky(NukeSettings s, CelestialBody b, float alt)
         {
-            if (!s.worldAshSky) return;
-            var v = FlightGlobals.ActiveVessel;
-            var b = v != null ? v.mainBody : null;
-            if (b == null || !b.atmosphere) return;
+            if (!s.worldDamage || !s.worldAshSky || b == null || !b.atmosphere) return 0f;
             int st = NukeWorldDamage.Stage(b);
-            if (st < 2) return;
-            float alt = (float)v.altitude;
+            if (st < 2) return 0f;
             float low = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(500f, 6000f, alt));
-            if (low <= 0.01f) return;
-            float k = st == 2 ? 0.10f : 0.20f;
-            // the sunlit ash is grey-brown; the molten surface adds a dull red at the horizon, but the screen veil stays neutral
-            NukeFXManager.AddDustVeil(k * low, new Color(0.30f, 0.26f, 0.23f));
+            return (st == 2 ? .10f : .20f) * low;
         }
     }
 }

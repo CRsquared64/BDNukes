@@ -440,10 +440,14 @@ namespace BDNukes
             // Overlapping flashes combine like stacked translucent layers (1 - product of (1 - f)), and the
             // total is capped so a salvo can't white the screen out for seconds on end.
             float clear = 1f, tint = 0f, skyRed = 0f;
+            float extreme = 0f, ashFade = 1f;
             for (int i = 0; i < active.Count; i++)
             {
                 if (active[i] == null) continue;
                 active[i].GetScreenContribution(out float f, out float w);
+                float k = active[i].ExtremeWeight;
+                extreme = Mathf.Max(extreme, k);
+                if (k > 0f) ashFade = Mathf.Min(ashFade, NukeExtreme.Aftermath(k, active[i].Age));
                 clear *= 1f - Mathf.Clamp01(f);
                 tint = Mathf.Max(tint, w);
                 skyRed = Mathf.Max(skyRed, active[i].lastSkyRed);
@@ -453,14 +457,38 @@ namespace BDNukes
             float flash = Mathf.Min(Mathf.Clamp01((1f - clear) * s.screenFlash), s.maxScreenFlash);
             skyRed = Mathf.Clamp01(skyRed * s.screenTint);
             tint = Mathf.Clamp01(tint * s.screenTint);
-            if (flash < 0.003f && tint < 0.003f && veil < 0.003f && skyRed < 0.003f) return;
+            // Ash is a property of the low sky. Feeding it into the transient
+            // impact veil every frame kept that full-screen layer alive indefinitely.
+            float ash = 0f;
+            var vessel = FlightGlobals.ActiveVessel;
+            if (extreme <= 0f && vessel != null)
+            {
+                float lowAsh = NukeWorldConsequences.AshSky(s, vessel.mainBody, (float)vessel.altitude);
+                if (lowAsh > .001f) AddDustVeil(lowAsh, new Color(.30f, .26f, .23f));
+            }
+            else if (extreme > 0f && !MapView.MapIsEnabled && FlightCamera.fetch != null)
+            {
+                var cam = FlightCamera.fetch.mainCamera;
+                var body = FlightGlobals.currentMainBody;
+                if (cam != null && body != null)
+                    ash = NukeWorldConsequences.AshSky(s, body, (float)body.GetAltitude(cam.transform.position))
+                        * ashFade * (1f - .7f * extreme);
+            }
+            float dust = veil * (1f - extreme);
+            if (flash < 0.003f && tint < 0.003f && dust < 0.003f && skyRed < 0.003f && ash < .003f) return;
 
             GUI.depth = 1000;
             var rect = new Rect(0, 0, Screen.width, Screen.height);
             var old = GUI.color;
-            if (veil > 0.003f)
+            if (ash > .003f)
             {
-                GUI.color = new Color(veilCol.r, veilCol.g, veilCol.b, veil);
+                if (skyGrad == null) skyGrad = MakeSkyGradient();
+                GUI.color = new Color(.30f, .26f, .23f, ash);
+                GUI.DrawTexture(rect, skyGrad);
+            }
+            if (dust > 0.003f)
+            {
+                GUI.color = new Color(veilCol.r, veilCol.g, veilCol.b, dust);
                 GUI.DrawTexture(rect, white);
             }
             if (skyRed > 0.003f)
