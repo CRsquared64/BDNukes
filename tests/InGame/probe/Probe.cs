@@ -230,7 +230,7 @@ if(stage=="CREW"){ // #7: a crewed vessel is left alone by the cinematic camera 
  Log("CREWDONE");yield break;}
 if(stage=="CRAFT"){ // the O.D.I.N. Trainer craft: loads with only stock + BDArmory + BDNukes parts, one connected tree, the right modules
  var cn=ConfigNode.Load(dir+"odin-trainer.craft");Log("CRAFT node="+(cn!=null)+" parts="+(cn!=null?cn.GetNodes("PART").Length:-1)+" version="+(cn!=null?cn.GetValue("version"):"-")+" path="+dir+"odin-trainer.craft exists="+File.Exists(dir+"odin-trainer.craft"));
- ShipConstruct ship=null;try{ship=cn!=null?ShipConstruction.LoadShip(cn):null;}catch(Exception ce){Log("CRAFT exception: "+ce);}
+ ShipConstruct ship=null;try{if(cn!=null){ship=new ShipConstruct();if(!ship.LoadShip(cn))ship=null;}}catch(Exception ce){Log("CRAFT exception: "+ce);}
  if(ship==null){Log("CRAFT load failed");Log("CRAFTDONE");yield break;}
  int orphan=0;foreach(var p in ship.parts){if(p!=ship.parts[0]&&p.parent==null)orphan++;Log("  "+p.partInfo.name+" ("+p.partInfo.partUrl+") parent="+(p.parent!=null?p.parent.partInfo.name:"-")+" modules="+p.Modules.Count+" y="+p.transform.position.y.ToString("F2"));}
  bool rail=false,ctl=false;foreach(var p in ship.parts)foreach(PartModule m in p.Modules){if(m.moduleName=="ModuleNukeRailgun")rail=true;if(m.moduleName=="ModuleNukeDefenceController")ctl=true;}
