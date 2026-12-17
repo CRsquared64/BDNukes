@@ -396,7 +396,7 @@ namespace BDNukes
             if (cam == null || (shellJobs.Count == 0 && localJobs.Count == 0 && debrisJobs.Count == 0)) return;
             bool scaled = (ScaledCamera.Instance != null && cam == ScaledCamera.Instance.cam) || (PlanetariumCamera.fetch != null && cam == PlanetariumCamera.Camera);
             if (scaled) foreach (var j in shellJobs) RenderShell(cam, j.body, j.r, j.v);
-            if (HighLogic.LoadedSceneIsFlight && FlightCamera.fetch != null && cam == FlightCamera.fetch.mainCamera)
+            if (HighLogic.LoadedSceneIsFlight && FlightCamera.fetch != null && (cam == FlightCamera.fetch.mainCamera || cam.name == "Camera 00" || cam.name == "Camera 01"))
                 foreach (var j in localJobs) RenderLocal(cam, j.body, j.r, j.v);
             if (debrisJobs.Count > 0 && cam == NukeSpaceFx.ViewCamera())
                 foreach (var j in debrisJobs) NukeMoonDebris.Draw(j.body, j.r);
@@ -452,7 +452,7 @@ namespace BDNukes
         static void RenderLocal(Camera cam, CelestialBody body, NukeWorldRecord r, Vis v)
         {
             if (lavaRibbon == null || ribbons.Count == 0) return;
-            UpdateRibbonVerts(body);
+            if (vertsFrame != Time.frameCount) { vertsFrame = Time.frameCount; UpdateRibbonVerts(body); }      // near and far cameras share one update
             if (ribbonMatLava == null)
             {
                 ribbonMatLava = new Material(Find("KSP/Particles/Additive", "Legacy Shaders/Particles/Additive", "Sprites/Default")) { renderQueue = 2999 };
@@ -469,6 +469,7 @@ namespace BDNukes
             Graphics.DrawMesh(lavaRibbon, Matrix4x4.identity, ribbonMatLava, 0, cam, 0, null, false, false);
         }
 
+        static int vertsFrame = -1;
         static Material ribbonMatLava, ribbonMatChar;
 
         static Texture2D MakeRibbonTexture()
