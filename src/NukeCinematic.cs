@@ -1965,6 +1965,17 @@ namespace BDNukes
                 size = Mathf.Lerp(size, Mathf.Min(size, .8f * camDist), extreme);
                 flash.Set(i, capPosL, size, color, 0f);
             }
+            // Once exposure has cleared, reuse one invisible soft particle
+            // for light scattered above the fractured ground. Keep it at
+            // the scar as the head rises, and fade below the site's horizon.
+            if (n > 0 && exposure == 0f && classicExtreme > 0f && groundFx && !overOcean &&
+                !merged && t < 150f && s.worldDamage && NukeWorldDamage.Stage(body) >= 2)
+            {
+                Vector3 source = Vector3.up * (groundY + .65f * R);
+                float range = (camDirL * camDist - source).magnitude;
+                float alpha = NukeExtreme.LavaGlow(t, flashClock, camDirL.y);
+                flash.Set(0, source, Mathf.Min(8f * R, .9f * range), new Color(1f, .32f, .06f, alpha), 0f);
+            }
             flash.End(n);
         }
 

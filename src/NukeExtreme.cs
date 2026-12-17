@@ -58,6 +58,28 @@ namespace BDNukes
         public static float DiffuseTransfer(float weight, float stemDensity, float opticalDepth) =>
             .88f * weight * Smooth(0f, .8f, stemDensity) * Smooth(4f, 20f, opticalDepth);
 
+        public const float ShellScale = 1.004f;
+        public const int ShellRows = 48;
+
+        // Along a ray tangent to the planet, subtract the angle from the
+        // tangent point back to the near side of the raised shell. Leave
+        // one cell diagonal for the interpolated alpha of the last triangle.
+        public static float ShellEdge(float eyeInShellRadii)
+        {
+            double horizon = Math.Acos(1d / (ShellScale * Math.Max(1f, eyeInShellRadii)));
+            double edge = horizon - Math.Acos(1d / ShellScale) - Math.Sqrt(2d) * Math.PI / ShellRows;
+            return (float)Math.Cos(Math.Max(0d, edge));
+        }
+
+        // A 2048-wide texel spans kilometres. Crossfade to terrain ribbons
+        // at close range and feather the last few degrees before the limb.
+        public static float ShellDetail(float edge, float alignment, float rangeInShellRadii) =>
+            Smooth(edge, edge + .04f, alignment) * Smooth(.04f, .32f, rangeInShellRadii);
+
+        public static float LavaGlow(float age, float flashClock, float facing) =>
+            .18f * Smooth(1.6f, 4f, Math.Min(age, flashClock)) * (1f - Smooth(60f, 150f, age))
+            * Smooth(0f, .15f, facing);
+
         // A flat shadow receiver with a 200 m allowance below the tangent plane
         // already loses the sea at sqrt(2 * 600000 * 200) = 15.5 km on Kerbin.
         public static float Shadow(float weight, float age) =>

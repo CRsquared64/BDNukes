@@ -35,7 +35,9 @@ namespace BDNukes
 
         static readonly Dictionary<string, Vis> vis = new Dictionary<string, Vis>();
         static readonly HashSet<string> dirty = new HashSet<string>();
-        static Mesh sphere;
+        static Mesh sphere, flightShell;
+        static Vector3[] shellNormals;
+        static Color32[] shellColors;
         static Texture2D ribbonTex;
 
         public static void Invalidate(string body) { dirty.Add(body); }
@@ -310,7 +312,7 @@ namespace BDNukes
         static void EnsureShared()
         {
             if (sphere != null) return;
-            const int rows = 48, cols = 96;
+            const int rows = NukeExtreme.ShellRows, cols = 2 * rows;
             var verts = new Vector3[(rows + 1) * (cols + 1)];
             var uvs = new Vector2[verts.Length];
             var tris = new int[rows * cols * 6];
@@ -331,6 +333,7 @@ namespace BDNukes
                 }
             sphere = new Mesh { vertices = verts, uv = uvs, triangles = tris };
             sphere.bounds = new Bounds(Vector3.zero, Vector3.one * 4f);
+            shellNormals = verts;
         }
 
         // ------------------------------------------------------------------------------------------------------
@@ -410,18 +413,62 @@ namespace BDNukes
             Vector3 ex = ScaledSpace.LocalToScaledSpace(body.GetWorldSurfacePosition(0, 0, 0)) - c;
             Vector3 ey = ScaledSpace.LocalToScaledSpace(body.GetWorldSurfacePosition(90, 0, 0)) - c;
             Vector3 ez = ScaledSpace.LocalToScaledSpace(body.GetWorldSurfacePosition(0, 90, 0)) - c;
-            const float k = 1.004f;
+            // A free flight view can move hundreds of km while the scaled
+            // camera only follows its rotation. Project the shell from the
+            // same eye as the terrain and cloud, without moving either camera.
+            float weight = 0f;
+            if (v.stage >= 2 && HighLogic.LoadedSceneIsFlight && !MapView.MapIsEnabled &&
+                body == FlightGlobals.currentMainBody && FlightCamera.fetch != null && FlightCamera.fetch.mainCamera != null)
+            {
+                weight = NukeExtreme.Weight((float)v.builtKt);
+                if (weight > 0f)
+                {
+                    var eye = FlightCamera.fetch.mainCamera.transform;
+                    Vector3 offset = cam.transform.position - ScaledSpace.LocalToScaledSpace(eye.position);
+                    c += offset * weight;
+                }
+            }
+            const float k = NukeExtreme.ShellScale;
             var m = new Matrix4x4();
             m.SetColumn(0, new Vector4(ex.x * k, ex.y * k, ex.z * k, 0f));
             m.SetColumn(1, new Vector4(ey.x * k, ey.y * k, ey.z * k, 0f));
             m.SetColumn(2, new Vector4(ez.x * k, ez.y * k, ez.z * k, 0f));
             m.SetColumn(3, new Vector4(c.x, c.y, c.z, 1f));
+            Mesh shell = sphere;
+            if (weight > 0f)
+            {
+                // Both particle materials draw two-sided. Fade their vertex
+                // alpha together so neither the hot core nor its dark halo
+                // wraps over the limb. Only the local body's flight draw uses
+                // this mesh, leaving map views and other planets untouched.
+                Vector3 view = m.inverse.MultiplyPoint3x4(cam.transform.position);
+                float distance = view.magnitude;
+                float edge = NukeExtreme.ShellEdge(distance);
+                if (weight >= 1f && edge >= 1f) return;
+                Vector3 direction = view / Mathf.Max(.001f, distance);
+                if (flightShell == null)
+                {
+                    flightShell = UnityEngine.Object.Instantiate(sphere);
+                    flightShell.MarkDynamic();
+                    shellColors = new Color32[shellNormals.Length];
+                }
+                for (int i = 0; i < shellNormals.Length; i++)
+                {
+                    Vector3 normal = shellNormals[i];
+                    float alignment = Vector3.Dot(direction, normal);
+                    float detail = alignment <= edge ? 0f : NukeExtreme.ShellDetail(edge, alignment, (view - normal).magnitude);
+                    float alpha = Mathf.Lerp(1f, detail, weight);
+                    shellColors[i] = new Color32(255, 255, 255, (byte)(255f * alpha));
+                }
+                flightShell.colors32 = shellColors;
+                shell = flightShell;
+            }
             double daysSince = (Planetarium.GetUniversalTime() - r.lastUT) / 21600d;
             float heat = Mathf.Lerp(1f, 0.3f, Mathf.SmoothStep(0f, 1f, (float)(daysSince / 40d)));
             float pulse = 0.78f + 0.22f * Mathf.Sin(Time.time * 0.9f + (float)(r.seed % 100));
             if (v.lavaMat.HasProperty("_TintColor")) v.lavaMat.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f * heat * pulse));
-            Graphics.DrawMesh(sphere, m, v.charMat, 10, cam, 0, null, false, false);
-            if (v.stage >= 2) Graphics.DrawMesh(sphere, m, v.lavaMat, 10, cam, 0, null, false, false);
+            Graphics.DrawMesh(shell, m, v.charMat, 10, cam, 0, null, false, false);
+            if (v.stage >= 2) Graphics.DrawMesh(shell, m, v.lavaMat, 10, cam, 0, null, false, false);
         }
 
         // ------------------------------------------------------------------------------------------------------

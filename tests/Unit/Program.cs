@@ -98,6 +98,47 @@ if (contrast > .08f || midStem < .55f || midStem > 1.15f ||
     throw new Exception("Classic stem skylight discontinuity");
 Console.WriteLine("PASS diffuse lighting across the opaque cap shadow");
 
+// Stage M's wide view is barely above the tangent at ground zero.
+// The raised shell must already have faded there. The high view can
+// still resolve the cracks on the surface.
+static float ScarDetail(float eastKm, float upKm)
+{
+    float radial = 600f + .626f + upKm;
+    float distance = MathF.Sqrt(eastKm * eastKm + radial * radial);
+    float above = radial - 602.4f;
+    float range = MathF.Sqrt(eastKm * eastKm + above * above);
+    return NukeExtreme.ShellDetail(NukeExtreme.ShellEdge(distance / 602.4f), radial / distance, range / 602.4f);
+}
+if (ScarDetail(216f, 35f) != 0f || ScarDetail(151.2f, 84.5f) < .7f ||
+    ScarDetail(97.2f, 17.52f) != 0f || ScarDetail(194.4f, 35f) != 0f ||
+    NukeExtreme.ShellDetail(.8f, -1f, 3f) != 0f || NukeExtreme.ShellDetail(.8f, 1f, .03f) != 0f ||
+    NukeExtreme.ShellDetail(.8f, 1f, 1f) != 1f || NukeExtreme.ShellEdge(.99f) != 1f)
+    throw new Exception("Magma shell visibility");
+// Even the farthest corner of the last lit triangle must project onto
+// Kerbin's disc. Check the ray's perpendicular distance to the centre.
+for (int km = 3; km <= 1200; km++)
+{
+    double eye = 600d + km;
+    double edge = NukeExtreme.ShellEdge((float)(eye / 602.4d));
+    if (edge >= 1d) continue;
+    double theta = Math.Acos(edge) + Math.Sqrt(2d) * Math.PI / NukeExtreme.ShellRows;
+    double x = 602.4d * Math.Sin(theta), z = eye - 602.4d * Math.Cos(theta);
+    if (eye * x / Math.Sqrt(x * x + z * z) > 600.001d)
+        throw new Exception("Magma above the limb at altitude " + km);
+}
+float lastDetail = 0f;
+for (int i = 0; i <= 50; i++)
+{
+    float detail = NukeExtreme.ShellDetail(.8f, .8f + i / 1000f, 1f);
+    if (detail < lastDetail || detail - lastDetail > .06f) throw new Exception("Hard magma limb");
+    lastDetail = detail;
+}
+if (NukeExtreme.LavaGlow(5f, 1f, 1f) != 0f || NukeExtreme.LavaGlow(90f, 90f, -1f) != 0f ||
+    NukeExtreme.LavaGlow(90f, 90f, .16f) <= 0f || NukeExtreme.LavaGlow(150f, 150f, 1f) != 0f ||
+    NukeExtreme.LavaGlow(5f, 5f, 1f) > .18f)
+    throw new Exception("Unbounded lava glow");
+Console.WriteLine("PASS magma detail at the limb and local afterglow");
+
 // First time each envelope reaches its maximum on the normal-speed timeline.
 static float Peak(Func<float, float> curve)
 {
