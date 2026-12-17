@@ -33,11 +33,16 @@ SCREENSHOT: the Mun breakup / ring
 **Gigaton and beyond**
 - Railgun yields up to 1 Tt. Flash brightness follows the inverse square of distance: blinding up close, a faint point far off. Ground shock, pressure-wave echoes and ejecta rain for gigaton bursts.
 - **Director mode** (setting): railgun shots are filmed automatically: the station, over the barrel, a fly-along behind the beam, the target as it dies.
+- **New sounds**: a deep bass thud for the railgun, and a rupture boom with layered crackling when a moon shatters.
+- **New cloud style** (setting, opt-in): a cheaper mushroom cloud with a dust pedestal, so big blasts cost much less frame time. Needs the shader bundle that ships in the download.
 - Detonation alert themes (Classic, DEFCON, Geiger, Minimal) and five alert sounds.
 - Settings presets (Cinematic, Performance, Realistic), collapsible sections and test scenarios you can fire from the window.
 
 ### Fixed
 The railgun beam wedge, the lava and crack ground jumping with the camera, freezes when a world takes damage (textures now paint on a worker thread), and blasts that whited the sky out with a hard-edged slab. Full list in the changelog.
+
+### Known issues
+Some 2.1.0 features have only been partly tested in game: the tsunami wave front can look hard-edged, the EMP backup and automatic defence run in the background only lightly tested, and the world-health map readout needs more checking. These are tracked in the issues repository and planned for 2.1.1.
 
 ### Install
 Same as before: copy `GameData/BDNukes` (and `Ships` for the Trainer craft) into KSP, or use CKAN. Needs BDArmory Plus, ModuleManager and Harmony. The raymarched cloud shaders need DirectX 11 (Windows).
