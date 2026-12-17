@@ -354,6 +354,8 @@ namespace BDNukes
         public bool worldDamage = true;            // blasts add up per world: scars, magma cracks, a stripped atmosphere, a shattered moon (NukeWorldDamage.cs)
         public bool paceFarShots = false;          // a railgun shot over 100 km takes ~6 s to cross, so it can be watched (and filmed)
         public float worldHealDays = 20f;          // Kerbin days for a world's recorded damage to halve (only huge or rapid-fire blasts add up)
+        public bool worldAshSky = true;            // a damaged world hazes its own low sky with ash (NukeWorldConsequences.cs)
+        public bool worldConsequences = false;     // career: wrecking a world costs reputation (the Kerbals do not forget)
         public float worldKillScale = 1f;          // x the yield (kt) it takes to wreck each world; 0.1 = ten times easier
         public bool firestorm = true;              // big bursts over land start a firestorm within the thermal radius
         public float firestormMinYield = 10f;      // kt; smaller bursts only get the lingering fires
@@ -542,6 +544,8 @@ namespace BDNukes
             n.TryGetValue("firestorm", ref firestorm);
             n.TryGetValue("megaAftermath", ref megaAftermath);
             n.TryGetValue("worldDamage", ref worldDamage);
+            n.TryGetValue("worldAshSky", ref worldAshSky);
+            n.TryGetValue("worldConsequences", ref worldConsequences);
             n.TryGetValue("worldKillScale", ref worldKillScale);
             n.TryGetValue("worldHealDays", ref worldHealDays);
             n.TryGetValue("paceFarShots", ref paceFarShots);
@@ -771,6 +775,8 @@ namespace BDNukes
                 n.AddValue("firestorm", B(firestorm));
                 n.AddValue("megaAftermath", B(megaAftermath));
                 n.AddValue("worldDamage", B(worldDamage));
+                n.AddValue("worldAshSky", B(worldAshSky));
+                n.AddValue("worldConsequences", B(worldConsequences));
                 n.AddValue("worldKillScale", F(worldKillScale));
                 n.AddValue("worldHealDays", F(worldHealDays));
                 n.AddValue("paceFarShots", B(paceFarShots));
