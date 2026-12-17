@@ -174,7 +174,7 @@ namespace BDNukes
                 Vector3d dir = (-u + side * (0.25d * R / r0)).normalized;       // aimed a quarter radius off the centre: it lands, it does not plunge radially
                 Vector3d vel = dir * v0;
                 string name = $"Drill rock {SizeName[size]} {rng.Next(100, 999)}";
-                Vessel rock = SpawnRock(name, body, pos.xzy, vel.xzy, now);
+                Vessel rock = SpawnRock(name, body, pos.xzy, vel.xzy, now, size);
                 if (rock == null) return null;
                 double eta = double.NaN;
                 if (NukeDefence.Threat(rock, out var hit, out double e)) eta = e;
@@ -187,28 +187,17 @@ namespace BDNukes
             catch (Exception e) { Debug.LogWarning("[BDNukes]: Couldn't start a defence drill: " + e); return null; }
         }
 
-        /// <summary>
-        /// Lets the game make one of its own asteroids (so it has the right part, modules and discovery record), then moves it
-        /// onto the orbit we want. Null if the game would not spawn one.
-        /// </summary>
-        static Vessel SpawnRock(string name, CelestialBody body, Vector3d pos, Vector3d vel, double now)
+        /// <summary>The game's own asteroid spawner, with the orbit we want (right part, modules and discovery record).</summary>
+        static Vessel SpawnRock(string name, CelestialBody body, Vector3d pos, Vector3d vel, double now, int size)
         {
-            var sdo = ScenarioDiscoverableObjects.Instance;
-            if (sdo == null) { Debug.LogWarning("[BDNukes]: No asteroid spawner in this game mode."); return null; }
-            var before = new HashSet<Vessel>(FlightGlobals.Vessels);
-            sdo.SpawnAsteroid();
-            Vessel rock = null;
-            foreach (var v in FlightGlobals.Vessels)
-                if (!before.Contains(v) && v.vesselType == VesselType.SpaceObject) { rock = v; break; }
-            if (rock == null) { Debug.LogWarning("[BDNukes]: The game did not spawn an asteroid."); return null; }
-            rock.orbitDriver.orbit.UpdateFromStateVectors(pos, vel, body, now);
-            rock.orbitDriver.UpdateOrbit();
-            rock.vesselName = name;
-            if (rock.protoVessel != null)
-            {
-                rock.protoVessel.vesselName = name;
-                rock.protoVessel.orbitSnapShot = new OrbitSnapshot(rock.orbitDriver.orbit);
-            }
+            var orbit = new Orbit();
+            orbit.UpdateFromStateVectors(pos, vel, body, now);
+            var cls = size == 0 ? UntrackedObjectClass.A : size == 1 ? UntrackedObjectClass.C : UntrackedObjectClass.E;
+            const double lifetime = 30d * 21600d;
+            var proto = DiscoverableObjectsUtil.SpawnAsteroid(name, orbit, (uint)UnityEngine.Random.Range(1, int.MaxValue), cls, lifetime, lifetime);
+            if (proto == null) { Debug.LogWarning("[BDNukes]: The game did not spawn an asteroid."); return null; }
+            Vessel rock = proto.vesselRef ?? FlightGlobals.Vessels.Find(x => x.id == proto.vesselID);
+            if (rock == null) Debug.LogWarning("[BDNukes]: The asteroid was created but has no vessel yet.");
             return rock;
         }
 
