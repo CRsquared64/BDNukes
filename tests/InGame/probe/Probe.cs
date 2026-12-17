@@ -441,13 +441,16 @@ var aimAtT=aimerT.GetMethod("AimAt");float aw=Time.realtimeSinceStartup;
 while(true){aimAtT.Invoke(gunT,new object[]{tgtT});if((bool)aimerT.GetProperty("Aiming").GetValue(gunT,null))break;if(Time.realtimeSinceStartup-aw>150){Log("aim timeout");break;}yield return null;}
 var mzT=gunT.part.FindModelTransform("muzzle");if(mzT==null)mzT=gunT.part.transform;
 System.IO.Directory.CreateDirectory(dir+"trailer");Time.captureFramerate=30;int fr=0;float cu=0f;
-// Edit points are first included frames. The only warm-up precedes frame zero.
+// Edit points are first included frames. Settle the camera at the two cuts after rupture.
 const int LaunchFrame=60, Ignition=LaunchFrame+60, Contact=Ignition+180, Break=Contact+75;
-const int ShoulderCut=105, BeamCut=165, ReturnCut=465, DriftRamp=540, WideCut=630, Spread=690, Hold=810, End=900;
+const int ShoulderCut=105, BeamCut=165, ReturnCut=465, DriftRamp=540, WideCut=630, Spread=720, Hold=810, End=900;
 const int BreakupSeed=210071;
-const float EstablishFar=41f, EstablishNear=34f, ShoulderBack=48f, ReturnBack=168f;
-const float ArrivalBack=3.25f, ArrivalSide=1.85f, ArrivalFov=44f, BurstPullback=1.58f;
-const float ReturnFov=5.6f, EndFov=10.5f, WideDistance=3.15f, WidePitch=22f, WideFov=29f;
+const float EstablishFar=41f, EstablishNear=34f, ShoulderBack=48f, ReturnBack=272f, ReturnSide=16.2f;
+const float ArrivalBack=3.25f, ArrivalSide=1.85f, ArrivalFov=44f, BurstPullback=1.36f;
+const float ReturnFov=4.0f, EndFov=7.15f, ReturnAim=0.25f;
+const float WideDistance=3.15f, WidePitch=22f, WideFov=29f, WideYaw=14f;
+const float FirstDay=0.8f, WrapDay=8f, LastDay=46f;
+var captureAge=T("NukeMoonDebris").GetField("CaptureAge",SF);
 float Ease(float x)=>Mathf.SmoothStep(0f,1f,Mathf.Clamp01(x));
 float L(float a,float z)=>Mathf.Lerp(a,z,Ease(cu));
 Vector3 UpV()=>((Vector3)(v.GetWorldPos3D()-kerb.position)).normalized;
@@ -488,12 +491,18 @@ void FarPose(Vector3 pos,Quaternion rot,float fov){
  scaledT.transform.SetPositionAndRotation(pos,rot);
 }
 
-double Rate(int frame){
- if(frame<WideCut)return Mathf.Lerp(1f,4f,Ease((frame-DriftRamp)/60f));
- if(frame<Spread)return Mathf.Lerp(4f,35000f,Ease((frame-WideCut)/(float)(Spread-WideCut)));
- if(frame>=Hold)return 1d;
- float x=(frame-Spread)/(float)(Hold-Spread);
- return Mathf.Lerp(35000f,1f,x)+480000d*Math.Pow(Math.Sin(Math.PI*x),2);
+// Keep the flight world at normal speed for the wide. Sample the orbital
+// simulation at successive ages without whipping the sky around Kerbin.
+double Rate(int frame)=>frame<WideCut?Mathf.Lerp(1f,4f,Ease((frame-DriftRamp)/60f)):1d;
+void RingAge(){
+ float day;
+ if(fr<Spread)day=Mathf.Lerp(FirstDay,WrapDay,(fr-WideCut)/(float)(Spread-WideCut));
+ else{
+  float t=Mathf.Clamp01((fr-Spread)/(float)(Hold-Spread));
+  float slope=(WrapDay-FirstDay)*(Hold-Spread)/(Spread-WideCut);
+  day=Mathf.Lerp(WrapDay,LastDay,Ease(t))+slope*t*(1f-t)*(1f-t);
+ }
+ captureAge.SetValue(null,day*21600d);
 }
 IEnumerator Seg(int n,Action each,int warm=0){for(int w=0;w<warm;w++){cu=0f;hideLinesNow();each();yield return null;}for(int i=0;i<n;i++){cu=n>1?(float)i/(n-1):1f;
  if(fr==LaunchFrame){object[] lau={tgtT,null};yfT.SetValue(gunT,1e9f);weaponT.GetMethod("Launch").Invoke(gunT,lau);Log("Launch: "+lau[1]);}
@@ -555,15 +564,15 @@ void FlightPose(){
   Vector3 look=focus-pos-side*(offset.magnitude*R*0.12f*Ease(left/7f));
   FarPose(pos,Quaternion.LookRotation(look,north),ArrivalFov);
  }else if(fr<WideCut){
-  // D. Same action, no warm-up or time jump. Frame both a foreground
+  // D. Let the previous angle clear before recording. Frame a foreground
   // station and the drifting centre with a long lens. Compensate the dolly
-  // for the widening lens so the hardware stays on the left third.
+  // for the widening lens. Crop the outer arms and keep the hub at left.
   Vector3 aim=(Focus()-ScaledSpace.LocalToScaledSpace((Vector3d)c)).normalized;
   Vector3 side=Vector3.Cross(up,aim).normalized;
   float fov=L(ReturnFov,EndFov);
   float back=ReturnBack*Mathf.Tan(ReturnFov*0.5f*Mathf.Deg2Rad)/Mathf.Tan(fov*0.5f*Mathf.Deg2Rad);
-  Vector3 pos=c-aim*back+side*11.8f+up*3.2f;
-  Vector3 look=aim-side*(0.40f*Mathf.Tan(fov*0.5f*Mathf.Deg2Rad));
+  Vector3 pos=c-aim*back+side*ReturnSide+up*3.2f;
+  Vector3 look=aim-side*(ReturnAim*Mathf.Tan(fov*0.5f*Mathf.Deg2Rad));
   LocalPose(pos,Quaternion.LookRotation(look,up),fov);
  }else{
   // E. Keep the Sun behind the camera. Frame the full projected ellipse,
@@ -574,7 +583,7 @@ void FlightPose(){
   Vector3 n=Vector3.Cross(rel,(Vector3)mun.orbit.getOrbitalVelocityAtUT(ut).xzy).normalized;
   n=Quaternion.FromToRotation(rel,(Vector3)(mun.position-kerb.position))*n;
   if(Vector3.Dot(n,Vector3.up)<0f)n=-n;
-  Vector3 radial=Vector3.ProjectOnPlane(SunDir(),n).normalized;
+  Vector3 radial=Quaternion.AngleAxis(WideYaw,n)*Vector3.ProjectOnPlane(SunDir(),n).normalized;
   float pitch=WidePitch*Mathf.Deg2Rad;
   float distance=Mathf.Lerp(WideDistance+0.36f,WideDistance,Ease((fr-WideCut)/(float)(Hold-WideCut)));
   Vector3 pos=centre+(radial*Mathf.Cos(pitch)+n*Mathf.Sin(pitch))*(distance*sma);
@@ -586,10 +595,11 @@ try{
  yield return Seg(ShoulderCut,Charge,30);
  yield return Seg(BeamCut-ShoulderCut,Charge);
  yield return Seg(ReturnCut-BeamCut,()=>{});
- yield return Seg(WideCut-ReturnCut,()=>{});
- yield return Seg(End-WideCut,()=>{});
+ yield return Seg(WideCut-ReturnCut,()=>{},2);
+ yield return Seg(End-WideCut,RingAge,2);
 }finally{
  cineFn=null;
+ captureAge.SetValue(null,-1d);
  for(int j=0;j<localT.Length;j++){localT[j].cullingMask=masksT[j];localT[j].fieldOfView=fovsT[j];}
  scaledT.fieldOfView=scaledFov;
  scaledT.transform.position=ScaledSpace.LocalToScaledSpace((Vector3d)fcT.mainCamera.transform.position);
