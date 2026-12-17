@@ -14,7 +14,7 @@ namespace BDNukes
     internal class NukeVolumetric
     {
         static bool loadTried;
-        static Shader shader, holeShader, compositeShader, shadowShader, shockShader, waterShader;
+        static Shader shader, shaderV2, holeShader, compositeShader, shadowShader, shockShader, waterShader;
         // ---- fireball lighting ----
         static Shader fireLightShader;
         // ---- end fireball lighting ----
@@ -50,6 +50,7 @@ namespace BDNukes
                 foreach (var sh in bundle.LoadAllAssets<Shader>())
                 {
                     if (sh.name == "BDNukes/VolumetricCloud") shader = sh;
+                    else if (sh.name == "BDNukes/VolumetricCloudV2") shaderV2 = sh;
                     else if (sh.name == "BDNukes/CoverageHole") holeShader = sh;
                     else if (sh.name == "BDNukes/VolumeComposite") compositeShader = sh;
                     else if (sh.name == "BDNukes/CloudShadow") shadowShader = sh;
@@ -96,6 +97,7 @@ namespace BDNukes
                     Debug.LogWarning("[BDNukes]: Volumetric cloud shader isn't supported on this GPU; using the sprite cloud.");
                     shader = null;
                 }
+                if (shaderV2 != null && !shaderV2.isSupported) shaderV2 = null;   // cloud style 2 falls back to the classic cloud
                 Debug.Log("[BDNukes]: Volumetric clouds " + (shader != null && noise != null ? "loaded." : "not available (bundle incomplete)."));
             }
             catch (System.Exception e)
@@ -162,7 +164,7 @@ namespace BDNukes
         /// <summary>Queues a refracting shock shell for this frame (drawn by the flight cameras only).</summary>
         public static void AddShock(Matrix4x4 matrix, Material material)
         {
-            if (material != null) shockItems.Add(new NukeVolumeCompositor.Shock { mesh = Sphere(), matrix = matrix, material = material });
+            if (material != null && !NukePerf.NoShock) shockItems.Add(new NukeVolumeCompositor.Shock { mesh = Sphere(), matrix = matrix, material = material });
         }
         static UnityEngine.Rendering.CommandBuffer lowResBuffer;
         static Material compositeMat;
@@ -184,16 +186,52 @@ namespace BDNukes
         /// <summary>Queues a fireball lighting the scene this frame (world space; drawn by the flight cameras only).</summary>
         public static void AddFireLight(Vector3 worldPos, float core, float range, Color colorTimesStrength)
         {
-            if (!FireLightAvailable) return;
+            if (!FireLightAvailable || NukePerf.NoFireLight) return;
             if (colorTimesStrength.maxColorComponent < 1e-3f || range <= 0f) return;
             fireLights.Add(new NukeVolumeCompositor.FireLight { position = worldPos, core = core, range = range, color = colorTimesStrength });
         }
         // ---- end fireball lighting ----
 
-        static int Divisor => compositeShader != null && compositeShader.isSupported ? Mathf.Clamp(NukeSettings.Current.volumetricResolution + NukeFXManager.ExtraDivisor, 1, 3) : 1;
+        static int Divisor => compositeShader != null && compositeShader.isSupported ? Mathf.Clamp(Mathf.Max(NukeSettings.Current.volumetricResolution + NukeFXManager.ExtraDivisor, coverDivisor), 1, 4) : 1;
+
+        // cloud style 2: the march costs per covered low-res pixel, so a cloud that fills the screen is rendered coarser
+        // than a distant one (it is soft and low-frequency up close anyway; the composite keeps depth edges sharp)
+        static int coverDivisor = 1, coverDivisorNext = 1;
+        static float coverRelax;
+        const float MarchPixelBudget = 0.42e6f;   // low-res pixels a frame's cloud march may cover (about 12 ms on a mid GPU)
+        static readonly Vector3[] corners = new Vector3[8];
+
+        static int CoverageDivisor(Transform boxT)
+        {
+            var cam = Camera.main;
+            if (cam == null) return 1;
+            float sw = cam.pixelWidth, sh = cam.pixelHeight;
+            float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+            for (int i = 0; i < 8; i++)
+            {
+                var wp = boxT.TransformPoint(new Vector3((i & 1) - 0.5f, ((i >> 1) & 1) - 0.5f, ((i >> 2) & 1) - 0.5f));
+                var sp = cam.WorldToScreenPoint(wp);
+                if (sp.z < 0.1f) return Mathf.Max(1, coverDivisor);   // a corner is behind the camera: box is big, keep what we had
+                x0 = Mathf.Min(x0, sp.x); x1 = Mathf.Max(x1, sp.x); y0 = Mathf.Min(y0, sp.y); y1 = Mathf.Max(y1, sp.y);
+            }
+            float w = Mathf.Max(0f, Mathf.Min(x1, sw) - Mathf.Max(x0, 0f)), h = Mathf.Max(0f, Mathf.Min(y1, sh) - Mathf.Max(y0, 0f));
+            float px = w * h;   // full-resolution pixels the box covers
+            // quality setting scales the budget: Low 0.5x .. Ultra 1.4x of the default
+            float budget = MarchPixelBudget * Mathf.Lerp(0.6f, 1.4f, Mathf.Clamp01(NukeSettings.Current.volumetricSteps / 128f));
+            int d = 1;
+            while (d < 4 && px / (d * d) > budget) d++;
+            return d;
+        }
 
         /// <summary>Volumetric clouds queued to draw this frame (read by the adaptive quality before the compositor runs).</summary>
         public static int QueuedClouds => lowResItems.Count;
+
+        /// <summary>Test only (NukePerf.SkipCompositor): drops what was queued this frame without drawing it.</summary>
+        public static void DiscardQueued()
+        {
+            lowResItems.Clear(); shockItems.Clear(); fireLights.Clear();
+            if (lowResBuffer != null) lowResBuffer.Clear();   // the cameras would otherwise replay the last frame's draws
+        }
 
         /// <summary>Per frame, after every detonation has updated (NukeFXManager.LateUpdate): rebuilds the low-res pass.</summary>
         public static void UpdateCompositor()
@@ -226,6 +264,10 @@ namespace BDNukes
             if (lowResItems.Count > 1) SortFarToNear();
             if (lowResItems.Count > 0) GatherOccluders();
             else occluders.Clear();
+            // style 2's coverage divisor: coarsen at once, refine only after a second of fitting with room to spare
+            if (coverDivisorNext >= coverDivisor) { coverDivisor = coverDivisorNext; coverRelax = 0f; }
+            else if ((coverRelax += Time.unscaledDeltaTime) > 1f) { coverDivisor--; coverRelax = 0f; }
+            coverDivisorNext = 1;
             NukeVolumeCompositor.Build(lowResBuffer, lowResItems, compositeMat, Divisor, shockItems, fireLights, fireLightMat, occluders, partDepthMat);
             lowResItems.Clear();
             shockItems.Clear();
@@ -373,6 +415,10 @@ namespace BDNukes
         readonly Transform owner;
         readonly GameObject box, shadowBox;
         readonly Material mat, shadowMat;
+        Material matV2;   // cloud style 2 (BDNukes/VolumetricCloudV2), made the first time it is drawn
+
+        /// <summary>The cloud style in use: 1 only when the setting asks for it and the bundle has the v2 shader.</summary>
+        public static bool StyleV2 => NukeSettings.Current.cloudStyle == 1 && shaderV2 != null;
 
 
         public NukeVolumetric(Transform detonation)
@@ -397,20 +443,42 @@ namespace BDNukes
         {
             if (mat != null) Object.Destroy(mat);
             if (box != null) Object.Destroy(box);
+            if (matV2 != null) Object.Destroy(matV2);
             if (shadowMat != null) Object.Destroy(shadowMat);
             if (shadowBox != null) Object.Destroy(shadowBox);
         }
 
-        public void Update(ref NukeVolumeState v, int steps)
+        public void Update(ref NukeVolumeState v, int steps) => Update(ref v, steps, 0f, 0f, 0f, 90f, false, false);
+
+        /// <summary>
+        /// Queues the cloud for this frame. W (kt), t (s since the burst), riseTime, overOcean and groundBurst only matter
+        /// for cloud style 2, which reshapes a copy of the state (the caller's state is never changed).
+        /// </summary>
+        public void Update(ref NukeVolumeState v0, int steps, float W, float R, float t, float riseTime, bool overOcean, bool groundBurst)
         {
+            bool v2 = StyleV2 && W > 0f;
+            NukeVolumeState v = v0;
+            if (v2) NukeVolumeStyle2.Adjust(ref v, W, R, t, riseTime, overOcean, groundBurst);
+            var mat = this.mat;
+            if (v2)
+            {
+                if (matV2 == null) { matV2 = new Material(shaderV2); matV2.SetTexture("_Noise", noise); }
+                mat = matV2;
+            }
             bool on = NukeVolumeShader.Visible(ref v);
-            bool shadow = on && shadowMat != null && NukeSettings.Current.cloudShadows && v.daylight > 0.02f;
+            bool shadow = on && shadowMat != null && !NukePerf.NoShadow && NukeSettings.Current.cloudShadows && v.daylight > 0.02f;
             if (!on) return;
             NukeVolumeShader.Bounds(ref v, out var min, out var max);
             box.transform.localPosition = 0.5f * (min + max);
             box.transform.localRotation = Quaternion.identity;
             box.transform.localScale = max - min;
             NukeVolumeShader.Apply(mat, ref v, owner.worldToLocalMatrix, min, max, steps);
+            if (v2)
+            {
+                int cd = CoverageDivisor(box.transform);
+                // hysteresis: coarsen at once, refine only when it would still fit with 20 % to spare
+                coverDivisorNext = Mathf.Max(coverDivisorNext, cd);
+            }
             if (shadow)
             {
                 NukeVolumeShader.ShadowBounds(ref v, min, max, out var smin, out var smax);

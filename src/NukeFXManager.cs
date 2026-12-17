@@ -349,10 +349,15 @@ namespace BDNukes
 
         void LateUpdate()
         {
+            long pf = NukePerf.Begin();
             NukeCloudClearing.Update();
+            NukePerf.End("Mgr.CloudClearing", pf); pf = NukePerf.Begin();
             UpdateAdaptive(NukeVolumetric.QueuedClouds > 0);
-            NukeVolumetric.UpdateCompositor();
+            if (!NukePerf.SkipCompositor) NukeVolumetric.UpdateCompositor();
+            else NukeVolumetric.DiscardQueued();
+            NukePerf.End("Mgr.Compositor", pf); pf = NukePerf.Begin();
             NukeLightBudget.Apply();   // after every effect has set its lights this frame
+            NukePerf.End("Mgr.LightBudget", pf);
             float amp = 0f;
             for (int i = shakes.Count - 1; i >= 0; i--)
             {

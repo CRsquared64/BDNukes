@@ -151,6 +151,7 @@ namespace BDNukes
         public bool debrisTrails = true;           // surface bursts on land throw out arcing chunks trailing dark smoke
 
         // volumetric clouds
+        public int cloudStyle = 0;                 // 0 = classic volumetric cloud, 1 = v2 (physically shaped mushroom: dust in the stem, ice cap, cheaper march)
         public bool volumetricClouds = true;       // raymarched cloud and fluid fireball (needs the shader bundle, Windows)
         public int volumetricSteps = 64;
         public bool fluidSim = true;
@@ -489,6 +490,7 @@ namespace BDNukes
             n.TryGetValue("lightningMinYield", ref lightningMinYield);
             n.TryGetValue("debrisTrails", ref debrisTrails);
             n.TryGetValue("volumetricClouds", ref volumetricClouds);
+            n.TryGetValue("cloudStyle", ref cloudStyle);
             n.TryGetValue("volumetricSteps", ref volumetricSteps);
             n.TryGetValue("fluidSim", ref fluidSim);
             n.TryGetValue("velum", ref velum);
@@ -610,6 +612,7 @@ namespace BDNukes
             hazeVisibility = Mathf.Clamp(hazeVisibility, 2000f, 500000f);
             nukeImpulseScale = Mathf.Clamp(nukeImpulseScale, 0f, 1f);
             nukeMaxDeltaV = Mathf.Clamp(nukeMaxDeltaV, 0f, 5000f);
+            cloudStyle = Mathf.Clamp(cloudStyle, 0, 1);
             volumetricSteps = Mathf.Clamp(volumetricSteps, 16, 128);
             volumetricResolution = Mathf.Clamp(volumetricResolution, 1, 3);
             cloudShadowStrength = Mathf.Clamp01(cloudShadowStrength);
@@ -723,6 +726,7 @@ namespace BDNukes
                 n.AddValue("fireDuration", F(fireDuration));
                 n.AddValue("debrisTrails", B(debrisTrails));
                 n.AddValue("volumetricClouds", B(volumetricClouds));
+                n.AddValue("cloudStyle", cloudStyle.ToString(CultureInfo.InvariantCulture));
                 n.AddValue("volumetricSteps", volumetricSteps.ToString(CultureInfo.InvariantCulture));
                 n.AddValue("fluidSim", B(fluidSim));
                 n.AddValue("velum", B(velum));

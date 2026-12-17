@@ -337,7 +337,10 @@ namespace BDNukes
 
         // ----------------------------------------------------------------------------------------
 
-        void LateUpdate()
+        void LateUpdate() { long pf = NukePerf.Begin(); LateUpdateCore(); NukePerf.End("GroundFx.LateUpdate", pf); }
+
+
+        void LateUpdateCore()
         {
             if (p.body == null || FlightGlobals.currentMainBody != p.body)
             {

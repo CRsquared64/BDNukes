@@ -152,7 +152,10 @@ namespace BDNukes
             return body.GetAltitude(w) <= g;
         }
 
-        void LateUpdate()
+        void LateUpdate() { long pf = NukePerf.Begin(); LateUpdateCore(); NukePerf.End("DebrisTrails.LateUpdate", pf); }
+
+
+        void LateUpdateCore()
         {
             if (body == null || FlightGlobals.currentMainBody != body)
             {

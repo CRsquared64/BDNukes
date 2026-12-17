@@ -377,7 +377,10 @@ namespace BDNukes
 
         // ---------------------------------------------------------------- per frame
 
-        void LateUpdate()
+        void LateUpdate() { long pf = NukePerf.Begin(); LateUpdateCore(); NukePerf.End("WaterWaves.LateUpdate", pf); }
+
+
+        void LateUpdateCore()
         {
             if (body == null || !FlightGlobals.ready || HighLogic.LoadedScene != GameScenes.FLIGHT)
             {

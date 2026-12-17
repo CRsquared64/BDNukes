@@ -107,7 +107,10 @@ namespace BDNukes
         void OnEnable() { Camera.onPreCull += OnAnyPreCull; }
         void OnDisable() { Camera.onPreCull -= OnAnyPreCull; }
 
-        void LateUpdate()
+        void LateUpdate() { long pf = NukePerf.Begin(); LateUpdateCore(); NukePerf.End("DistantView.LateUpdate", pf); }
+
+
+        void LateUpdateCore()
         {
             bool map = MapView.MapIsEnabled || HighLogic.LoadedScene == GameScenes.TRACKSTATION;
             var c = map ? PlanetariumCamera.Camera : (ScaledCamera.Instance != null ? ScaledCamera.Instance.cam : null);

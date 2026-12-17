@@ -154,7 +154,10 @@ namespace BDNukes
         /// <summary>A fire's size: it starts as a few blazes and spreads to meet its neighbours over a minute or two.</summary>
         float Grown(int i) => size[i] * Mathf.Lerp(0.25f, 1f, SS(0f, 100f, t - ignite[i]));
 
-        void LateUpdate()
+        void LateUpdate() { long pf = NukePerf.Begin(); LateUpdateCore(); NukePerf.End("Firestorm.LateUpdate", pf); }
+
+
+        void LateUpdateCore()
         {
             if (body == null || FlightGlobals.currentMainBody != body)
             {

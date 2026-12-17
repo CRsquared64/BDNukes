@@ -158,6 +158,8 @@ namespace BDNukes
             GUILayout.Space(6f);
             GUILayout.Label("Volumetric clouds");
             s.volumetricClouds = Toggle("Raymarched cloud and fireball", s.volumetricClouds);
+            GUILayout.Label("Cloud style");
+            s.cloudStyle = GUILayout.Toolbar(s.cloudStyle, new[] { "Classic", "New (v2)" });
             s.fluidSim = Toggle("Simulated fireball (baked fluid sim)", s.fluidSim);
             s.velum = Toggle("Condensation veil in humid air", s.velum);
             s.shockDistortion = Slider("Shock wave light bending", s.shockDistortion, 0f, 3f, "0.00");
