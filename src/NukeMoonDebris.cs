@@ -448,6 +448,7 @@ namespace BDNukes
             {
                 // the fuse: the moon swells with light
                 Vector3 mc = ScaledSpace.LocalToScaledSpace(body.position);
+                focusBody = body; focusPos = mc;
                 float u = (float)((tb + Fuse) / Fuse);
                 GlowQuad(mc, moonRs * (1.1f + 0.9f * u * u), new Color(1f, 0.6f, 0.25f, 0.15f + 0.6f * u), right, up);
                 GlowQuad(mc, moonRs * (0.5f + 0.7f * u), new Color(1f, 0.95f, 0.8f, 0.8f * u * u), right, up);
@@ -460,7 +461,9 @@ namespace BDNukes
 
                 // fireball and shock halo
                 Vector3 fc = parentS + frame * (Vector3)(centre * inv);
-                focusBody = body; focusPos = compressed ? fc : parentS;
+                // the centre of the breakup: the compressed fireball while it plays, then the moon's old place on its orbit (the debris spreads out from there)
+                focusBody = body;
+                focusPos = compressed ? fc : parentS + frame * (Vector3)(body.orbit.getRelativePositionAtUT(Planetarium.GetUniversalTime()).xzy * inv);
                 if (compressed)
                 {
                     float fa = Mathf.Clamp01(1f - (float)tb / 18f), ft = (float)tb;
