@@ -7,22 +7,22 @@ namespace BDNukes
     /// <summary>
     /// The breakup of a shattered moon and the ring it becomes, drawn in scaled space.
     ///
-    /// Timeline (seconds since the shatter): the moon glows for a short fuse, then goes up in a fireball; 44 great chunks tear
+    /// Timeline (seconds since the shatter): faults light up across the crust, then twenty interlocking plates tear
     /// away at a good fraction of the moon's escape speed (the first ~40 s play at an eased, compressed pace so the eye can follow
-    /// the breakup), each chunk fractures into about 150 rocks, and from then on every rock moves on a real Keplerian orbit round
+    /// the breakup), each plate fractures into 330 rocks, and from then on every rock moves on a real Keplerian orbit round
     /// the planet in real time. Over a few weeks of game time collisions are modelled by damping each rock's eccentricity and
     /// inclination while keeping its energy, and the orbits gather into a banded, thin ring with gaps, lit by the Sun and cut by
     /// the planet's shadow. A soft dust disc with the same radial profile fills the gaps between the rocks at a distance.
     /// Everything is a pure function of the shatter time and the saved seed, so reloading a save gives the same ring.
     /// </summary>
-    internal static class NukeMoonDebris
+    internal static partial class NukeMoonDebris
     {
         const double Fuse = 2.5;            // s of glow before the moon goes
         const double Tc = 40.0;             // s the compressed breakup lasts
         const double SimEnd = 2000.0;       // s of drift the breakup stands for
         const double Day = 21600.0;
         const double T1 = 2.0 * Day, T2 = 45.0 * Day;     // collisions start to settle the ring / have settled it
-        const int Chunks = 44, PerChunk = 150;
+        const int Chunks = 20, PerChunk = 330;
         const float RingHalf = 0.13f;       // ring half-width as a fraction of the moon's orbit radius
 
         sealed class Field
@@ -33,8 +33,10 @@ namespace BDNukes
             public Vector3d[] cq, cv;
             public float[] cSize, cTf, cSpin;
             public double[] cSf;
-            public Vector3[] cAxis, cShape;
-            public Quaternion[] cRot;
+            public Vector3[] cAxis;
+            public Plate[] plates;
+            public Vector3 hit;
+            public readonly List<Vector3[]> faults = new List<Vector3[]>();
             public int[] chunk;
             public Vector3d[] off, kick;
             public Vector3[] bx, by, bz;
@@ -125,23 +127,44 @@ namespace BDNukes
             f.aMoon = 1d / (2d / c0.magnitude - v0.sqrMagnitude / f.mu);
             Vector3d cEnd = orb.getRelativePositionAtUT(utB + SimEnd).xzy, vEnd = orb.getOrbitalVelocityAtUT(utB + SimEnd).xzy;
 
-            // the great chunks
+            f.plates = MakePlates(r.seed);
             f.cq = new Vector3d[Chunks]; f.cv = new Vector3d[Chunks]; f.cSize = new float[Chunks]; f.cTf = new float[Chunks]; f.cSf = new double[Chunks];
-            f.cSpin = new float[Chunks]; f.cAxis = new Vector3[Chunks]; f.cShape = new Vector3[Chunks * 12]; f.cRot = new Quaternion[Chunks];
+            f.cSpin = new float[Chunks]; f.cAxis = new Vector3[Chunks];
+            int vertices = 0;
             for (int c = 0; c < Chunks; c++)
             {
-                Vector3d dir = RandUnit(rng);
-                f.cq[c] = dir * (f.moonR * (0.3d + 0.6d * Math.Sqrt(rng.NextDouble())));   // the great chunks start packed into the moon's own outline, so it reads as the moon cracking apart
-                Vector3d vd = (dir + RandUnit(rng) * 0.35).normalized;
-                f.cv[c] = vd * (vEsc * (0.06d + 0.4d * Math.Pow(rng.NextDouble(), 1.6)));
-                f.cSize[c] = (float)(f.moonR * (0.2d + 0.16d * rng.NextDouble()));
-                f.cTf[c] = (float)(5d + 23d * rng.NextDouble());
+                Plate plate = f.plates[c];
+                vertices += plate.faces.Count * 3;
+                foreach (var edge in plate.edges) if (!f.faults.Contains(edge)) f.faults.Add(edge);
+                Vector3d dir = plate.site;
+                f.cq[c] = dir * (0.69d * f.moonR);
+                Vector3d vd = (dir + RandUnit(rng) * 0.15).normalized;
+                f.cv[c] = vd * (vEsc * (0.16d + 0.31d * rng.NextDouble()));
+                f.cSize[c] = (float)(f.moonR * (0.32d + 0.12d * rng.NextDouble()));
+                f.cTf[c] = (float)(6.5d + 17d * rng.NextDouble());
                 f.cSf[c] = Sim(f.cTf[c]);
-                f.cSpin[c] = (float)(10d + 50d * rng.NextDouble());
+                f.cSpin[c] = (float)(2d + 5d * rng.NextDouble());
                 f.cAxis[c] = (Vector3)RandUnit(rng);
-                f.cRot[c] = UnityEngine.Random.rotationUniform;
-                for (int k = 0; k < 12; k++) f.cShape[c * 12 + k] = Vector3.one * (float)(0.72d + 0.56d * rng.NextDouble());
             }
+
+            // Bridge ground zero to the corners of its plate. The short feeder
+            // cracks end at rupture. The long shared faults remain on the slabs.
+            if (r.scars.Count > 0)
+            {
+                var scar = r.scars[r.scars.Count - 1];
+                Vector3 normal = (Vector3)(body.GetWorldSurfacePosition(scar.lat, scar.lon, 0d) - body.position).normalized;
+                Vector3 orbital = (Vector3)orb.getRelativePositionAtUT(Planetarium.GetUniversalTime()).xzy;
+                f.hit = Quaternion.FromToRotation((Vector3)(body.position - parent.position), orbital) * normal;
+            }
+            else f.hit = -(Vector3)c0.normalized;
+            Plate nearest = f.plates[0];
+            foreach (var plate in f.plates)
+                if (Vector3.Dot(f.hit, plate.site) > Vector3.Dot(f.hit, nearest.site)) nearest = plate;
+            var corners = new List<Vector3>();
+            var faultRng = new System.Random(r.seed);
+            foreach (var edge in nearest.edges)
+                foreach (var end in new[] { edge[0], edge[EdgeSteps] })
+                    if (!corners.Contains(end)) { corners.Add(end); f.faults.Add(Fault(f.hit, end, faultRng)); }
 
             // their fragments
             int total = Chunks * PerChunk;
@@ -159,7 +182,7 @@ namespace BDNukes
                 f.off[i] = RandUnit(rng) * (f.cSize[c] * 0.9d * Math.Pow(rng.NextDouble(), 1d / 3d));
                 f.kick[i] = RandUnit(rng) * (vEsc * (0.02d + 0.14d * Math.Pow(rng.NextDouble(), 1.5)));
                 double size = f.moonR * (0.010d + 0.030d * Math.Pow(u, 2.6)) * inv;
-                var rot = UnityEngine.Random.rotationUniform;
+                var rot = Quaternion.AngleAxis((float)(rng.NextDouble() * 360d), (Vector3)RandUnit(rng));
                 f.bx[i] = rot * Vector3.right * (float)(size * (0.55 + 0.95 * rng.NextDouble()));
                 f.by[i] = rot * Vector3.up * (float)(size * (0.55 + 0.95 * rng.NextDouble()));
                 f.bz[i] = rot * Vector3.forward * (float)(size * (0.55 + 0.95 * rng.NextDouble()));
@@ -236,8 +259,8 @@ namespace BDNukes
                 f.meshes[m].vertices = f.mv[m]; f.meshes[m].colors32 = f.mc[m]; f.meshes[m].SetIndices(idx, MeshTopology.Triangles, 0);
                 f.meshes[m].bounds = new Bounds(Vector3.zero, Vector3.one * 1e8f);
             }
-            f.chunkV = new Vector3[Chunks * 240]; f.chunkC = new Color32[Chunks * 240];
-            var cidx = new int[Chunks * 240]; for (int k = 0; k < cidx.Length; k++) cidx[k] = k;
+            f.chunkV = new Vector3[vertices]; f.chunkC = new Color32[vertices];
+            var cidx = new int[vertices]; for (int k = 0; k < cidx.Length; k++) cidx[k] = k;
             f.chunkMesh = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             f.chunkMesh.MarkDynamic();
             f.chunkMesh.vertices = f.chunkV; f.chunkMesh.colors32 = f.chunkC; f.chunkMesh.SetIndices(cidx, MeshTopology.Triangles, 0);
@@ -385,45 +408,6 @@ namespace BDNukes
             }
         }
 
-        static float Hash01(int x) { float h = Mathf.Sin(x * 12.9898f) * 43758.5453f; return h - Mathf.Floor(h); }
-
-        /// <summary>The middle of an edge of a chunk, pushed out or in by a fixed amount for that edge.</summary>
-        static Vector3 RockMid(Vector3 cc, Vector3 p, Vector3 q2, int chunk, int ia, int ib)
-        {
-            int lo = Mathf.Min(ia, ib), hi = Mathf.Max(ia, ib);
-            float n = Hash01(chunk * 977 + lo * 31 + hi) * 2f - 1f;
-            Vector3 mid = (p + q2) * 0.5f - cc;
-            float r = 0.5f * ((p - cc).magnitude + (q2 - cc).magnitude);
-            return cc + mid.normalized * r * (1f + 0.16f * n);
-        }
-
-        /// <summary>One lit triangle of a chunk: each corner is shaded with a mostly round normal.</summary>
-        static void RockTri(Field f, ref int vi, Vector3 cc, Vector3 a, Vector3 b, Vector3 d, Vector3 L, Color rock, float heat, float jitter)
-        {
-            Vector3 n = Vector3.Cross(b - a, d - a).normalized;
-            if (Vector3.Dot(n, (a + b + d) * (1f / 3f) - cc) < 0f) n = -n;
-            f.chunkV[vi] = a; f.chunkV[vi + 1] = b; f.chunkV[vi + 2] = d;
-            for (int vv = 0; vv < 3; vv++)
-            {
-                Vector3 pv = vv == 0 ? a : vv == 1 ? b : d;
-                Vector3 nv = ((pv - cc).normalized * 0.7f + n * 0.3f).normalized;
-                float k = (0.1f + 0.9f * Mathf.Max(0f, Vector3.Dot(nv, L))) * jitter;
-                f.chunkC[vi + vv] = ToC32(rock.r * k + heat * 1.2f, rock.g * k + heat * 0.45f, rock.b * k + heat * 0.1f);
-            }
-            vi += 3;
-        }
-
-        static readonly Vector3[] ico;
-        static readonly int[] icoF = { 0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1 };
-        static NukeMoonDebris()
-        {
-            float t = (1f + Mathf.Sqrt(5f)) / 2f;
-            var v = new[] { new Vector3(-1, t, 0), new Vector3(1, t, 0), new Vector3(-1, -t, 0), new Vector3(1, -t, 0), new Vector3(0, -1, t), new Vector3(0, 1, t),
-                            new Vector3(0, -1, -t), new Vector3(0, 1, -t), new Vector3(t, 0, -1), new Vector3(t, 0, 1), new Vector3(-t, 0, -1), new Vector3(-t, 0, 1) };
-            for (int i = 0; i < v.Length; i++) v[i] = v[i].normalized;
-            ico = v;
-        }
-
         static void GlowQuad(Vector3 c, float r, Color col, Vector3 right, Vector3 up)
         {
             int i = gv.Count;
@@ -474,12 +458,9 @@ namespace BDNukes
 
             if (tb < 0d)
             {
-                // the fuse: the moon swells with light
                 Vector3 mc = ScaledSpace.LocalToScaledSpace(body.position);
                 focusBody = body; focusPos = mc;
-                float u = (float)((tb + Fuse) / Fuse);
-                GlowQuad(mc, moonRs * (1.1f + 0.9f * u * u), new Color(1f, 0.6f, 0.25f, 0.15f + 0.6f * u), right, up);
-                GlowQuad(mc, moonRs * (0.5f + 0.7f * u), new Color(1f, 0.95f, 0.8f, 0.8f * u * u), right, up);
+                FuseLight(f, mc, frame, moonRs, cam, Mathf.Clamp01((float)((tb + Fuse) / Fuse)));
             }
             else
             {
@@ -494,48 +475,16 @@ namespace BDNukes
                 focusPos = compressed ? fc : parentS + frame * (Vector3)(body.orbit.getRelativePositionAtUT(Planetarium.GetUniversalTime()).xzy * inv);
                 if (compressed)
                 {
-                    float fa = Mathf.Clamp01(1f - (float)tb / 9f), ft = (float)tb;
-                    float rad = moonRs * (1.1f + 1.6f * (1f - Mathf.Exp(-ft / 4f)));
-                    GlowQuad(fc, rad * 1.4f, Color.Lerp(new Color(1f, 0.45f, 0.15f), new Color(1f, 0.9f, 0.7f), fa * fa) * new Color(1f, 1f, 1f, fa * fa * 0.35f), right, up);   // not so bright that it hides the chunks inside it
-                    float sa = Mathf.Clamp01(1f - ft / 30f);
-                    GlowQuad(fc, moonRs * (1.5f + 10f * (1f - Mathf.Exp(-ft / 14f))), new Color(1f, 0.7f, 0.4f, 0.12f * sa), right, up);
+                    float ft = (float)tb;
+                    Rupture(fc, moonRs, cam, ft);
+                    DrawPlates(f, fc, frame, moonRs, L, cam, ft, S);
                     for (int c = 0; c < Chunks; c++)       // a flash where each chunk breaks up
                     {
                         float since = ft - f.cTf[c];
                         if (since < 0f || since > 0.9f) continue;
                         Vector3 cp = parentS + frame * (Vector3)((centre + f.cq[c] + f.cv[c] * S) * inv);
-                        GlowQuad(cp, f.cSize[c] * inv * (2.5f + 3f * since), new Color(1f, 0.8f, 0.5f, 0.7f * (1f - since / 0.9f)), right, up);
+                        GlowQuad(cp, f.cSize[c] * inv * (1.6f + 1.8f * since), new Color(1f, 0.8f, 0.5f, 0.42f * (1f - since / 0.9f)), right, up);
                     }
-                }
-
-                // the great chunks, until each fractures
-                if (compressed)
-                {
-                    int vi = 0;
-                    for (int c = 0; c < Chunks; c++)
-                    {
-                        if (tb >= f.cTf[c]) { for (int k = 0; k < 240; k++) { f.chunkV[vi + k] = Vector3.zero; } vi += 240; continue; }
-                        Vector3 cc = parentS + frame * (Vector3)((centre + f.cq[c] + f.cv[c] * S) * inv);
-                        Quaternion q = Quaternion.AngleAxis(f.cSpin[c] * (float)tb / 40f, f.cAxis[c]) * f.cRot[c];
-                        float sz = f.cSize[c] * inv;
-                        float heat = Mathf.Exp(-(float)tb / 7f) * 0.1f;
-                        Color rock = Color.Lerp(f.baseColor, Color.white * ((f.baseColor.r + f.baseColor.g + f.baseColor.b) / 3f), 0.6f);   // grey rock, not a tinted one
-                        for (int fi = 0; fi < 20; fi++)
-                        {
-                            int i0 = icoF[fi * 3], i1 = icoF[fi * 3 + 1], i2 = icoF[fi * 3 + 2];
-                            Vector3 a = cc + q * Vector3.Scale(ico[i0], f.cShape[c * 12 + i0]) * sz, b = cc + q * Vector3.Scale(ico[i1], f.cShape[c * 12 + i1]) * sz, d = cc + q * Vector3.Scale(ico[i2], f.cShape[c * 12 + i2]) * sz;
-                            // each face is split in four with the new corners pushed out or in a little (the same push for both faces on an edge), so the lumps are rough rock rather than cut gems
-                            Vector3 mab = RockMid(cc, a, b, c, i0, i1), mbd = RockMid(cc, b, d, c, i1, i2), mda = RockMid(cc, d, a, c, i2, i0);
-                            float jitter = (0.9f + 0.1f * ((fi * 37 + c * 11) % 7) / 7f) * (0.7f + 0.04f * (c % 8));
-                            RockTri(f, ref vi, cc, a, mab, mda, L, rock, heat, jitter);
-                            RockTri(f, ref vi, cc, mab, b, mbd, L, rock, heat, jitter * 0.96f);
-                            RockTri(f, ref vi, cc, mda, mbd, d, L, rock, heat, jitter * 1.04f);
-                            RockTri(f, ref vi, cc, mab, mbd, mda, L, rock, heat, jitter);
-                        }
-                    }
-                    f.chunkMesh.vertices = f.chunkV; f.chunkMesh.colors32 = f.chunkC;
-                    f.chunkMesh.bounds = new Bounds(parentS, Vector3.one * 1e8f);
-                    Graphics.DrawMesh(f.chunkMesh, Matrix4x4.identity, solid, 10, null, 0, null, false, false);
                 }
 
                 // the rocks: all of them every frame while the breakup plays, half each frame afterwards
