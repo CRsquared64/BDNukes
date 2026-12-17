@@ -9,7 +9,8 @@ namespace BDNukes
     /// settings and apply to new detonations; "Save" writes them to GameData/BDNukes/PluginData/Settings.cfg.
     /// </summary>
     [KSPAddon(KSPAddon.Startup.Flight, false)]
-    internal class NukeSettingsWindow : MonoBehaviour
+    [DefaultExecutionOrder(31999)] // apply screenshot speed after the camera and before the effects clock
+    internal partial class NukeSettingsWindow : MonoBehaviour
     {
         const string LockId = "BDNukesSettingsWindow";
         static Rect rect = new Rect(260f, 90f, 420f, 10f);
@@ -47,6 +48,8 @@ namespace BDNukes
             GameEvents.onGUIApplicationLauncherUnreadifying.Remove(RemoveButton);
             GameEvents.onHideUI.Remove(OnHideUI);
             GameEvents.onShowUI.Remove(OnShowUI);
+            StopTestAim();
+            RestoreRate();
             RemoveButton(GameScenes.FLIGHT);
             SetLock(false);
             if (icon != null) Destroy(icon);
@@ -108,6 +111,7 @@ namespace BDNukes
             GUILayout.EndHorizontal();
             GUILayout.Label("Wide shots and slow motion  /  Lighter effects  /  Full push");
             scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(Mathf.Min(495f, Screen.height * 0.60f)));
+            if (Section("Test scenarios")) DrawScenarios(s);
             if (Section("Graphics quality")) DrawGraphics(s);
             if (Section("Burst effects")) DrawEffects(s);
             if (Section("Volumetric clouds")) DrawClouds(s);
@@ -386,12 +390,9 @@ namespace BDNukes
             s.paceFarShots = Toggle("Pace far railgun shots (~6 s)", s.paceFarShots, Gameplay);
             GUILayout.Label("World health");
             GUILayout.Label(NukeWorldHealth.Readout(FlightGlobals.currentMainBody));
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Test: +10% to this world")) NukeWorldDamage.TestAdd(FlightGlobals.currentMainBody, 0.10);
-            if (GUILayout.Button("Reset this world")) NukeWorldDamage.Reset(FlightGlobals.currentMainBody);
-            GUILayout.EndHorizontal();
-            if (NukeWorldDamage.CanShatter(FlightGlobals.currentMainBody) && GUILayout.Button("Test: blow up this moon (saved: back up your save first)"))
-                NukeWorldDamage.TestShatter(FlightGlobals.currentMainBody);
+            var body = FlightGlobals.currentMainBody;
+            if (body != null && NukeWorldDamage.TryGet(body.bodyName, out _) && GUILayout.Button("Reset this world"))
+                NukeWorldDamage.Reset(body);
             foreach (var wr in NukeWorldDamage.All)
                 if (wr.shattered && GUILayout.Button("Watch " + wr.body + "'s breakup and ring in map view")) NukeMoonDebris.Watch(FlightGlobals.GetBodyByName(wr.body));
             if (ResetSection())

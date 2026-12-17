@@ -16,7 +16,7 @@ Includes everything in 2.0.1 below.
 - **Gigaton aftermath**: ground shock that rings round the planet, pressure-wave echoes with rumble and crack, and ejecta rain (glowing streaks in air, slow rock arcs on airless worlds).
 - **Nuclear Railgun** yields go up to 1 Tt (3 Gt, 10 Gt, 100 Gt and 1 Tt added).
 - **EMP Backup Circuit** part.
-- Settings window: *World damage* section (toggles, wreck-yield slider, a readout, *Test: +10% to this world*, *Test: blow up this moon*, *Watch the breakup*).
+- **Test scenarios** in the flight settings window. Try air, land and water bursts, fire a fitted railgun, add world damage, shatter a moon or spawn an asteroid. Slow, freeze or step the effects for screenshots.
 
 ### Changed
 - **World health** in settings, map view, the tracking station and alongside alerts now shows the damage stage, surface yield to the next stage, healing time and planet or moon limit.
