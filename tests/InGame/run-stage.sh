@@ -22,7 +22,7 @@ cp "${SAVE_SRC:-$HERE/saves/land.sfs}" "$KSP/saves/Claude-Test/persistent.sfs"; 
 before="$(pids)"
 echo "L:Claude-Test:persistent:${LOAD_VESSEL:-Observation probe}" > "$KSP/ClaudeTest/stage.txt"; touch "$KSP/ClaudeTest/run.txt"
 hook tests
-( cd "$KSP"; setsid bash -c "$LAUNCH_CMD" >/dev/null 2>&1 & )
+( cd "$KSP"; setsid bash -c "$LAUNCH_CMD" 9>&- >/dev/null 2>&1 & )   # the game must not inherit the lock (it would keep it after this script ends)
 for i in $(seq 1 240); do grep -q "loading Claude-Test/persistent" "$LOG" && break; sleep 5; done
 sleep 60
 echo "$STAGE" > "$KSP/ClaudeTest/stage.txt"; touch "$KSP/ClaudeTest/run.txt"
