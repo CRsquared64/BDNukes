@@ -245,6 +245,7 @@ namespace BDNukes
             bool overlay = Toggle($"Effects-range overlay (Alt+{s.rangeOverlayKey})", NukeRangeOverlay.Shown);
             if (overlay != NukeRangeOverlay.Shown) NukeRangeOverlay.Toggle();
             s.cinematicCamera = Toggle($"Cinematic camera on nearby detonations (Alt+{s.cinematicCameraKey})", s.cinematicCamera);
+            s.cinematicCameraCrewed = Toggle("...also when the vessel has crew aboard", s.cinematicCameraCrewed);
             s.cinematicCameraDistance = Slider("Camera distance (cloud sizes)", s.cinematicCameraDistance, 1.5f, 10f, "0.0");
             s.cinematicCameraOrbitPeriod = Slider("Camera orbit period (s)", s.cinematicCameraOrbitPeriod, 20f, 900f, "0");
             s.cinematicSlowMo = GUILayout.Toggle(s.cinematicSlowMo, "Slow motion at the flash (effects only)");

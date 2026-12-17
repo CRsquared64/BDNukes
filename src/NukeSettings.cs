@@ -289,6 +289,7 @@ namespace BDNukes
         }
         // ---- end high-altitude effects ----
         // ---- player tools: range overlay, cinematic camera, replay ----
+        public bool cinematicCameraCrewed = false;   // also take the camera when the active vessel has crew aboard (off: a manned vehicle keeps its own camera)
         public bool cinematicCamera = true;          // the camera eases out to frame and orbit nearby detonations (Alt+F6 toggles)
         public float cinematicCameraDistance = 3.5f; // camera distance in cloud sizes (the larger of cap radius and half the cloud height)
         public bool cinematicSlowMo = true;          // the effects clock runs slow for the first seconds of a blast the cinematic camera frames (physics and warp untouched)
@@ -309,6 +310,7 @@ namespace BDNukes
         void ReadPlayerTools(ConfigNode n)
         {
             n.TryGetValue("cinematicCamera", ref cinematicCamera);
+            n.TryGetValue("cinematicCameraCrewed", ref cinematicCameraCrewed);
             n.TryGetValue("cinematicCameraDistance", ref cinematicCameraDistance);
             n.TryGetValue("cinematicCameraOrbitPeriod", ref cinematicCameraOrbitPeriod);
             n.TryGetValue("cinematicSlowMo", ref cinematicSlowMo);
@@ -330,6 +332,7 @@ namespace BDNukes
         void SavePlayerTools(ConfigNode n)
         {
             n.AddValue("cinematicCamera", B(cinematicCamera));
+            n.AddValue("cinematicCameraCrewed", B(cinematicCameraCrewed));
             n.AddValue("cinematicCameraDistance", F(cinematicCameraDistance));
             n.AddValue("cinematicCameraOrbitPeriod", F(cinematicCameraOrbitPeriod));
             n.AddValue("cinematicSlowMo", B(cinematicSlowMo));

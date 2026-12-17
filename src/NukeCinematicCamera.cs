@@ -136,6 +136,7 @@ namespace BDNukes
             var fc = FlightCamera.fetch;
             var v = FlightGlobals.ActiveVessel;
             if (fc == null || v == null || !CameraIsFlight() || c.Body != v.mainBody) return;
+            if (!s.cinematicCameraCrewed && (v.isEVA || v.GetCrewCount() > 0)) return;      // a manned vehicle keeps its own camera (#7)
             float size = c.CameraFrameSize;
             float range = Mathf.Max(s.cinematicCameraRange, 25f * size);
             if ((c.BurstWorld - v.CoM).magnitude > range) return;
