@@ -468,7 +468,7 @@ namespace BDNukes
                 {
                     float fa = Mathf.Clamp01(1f - (float)tb / 18f), ft = (float)tb;
                     float rad = moonRs * (1.1f + 2.4f * (1f - Mathf.Exp(-ft / 5f)));
-                    GlowQuad(fc, rad * 2.2f, Color.Lerp(new Color(1f, 0.45f, 0.15f), new Color(1f, 0.95f, 0.8f), fa * fa) * new Color(1f, 1f, 1f, fa * 0.9f), right, up);
+                    GlowQuad(fc, rad * 1.6f, Color.Lerp(new Color(1f, 0.45f, 0.15f), new Color(1f, 0.9f, 0.7f), fa * fa) * new Color(1f, 1f, 1f, fa * 0.5f), right, up);   // not so bright that it hides the chunks inside it
                     float sa = Mathf.Clamp01(1f - ft / 30f);
                     GlowQuad(fc, moonRs * (1.5f + 10f * (1f - Mathf.Exp(-ft / 14f))), new Color(1f, 0.7f, 0.4f, 0.25f * sa), right, up);
                     for (int c = 0; c < Chunks; c++)       // a flash where each chunk breaks up

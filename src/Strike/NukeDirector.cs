@@ -285,8 +285,8 @@ namespace BDNukes
             if (up.sqrMagnitude < 0.5f) up = Vector3.up;
             Vector3 sunS = ScaledSpace.LocalToScaledSpace(Planetarium.fetch.Sun.position);
             Vector3 lat = Vector3.ProjectOnPlane((sunS - m1).normalized, dd).normalized;
-            float back = Mathf.Lerp(R * 3f, R * 6.5f, ss);
-            Vector3 pos = tip - dd * back + up * R * 0.6f + lat * R * Mathf.Lerp(2.2f, 5.5f, ss);
+            float back = Mathf.Lerp(R * 5f, R * 11f, ss);
+            Vector3 pos = tip - dd * back + up * R * 0.6f + lat * R * Mathf.Lerp(3.5f, 8f, ss);
             Vector3 look = Vector3.Lerp(tip + dd * R * 6f, m1, Mathf.SmoothStep(0.55f, 1f, s));
             cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look - pos, up));
         }

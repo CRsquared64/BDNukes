@@ -382,7 +382,7 @@ Func<float,float,float> L=(a,c)=>Mathf.Lerp(a,c,Mathf.SmoothStep(0f,1f,cu));
 int utFrom=345;
 IEnumerator Seg(int n,Action each,int warm=0){for(int w=0;w<warm;w++){cu=0f;hideLines();each();yield return null;}for(int i=0;i<n;i++){cu=n>1?(float)i/(n-1):1f;
  if(fr==20){object[] lau={tgtT,null};yfT.SetValue(gunT,1e9f);weaponT.GetMethod("Launch").Invoke(gunT,lau);Log("Launch: "+lau[1]);}
- if(fr>=utFrom){double rate=fr<620?4.0:fr<740?Mathf.Lerp(4f,110000f,Mathf.Pow((fr-620)/120f,2f)):Mathf.Lerp(110000f,250000f,(fr-740)/160f);Planetarium.SetUniversalTime(Planetarium.GetUniversalTime()+(rate-1.0)/30.0);}
+ if(fr>=utFrom){double rate=fr<640?4.0:fr<710?Mathf.Lerp(4f,150000f,Mathf.Pow((fr-640)/70f,2f)):Mathf.Lerp(150000f,420000f,(fr-710)/110f);Planetarium.SetUniversalTime(Planetarium.GetUniversalTime()+(rate-1.0)/30.0);}
  hideLines();each();if(fr%30==0){try{var sc=ScaledCamera.Instance.cam;var vp=sc.WorldToViewportPoint(ScaledSpace.LocalToScaledSpace(mun.position));Log("  f"+fr+" mun viewport="+vp.x.ToString("F2")+","+vp.y.ToString("F2")+" z="+(vp.z>0?"front":"behind")+" fov="+sc.fieldOfView.ToString("F1"));}catch{}}yield return new WaitForEndOfFrame();var tx=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(dir+"trailer/f"+fr.ToString("D4")+".jpg",tx.EncodeToJPG(93));Destroy(tx);fr++;}}
 // A: the station, charging (lit side)
 cineFn=()=>{var up=UpV();var c=(Vector3)v.GetWorldPos3D();var sd=((Vector3)(Planetarium.fetch.Sun.position-(Vector3d)c)).normalized;var side=Vector3.Cross(up,sd).normalized;float a=L(-1.0f,1.0f);var pos=c+(sd*Mathf.Cos(a)+side*Mathf.Sin(a))*L(46f,30f)+up*L(8f,18f);SetCam(pos,Quaternion.LookRotation(c-pos+up*2f,up));};
@@ -396,7 +396,7 @@ Vector3 muzzle0=(Vector3)mzT.position;Vector3d muzzleW=(Vector3d)muzzle0;int bea
 Func<Vector3> SC=()=>ScaledSpace.LocalToScaledSpace(mun.position);
 mapCam=()=>{Vector3 m0=ScaledSpace.LocalToScaledSpace(muzzleW+ (v.GetWorldPos3D()-muzzleW)*0.0);Vector3 m1=SC();Vector3 dd=(m1-m0).normalized;float dist=(m1-m0).magnitude;float sTip=Mathf.Clamp01((fr-beamStart)/180f);
  Vector3 tip=m0+dd*dist*sTip;Vector3 up=Vector3.Cross(Vector3.Cross(dd,Vector3.up).normalized,dd).normalized;if(up.sqrMagnitude<0.5f)up=Vector3.up;Vector3 side=Vector3.Cross(up,dd).normalized;
- Vector3 sunS=ScaledSpace.LocalToScaledSpace(Planetarium.fetch.Sun.position);Vector3 sdir=(sunS-m1).normalized;Vector3 lat=Vector3.ProjectOnPlane(sdir,dd).normalized;float back=Mathf.Lerp(R*3.0f,R*6.5f,Mathf.SmoothStep(0f,1f,sTip));Vector3 pos=tip-dd*back+up*R*0.6f+lat*R*Mathf.Lerp(2.2f,5.5f,Mathf.SmoothStep(0f,1f,sTip));
+ Vector3 sunS=ScaledSpace.LocalToScaledSpace(Planetarium.fetch.Sun.position);Vector3 sdir=(sunS-m1).normalized;Vector3 lat=Vector3.ProjectOnPlane(sdir,dd).normalized;float back=Mathf.Lerp(R*5.0f,R*11f,Mathf.SmoothStep(0f,1f,sTip));Vector3 pos=tip-dd*back+up*R*0.6f+lat*R*Mathf.Lerp(3.5f,8f,Mathf.SmoothStep(0f,1f,sTip));
  Vector3 look=sTip<1f?Vector3.Lerp(tip+dd*R*6f,SC(),Mathf.SmoothStep(0.55f,1f,sTip)):SC();var f=followMun();if(f.HasValue&&fr>beamStart+190)look=f.Value;
  return new KeyValuePair<Vector3,Quaternion>(pos,Quaternion.LookRotation(look-pos,up));};
 yield return Seg(300,()=>{},4);
@@ -407,12 +407,10 @@ cineFn=()=>{var up=UpV();var m=(Vector3)mzT.position;var d=Dir();var side=Vector
  float fov=L(11f,6f);FlightCamera.fetch.mainCamera.fieldOfView=fov;if(ScaledCamera.Instance!=null)ScaledCamera.Instance.cam.fieldOfView=fov;
  SetCam(pos,Quaternion.LookRotation(lookDir,up));};
 yield return Seg(130,()=>{},6);
-// F: pull out to Kerbin, the debris spreading
+// the ring (the map camera, Kerbin in the middle)
 cineFn=null;FlightCamera.fetch.mainCamera.fieldOfView=60f;if(ScaledCamera.Instance!=null)ScaledCamera.Instance.cam.fieldOfView=60f;
 MapView.EnterMapView();yield return null;try{PlanetariumCamera.Camera.cullingMask=1<<10;}catch{}pcT.SetTarget(kerb.MapObject);
-yield return Seg(120,()=>{pcT.SetDistance(Mathf.Clamp(L(sma*1.0f,sma*2.6f),pcT.minDistance,pcT.maxDistance));pcT.camHdg=L(0.4f,1.2f);pcT.camPitch=L(0.5f,0.3f);},40);
-// G: the ring
-yield return Seg(150,()=>{pcT.SetDistance(Mathf.Clamp(L(sma*2.6f,sma*1.5f),pcT.minDistance,pcT.maxDistance));pcT.camHdg=L(1.2f,2.2f);pcT.camPitch=L(0.3f,0.16f);});
+yield return Seg(150,()=>{pcT.SetDistance(Mathf.Clamp(L(sma*2.2f,sma*1.5f),pcT.minDistance,pcT.maxDistance));pcT.camHdg=L(0.8f,2.2f);pcT.camPitch=L(0.3f,0.16f);},40);
 Time.captureFramerate=0;Log("TRAILER frames="+fr);Log("DONE");yield break;}
 Log("unknown stage");
 }
