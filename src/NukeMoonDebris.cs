@@ -35,6 +35,7 @@ namespace BDNukes
             public double[] cSf;
             public Vector3[] cAxis;
             public Plate[] plates;
+            public float lastSplit;
             public Vector3 hit;
             public readonly List<Vector3[]> faults = new List<Vector3[]>();
             public int[] chunk;
@@ -131,10 +132,12 @@ namespace BDNukes
             f.cq = new Vector3d[Chunks]; f.cv = new Vector3d[Chunks]; f.cSize = new float[Chunks]; f.cTf = new float[Chunks]; f.cSf = new double[Chunks];
             f.cSpin = new float[Chunks]; f.cAxis = new Vector3[Chunks];
             int vertices = 0;
+            var cidx = new List<int>();
             for (int c = 0; c < Chunks; c++)
             {
                 Plate plate = f.plates[c];
-                vertices += plate.faces.Count * 3;
+                foreach (int index in plate.indices) cidx.Add(vertices + index);
+                vertices += plate.samples.Count;
                 foreach (var edge in plate.edges) if (!f.faults.Contains(edge)) f.faults.Add(edge);
                 Vector3d dir = plate.site;
                 f.cq[c] = dir * (0.69d * f.moonR);
@@ -143,6 +146,7 @@ namespace BDNukes
                 f.cSize[c] = (float)(f.moonR * (0.32d + 0.12d * rng.NextDouble()));
                 f.cTf[c] = (float)(6.5d + 17d * rng.NextDouble());
                 f.cSf[c] = Sim(f.cTf[c]);
+                f.lastSplit = Mathf.Max(f.lastSplit, f.cTf[c]);
                 f.cSpin[c] = (float)(2d + 5d * rng.NextDouble());
                 f.cAxis[c] = (Vector3)RandUnit(rng);
             }
@@ -260,7 +264,6 @@ namespace BDNukes
                 f.meshes[m].bounds = new Bounds(Vector3.zero, Vector3.one * 1e8f);
             }
             f.chunkV = new Vector3[vertices]; f.chunkC = new Color32[vertices];
-            var cidx = new int[vertices]; for (int k = 0; k < cidx.Length; k++) cidx[k] = k;
             f.chunkMesh = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             f.chunkMesh.MarkDynamic();
             f.chunkMesh.vertices = f.chunkV; f.chunkMesh.colors32 = f.chunkC; f.chunkMesh.SetIndices(cidx, MeshTopology.Triangles, 0);
@@ -476,7 +479,7 @@ namespace BDNukes
                 if (compressed)
                 {
                     float ft = (float)tb;
-                    Rupture(fc, moonRs, cam, ft);
+                    Rupture(fc, frame * f.hit, moonRs, cam, ft);
                     Ejecta(f, fc, frame, moonRs, cam, ft);
                     DrawPlates(f, fc, frame, moonRs, L, cam, ft, S);
                     for (int c = 0; c < Chunks; c++)       // a flash where each chunk breaks up

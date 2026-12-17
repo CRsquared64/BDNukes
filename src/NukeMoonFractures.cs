@@ -8,29 +8,22 @@ namespace BDNukes
     {
         // All geometry here is in moon radii. Both owners of an edge use the very
         // same displaced samples, including the light drawn on the intact moon.
-        const int EdgeSteps = 16, CrustSteps = 5;
+        const int EdgeSteps = 16, WallSteps = 14;
         const float CrackWidth = 0.019f, SurfaceLift = 1.025f;
-        const float ShockSeconds = 2.4f, FlashSeconds = 0.38f;
+        const float ShockSeconds = 2.4f, FlashSeconds = 0.24f;
 
         sealed class Plate
         {
             public Vector3 site;
-            public readonly List<Face> faces = new List<Face>();
+            public readonly List<Sample> samples = new List<Sample>();
+            public readonly List<int> indices = new List<int>();
             public readonly List<Vector3[]> edges = new List<Vector3[]>();
         }
 
-        struct Face
+        struct Sample
         {
-            public Vector3 a, b, c, normal;
-            public float shade;
-            public bool wall;
-
-            public Face(Vector3 a, Vector3 b, Vector3 c, bool wall, float shade)
-            {
-                this.a = a; this.b = b; this.c = c;
-                this.wall = wall; this.shade = shade;
-                normal = wall ? Vector3.Cross(b - a, c - a).normalized : (a + b + c).normalized;
-            }
+            public Vector3 point;
+            public float albedo, melt;
         }
 
         // Spherical Voronoi vertices are outward normals of the convex hull
@@ -84,30 +77,86 @@ namespace BDNukes
             Vector3 start = ends[i, j];
             if (start.sqrMagnitude < 0.5f) { ends[i, j] = n; return; }
             Vector3[] edge = Fault(start, n, rng);
-            AddEdge(plates[i], edge, rng);
-            AddEdge(plates[j], edge, rng);
+            AddEdge(plates[i], edge);
+            AddEdge(plates[j], edge);
+            // Keep the fault paths of existing seeds. The old mesh consumed
+            // six random shades per segment for each of the two owners.
+            for (int k = 0; k < 12 * EdgeSteps; k++) rng.NextDouble();
         }
 
-        static void AddEdge(Plate plate, Vector3[] edge, System.Random rng)
+        // Sample material in the unbroken moon's coordinates. Adjacent
+        // triangles share a continuous vein, even across a three-way joint.
+        static float Stone(Vector3 p, float frequency)
+        {
+            p *= frequency;
+            return Mathf.PerlinNoise(83f + p.x + 0.63f * p.z, 43f + p.y - 0.78f * p.z)
+                 + Mathf.PerlinNoise(37f + p.z - 0.54f * p.y, 91f + p.x + 0.87f * p.y) - 1f;
+        }
+
+        static Sample Slab(Vector3 dir, float depth)
+        {
+            float broad = Stone(dir, 5f);
+            if (depth == 0f)
+            {
+                float grain = Stone(dir, 27f);
+                return new Sample { point = dir, albedo = Mathf.Clamp(0.74f + 0.36f * broad + 0.5f * grain, 0.36f, 1.04f) };
+            }
+            // A rumpled inner shell closes the base. Deflect the section
+            // between the two skins, leaving the shared fault lip exact.
+            Vector3 p = dir * (1f - depth * (0.38f + 0.17f * broad + 0.075f * Stone(dir, 14f)));
+            float grainRock = Stone(p, 19f);
+            Vector3 offset = new Vector3(grainRock, Stone(p, 11f), Stone(p, 7f));
+            p += offset * (0.10f * depth * (1f - depth));
+            float vein = Mathf.Abs(Stone(p, 8f) + 0.38f * grainRock);
+            float melt = Mathf.Clamp01(1.13f - 2.9f * vein + 0.28f * broad);
+            return new Sample { point = p, albedo = 0.26f + 0.18f * grainRock, melt = 0.13f + 0.87f * melt };
+        }
+
+        static void Triangle(Plate plate, int a, int b, int c)
+        {
+            plate.indices.Add(a); plate.indices.Add(b); plate.indices.Add(c);
+        }
+
+        // Triangular grids on both skins. The last row follows every bend
+        // of the fault. Short, roughly isotropic cells replace long spokes.
+        static void Skin(Plate plate, Vector3[] edge, float depth)
+        {
+            for (int row = 0; row <= EdgeSteps; row++)
+            {
+                float t = row / (float)EdgeSteps;
+                for (int col = 0; col <= row; col++)
+                {
+                    float u = row == 0 ? 0f : col / (float)row;
+                    Vector3 span = Vector3.Lerp(edge[0], edge[EdgeSteps], u);
+                    float x = u * EdgeSteps;
+                    int j = Math.Min((int)x, EdgeSteps - 1);
+                    Vector3 lip = Vector3.Lerp(edge[j], edge[j + 1], x - j);
+                    Vector3 dir = row == EdgeSteps ? edge[col] :
+                        Vector3.Lerp(plate.site, Vector3.Lerp(span, lip, t * t), t).normalized;
+                    int k = plate.samples.Count;
+                    plate.samples.Add(Slab(dir, depth));
+                    if (col > 0) Triangle(plate, k - 1, k, k - row - 1);
+                    if (col > 0 && col < row) Triangle(plate, k, k - row, k - row - 1);
+                }
+            }
+        }
+
+        static void AddEdge(Plate plate, Vector3[] edge)
         {
             plate.edges.Add(edge);
-            Vector3 apex = plate.site * 0.22f;
-            for (int j = 1; j < edge.Length; j++)
+            Skin(plate, edge, 0f);
+            Skin(plate, edge, 1f);
+            int stride = EdgeSteps + 1;
+            for (int row = 0; row <= WallSteps; row++)
+            for (int j = 0; j <= EdgeSteps; j++)
             {
-                Vector3 a = edge[j - 1], b = edge[j];
-                // A torn cross section, tapering into the core. The outer shell
-                // stays curved, with the same radius right up to the fault.
-                plate.faces.Add(new Face(a, b, apex, true, 0.55f + 0.45f * (float)rng.NextDouble()));
-                Vector3 l = plate.site, r = l;
-                for (int s = 1; s <= CrustSteps; s++)
-                {
-                    float t = s / (float)CrustSteps;
-                    Vector3 u = Vector3.Lerp(plate.site, a, t).normalized, v = Vector3.Lerp(plate.site, b, t).normalized;
-                    float shade = 0.72f + 0.28f * (float)rng.NextDouble();
-                    plate.faces.Add(new Face(l, u, v, false, shade));
-                    if (s > 1) plate.faces.Add(new Face(l, v, r, false, shade * 0.97f));
-                    l = u; r = v;
-                }
+                int k = plate.samples.Count;
+                var sample = Slab(edge[j], row / (float)WallSteps);
+                if (row == 0) { sample.melt = 0.72f; sample.albedo = 0.22f; }
+                plate.samples.Add(sample);
+                if (row == 0 || j == 0) continue;
+                Triangle(plate, k - stride - 1, k - stride, k);
+                Triangle(plate, k - stride - 1, k, k - 1);
             }
         }
 
@@ -155,21 +204,21 @@ namespace BDNukes
             GlowQuad(spot, radius * (0.16f + 0.28f * pulse), new Color(1f, 0.96f, 0.85f, 1f), cam.transform.right, cam.transform.up);
         }
 
-        static void Rupture(Vector3 centre, float radius, Camera cam, float t)
+        static void Rupture(Vector3 centre, Vector3 hit, float radius, Camera cam, float t)
         {
             Vector3 eye = cam.transform.position, toward = eye - centre;
             float dist = toward.magnitude;
             if (dist < radius) return;
             Vector3 right = Vector3.Cross(cam.transform.up, toward.normalized).normalized;
             Vector3 up = Vector3.Cross(toward.normalized, right);
-            // Put the flash on the near face so the opaque crust cannot bury it.
+            // Keep the white pulse on the scar. A faint, wider bounce
+            // leaves the night side and the branching faults readable.
             float flash = Mathf.Clamp01(1f - t / FlashSeconds);
-            if (flash > 0f)
+            Vector3 spot = centre + hit * (SurfaceLift * radius);
+            if (flash > 0f && Vector3.Dot(hit, eye - spot) > 0f)
             {
-                Vector3 near = centre + toward.normalized * (1.08f * radius);
-                float size = radius * 3.8f * Mathf.Max(0f, 1f - 1.08f * radius / dist);
-                GlowQuad(near, size, new Color(1f, 0.97f, 0.89f, flash * flash), right, up);
-                GlowQuad(near, size * 0.8f, new Color(1f, 0.91f, 0.78f, flash * flash), right, up);
+                GlowQuad(spot, radius * 0.46f, new Color(1f, 0.95f, 0.81f, flash), right, up);
+                GlowQuad(spot, radius * 1.32f, new Color(1f, 0.58f, 0.29f, 0.42f * flash), right, up);
             }
             float core = Mathf.Exp(-t / 3.2f);
             GlowQuad(centre, radius * 1.65f, new Color(1f, 0.45f, 0.12f, core), right, up);
@@ -211,38 +260,44 @@ namespace BDNukes
         static void DrawPlates(Field f, Vector3 centre, Quaternion frame, float radius, Vector3 light,
                                Camera cam, float t, double drift)
         {
+            if (t >= f.lastSplit) return;
             int vi = 0;
-            float hot = Mathf.Exp(-t / 5.5f);
+            float hot = Mathf.Exp(-t / 7.8f);
             for (int i = 0; i < Chunks; i++)
             {
-                if (t >= f.cTf[i]) continue;
                 var plate = f.plates[i];
+                if (t >= f.cTf[i])
+                {
+                    // Keep the shared index buffer valid after a secondary split.
+                    Array.Clear(f.chunkV, vi, plate.samples.Count);
+                    vi += plate.samples.Count;
+                    continue;
+                }
                 Quaternion q = frame * Quaternion.AngleAxis(f.cSpin[i] * t, f.cAxis[i]);
                 Vector3 pivot = (Vector3)(f.cq[i] / f.moonR);
                 Vector3 origin = centre + (frame * (pivot + (Vector3)(f.cv[i] * (drift / f.moonR))) - q * pivot) * radius;
-                foreach (var face in plate.faces)
+                Vector3 sun = Quaternion.Inverse(q) * light;
+                foreach (var sample in plate.samples)
                 {
-                    float lambert = Vector3.Dot(q * face.normal, light);
-                    float k = face.shade * (face.wall ? 0.11f + 0.32f * Mathf.Abs(lambert) : 0.24f + 0.86f * Mathf.Max(0f, lambert));
-                    Color rock = f.baseColor * k; rock.a = 1f;
-                    int start = vi;
-                    f.chunkV[vi++] = origin + q * face.a * radius;
-                    f.chunkV[vi++] = origin + q * face.b * radius;
-                    f.chunkV[vi++] = origin + q * face.c * radius;
-                    if (face.wall)
+                    float lit = Mathf.Max(0f, Vector3.Dot(sample.point, sun));
+                    Color rock = f.baseColor * (sample.albedo * (0.19f + 0.81f * lit));
+                    if (sample.melt > 0f)
                     {
-                        float h = hot * face.shade;
-                        f.chunkC[start] = f.chunkC[start + 1] = rock + new Color(1f, 0.21f, 0.04f) * h;
-                        f.chunkC[start + 2] = rock + new Color(1.7f, 0.95f, 0.36f) * h;
+                        // Dark slag, dull red fissures and small yellow-hot pools.
+                        float h = hot * sample.melt;
+                        rock.r += 1.48f * h;
+                        rock.g += 0.8f * h * h;
+                        rock.b += 0.31f * h * h * h;
                     }
-                    else f.chunkC[start] = f.chunkC[start + 1] = f.chunkC[start + 2] = rock;
+                    rock.a = 1f;
+                    f.chunkV[vi] = origin + q * sample.point * radius;
+                    f.chunkC[vi++] = rock;
                 }
                 if (t < 3f)
                     foreach (var edge in plate.edges)
                         Seam(edge, origin, q, radius * 1.005f, cam.transform.position, Vector3.zero, 2f, 0.7f * (1f - t / 3f), CrackWidth);
             }
-            if (vi == 0) return;
-            Array.Clear(f.chunkV, vi, f.chunkV.Length - vi);
+
             f.chunkMesh.vertices = f.chunkV; f.chunkMesh.colors32 = f.chunkC;
             f.chunkMesh.bounds = new Bounds(centre, Vector3.one * (radius * 20f));
             Graphics.DrawMesh(f.chunkMesh, Matrix4x4.identity, solid, 10, cam, 0, null, false, false);
