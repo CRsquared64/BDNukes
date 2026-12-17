@@ -52,11 +52,52 @@ for (int i = 0; i <= 90; i++)
         throw new Exception("Unexpected classic radius at " + kt);
     if (kt <= 1e5f && (weight != 0f || NukeExtreme.Shadow(weight, 0f) != 1f))
         throw new Exception("Ordinary burst affected at " + kt);
-    if (kt >= 1e6f && (1.69f * radius >= 97200f || NukeExtreme.Shadow(weight, 30f) != 0f))
+    // Worst shallow-water spray at the five-second close shot. Mirror the
+    // water head, then include the classic box padding from NukeVolumeShader.Bounds.
+    float tau = .9f + .12f * MathF.Sqrt(7.5f * radius);
+    float head = 1.3f * radius * (2f - .5f * MathF.Exp(-5f / (1.2f * tau)));
+    float halfWidth = (.32708f + .5852f + .45f) * 1.15f * head;
+    if (kt >= 1e6f && (halfWidth >= 97200f || NukeExtreme.Shadow(weight, 30f) != 0f))
         throw new Exception("Planet-scale spray or flat shadow at " + kt);
     lastRadius = radius;
 }
 Console.WriteLine("PASS classic cloud scale and shadow through 1 Tt");
+
+// First time each envelope reaches its maximum on the normal-speed timeline.
+static float Peak(Func<float, float> curve)
+{
+    float best = -1f, first = -1f;
+    for (int i = 0; i <= 1200; i++)
+    {
+        float seconds = i / 10f;
+        float value = curve(seconds);
+        if (!float.IsFinite(value) || value < 0 || value > 1) throw new Exception("Invalid effect weight");
+        if (value > best) { best = value; first = seconds; }
+    }
+    return first;
+}
+
+foreach (float kt in new[] { 1e6f, 1e7f, 1e8f, 1e9f })
+{
+    float k = NukeExtreme.Weight(kt);
+    float exposure = Peak(t => NukeExtreme.Exposure(k, t));
+    float front = Peak(t => NukeExtreme.Front(k, t));
+    float dust = Peak(t => NukeExtreme.Dust(k, t));
+    float aftermath = Peak(t => NukeExtreme.Aftermath(k, t));
+    if (exposure != 0f || front != 2.5f || dust != 5f || aftermath != 60f ||
+        NukeExtreme.Exposure(k, 1.6f) != 0f || NukeExtreme.Front(k, 10f) != 0f ||
+        NukeExtreme.Dust(k, 1f) != 0f || NukeExtreme.Aftermath(k, 25f) != 0f)
+        throw new Exception("Overlapping extreme effects at " + kt);
+    float r = NukeExtreme.Radius(70f * MathF.Pow(kt, .4f), 600000f, k);
+    if (NukeExtreme.ShockRadius(r, 420f, 0f, k) != 0f ||
+        NukeExtreme.ShockRadius(r, 420f, 3f, k) != r + 1260f ||
+        NukeExtreme.ShockRadius(r, 420f, 5f, k) >= 97200f)
+        throw new Exception("Unexpected front arrival at " + kt);
+    Console.WriteLine($"PASS {kt} kt peak seconds (exposure {exposure}, front {front}, dust {dust}, aftermath {aftermath})");
+}
+if (NukeExtreme.Exposure(0, 5) != 1 || NukeExtreme.Front(0, 60) != 1 || NukeExtreme.Dust(0, 0) != 1 ||
+    NukeExtreme.Aftermath(0, 0) != 1 || NukeExtreme.ShockRadius(100, 420, 1, 0) != 520)
+    throw new Exception("Ordinary timeline changed");
 
 static void ChangeFields(object settings)
 {

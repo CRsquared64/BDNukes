@@ -42,7 +42,7 @@ namespace BDNukes
             arrivalScale = 1f + Mathf.Min(4f, agl / 85f);
             arrivalStrength = strength;
             arrivalTime = t;
-            NukeFXManager.AddDustVeil(.42f * strength * (1f - SS(15f, 180f, agl)), Color.Lerp(DustDark, DustLight, .5f));
+            NukeFXManager.AddDustVeil(.42f * (1f - extreme) * strength * (1f - SS(15f, 180f, agl)), Color.Lerp(DustDark, DustLight, .5f));
         }
 
         void UpdateArrival()

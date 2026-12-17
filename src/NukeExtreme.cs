@@ -22,8 +22,25 @@ namespace BDNukes
             if (weight <= 0f || radius <= knee) return radius;
             float extra = radius - knee;
             float bounded = knee + extra * (limit - knee) / (extra + limit - knee);
-            return radius + weight * (bounded - radius);
+            return weight >= 1f ? bounded : radius + weight * (bounded - radius);
         }
+
+        // Exposure follows real time (including cinematic slow motion), the
+        // moving front and dust use the effects clock, rain uses elapsed UT.
+        public static float Exposure(float weight, float seconds) =>
+            1f - weight * Smooth(.3f, 1.6f, seconds);
+
+        public static float Front(float weight, float age) =>
+            1f - weight + weight * Smooth(.8f, 2.5f, age) * (1f - Smooth(3f, 9f, age));
+
+        public static float Dust(float weight, float age) =>
+            1f - weight + weight * Smooth(1.5f, 5f, age) * (1f - .8f * Smooth(15f, 60f, age));
+
+        public static float Aftermath(float weight, float age) =>
+            1f - weight + weight * Smooth(25f, 60f, age);
+
+        public static float ShockRadius(float radius, float speed, float age, float weight) =>
+            radius * (1f - weight + weight * Smooth(.8f, 3f, age)) + speed * Math.Max(0f, age);
 
         // A flat shadow receiver with a 200 m allowance below the tangent plane
         // already loses the sea at sqrt(2 * 600000 * 200) = 15.5 km on Kerbin.
