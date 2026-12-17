@@ -122,6 +122,57 @@ Nuke(la,lo2,40,5000f,3000f);
 foreach(var t in new[]{3f,8f,20f,40f}){yield return new WaitForSecondsRealtime(t);Snap("161-ring-t"+t);}
 yield return Warp(1800);yield return new WaitForSecondsRealtime(2);Snap("162-ring-warp300");
 yield return Warp(1200);yield return new WaitForSecondsRealtime(2);Snap("163-ring-warp1200");yield return Warp(600);yield return new WaitForSecondsRealtime(2);Snap("164-ring-warp3600");foreach(var r in Records){var T=r.GetType();Log("  rec "+string.Join(" ",new[]{"kind","ut","endUT","W"}.Select(n=>n+"="+(T.GetField(n)!=null?T.GetField(n).GetValue(r):"?")).ToArray())+" now="+Planetarium.GetUniversalTime().ToString("F0"));}Log("DONE");yield break;}
+if(stage=="CV"){ // cloud style comparison. cv.txt: "mode;styles;kt kt;env[;adapt]"  mode perf|snap, styles "0 1", env land|air|sea
+SetOpt("chosen",true);SetOpt("enabled",true);
+var NSc=T("NukeSettings");var cc=NSc.GetProperty("Current",SF)!=null?NSc.GetProperty("Current",SF).GetValue(null,null):NSc.GetField("Current",SF).GetValue(null);var ctt=cc.GetType();
+ctt.GetField("blastAlert").SetValue(cc,false);ctt.GetField("cinematicSlowMo").SetValue(cc,false);
+string[] cvp=File.ReadAllText(dir+"wd.txt").Trim().Split(';');string cvMode=cvp[0];int[] cvStyles=Array.ConvertAll(cvp[1].Split(' '),int.Parse);float[] cvKts=Array.ConvertAll(cvp[2].Split(' '),float.Parse);string cvEnv=cvp.Length>3?cvp[3]:"land";bool cvAdapt=cvp.Length>4&&cvp[4]=="1";
+ctt.GetField("adaptivePerformance").SetValue(cc,cvAdapt);
+if(cvMode=="perf"){QualitySettings.vSyncCount=0;Application.targetFrameRate=-1;}
+var perfT=T("NukePerf");var perfOn=perfT.GetField("On",SF);var perfSkip=perfT.GetField("SkipCompositor",SF);
+Log("CV mode="+cvMode+" env="+cvEnv+" adapt="+cvAdapt+" res="+ctt.GetField("volumetricResolution").GetValue(cc)+" steps="+ctt.GetField("volumetricSteps").GetValue(cc)+" screen="+Screen.width+"x"+Screen.height);
+b=v.mainBody;double bla=cvEnv=="sea"?-6.5:v.latitude,blo=cvEnv=="sea"?-129.7:v.longitude;
+for(int k=0;k<40;k++){var up0=((Vector3)b.GetWorldSurfacePosition(bla,blo,0)-(Vector3)b.position).normalized;var sd0=((Vector3)(Planetarium.fetch.Sun.position-b.position)).normalized;if(Vector3.Dot(up0,sd0)>0.5f)break;yield return Warp(900);}
+foreach(float kt in cvKts)foreach(int style in cvStyles){
+ Wipe();ctt.GetField("cloudStyle").SetValue(cc,style);yield return new WaitForSecondsRealtime(2f);
+ float R=70f*Mathf.Pow(kt,0.4f);float H=Mathf.Min(4500f*Mathf.Pow(kt,0.25f)+1500f,90000f);float dist=Mathf.Max(1500f,H*Mathf.Lerp(1f,2.4f,Mathf.Clamp01((Mathf.Log10(kt)-2f)/2.7f)));
+ double la=bla,lo=blo+OffLon(bla,dist);
+ camFree=false;filming=true;tgt=b.GetWorldSurfacePosition(la,lo,cvEnv=="sea"?0:b.TerrainAltitude(la,lo,true));float cu=4f+0.9f*dist*dist/(2f*(float)b.Radius);float lk=0.5f*H-cu*0.5f;camUp=cu;look=lk;
+ float hh=cvEnv=="land"?3f:cvEnv=="air"?Mathf.Max(800f,2.2f*R):-Mathf.Min(0.5f*R,300f);
+ if(cvMode=="perf"){
+  // baseline: nothing going off
+  yield return null;float bs=0;int bn=0;float bt=Time.realtimeSinceStartup;while(Time.realtimeSinceStartup-bt<4f){bs+=Time.unscaledDeltaTime;bn++;yield return null;}
+  Log("PERF style="+style+" kt="+kt+" baseline avg="+(1000f*bs/Mathf.Max(1,bn)).ToString("F2")+"ms");
+  perfT.GetMethod("Reset",SF).Invoke(null,null);perfOn.SetValue(null,true);perfSkip.SetValue(null,false);
+  int gc0=GC.CollectionCount(0);long mem0=UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong();
+  Nuke(la,lo,hh,kt,3000f,cvEnv=="sea");float t0=Time.realtimeSinceStartup;
+  float[] edges={5f,15f,28f,33f,38f,43f,48f,53f,60f};string[] names={"0-5s","5-15s","15-28s","28-33s(SKIP-ALL-CLOUD-PASSES)","33-38s(no shadow)","38-43s(no fireLight)","43-48s(no shockShell)","48-53s(cloud march only)","53-60s"};
+  var fN=perfT.GetField("NoShadow",SF);var fF=perfT.GetField("NoFireLight",SF);var fK=perfT.GetField("NoShock",SF);
+  int seg=0;double sum=0,sumsq=0;int cnt=0;float worst=0;var all=new List<float>();int hitch=0;
+  while(seg<edges.Length){float el=Time.realtimeSinceStartup-t0;
+   perfSkip.SetValue(null,seg==3);fN.SetValue(null,seg==4||seg==7);fF.SetValue(null,seg==5||seg==7);fK.SetValue(null,seg==6||seg==7);
+   float dt=Time.unscaledDeltaTime;sum+=dt;cnt++;if(dt>worst)worst=dt;all.Add(dt);if(dt>0.05f)hitch++;
+   if(el>=edges[seg]){all.Sort();float p95=all[Mathf.Min(all.Count-1,(int)(all.Count*0.95f))];
+    int ps=0;long parts=0;foreach(var p in FindObjectsOfType<ParticleSystem>()){if(!p.isPlaying)continue;ps++;parts+=p.particleCount;}
+    string ad="";try{ad=(string)T("NukeFXManager").GetMethod("AdaptiveStatus",SF).Invoke(null,null);}catch{}
+    Log("PERF style="+style+" kt="+kt+" "+names[seg]+" avg="+(1000.0*sum/cnt).ToString("F2")+"ms fps="+(cnt/sum).ToString("F1")+" p95="+(1000f*p95).ToString("F1")+" worst="+(1000f*worst).ToString("F1")+"ms hitches(>50ms)="+hitch+" frames="+cnt+" playingPS="+ps+" particles="+parts+" coverDiv="+(T("NukeVolumetric").GetField("coverDivisor",BindingFlags.Static|BindingFlags.NonPublic)?.GetValue(null))+" | "+ad);
+    sum=0;cnt=0;worst=0;all.Clear();hitch=0;seg++;}
+   yield return null;}
+  fN.SetValue(null,false);fF.SetValue(null,false);fK.SetValue(null,false);
+  perfSkip.SetValue(null,false);
+  Log("PERF style="+style+" kt="+kt+" GC0 collections="+(GC.CollectionCount(0)-gc0)+" mono growth="+((UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong()-mem0)/1024)+"KB");
+  Log("PERF style="+style+" kt="+kt+" CPU sections (60s):\n"+(string)perfT.GetMethod("Report",SF).Invoke(null,null));
+  perfOn.SetValue(null,false);
+ } else {
+  var angles=new List<(string n,float e,float nn,float u,float lk)>{("",-dist,0f,cu,lk),("close",-0.45f*dist,0f,cu*0.5f+25f,0.4f*H)};
+  Nuke(la,lo,hh,kt,3000f,cvEnv=="sea");float t0=Time.realtimeSinceStartup;var fxP=T("NukeFXManager").GetProperty("FxTime",SF);double fx0=(double)fxP.GetValue(null,null);
+  foreach(float ts in new[]{3f,10f,30f,90f}){while((double)fxP.GetValue(null,null)-fx0<ts)yield return null; // the effects clock (slow frames slow it), so both styles are shot at the same cloud age
+   Log("snap clock style="+style+" kt="+kt+" fx="+ts+" real="+(Time.realtimeSinceStartup-t0).ToString("F1"));
+   foreach(var an in angles){Free(la,lo,an.e,an.u,an.lk,an.nn);yield return null;yield return null;yield return new WaitForEndOfFrame();Snap("cv-"+cvEnv+"-"+kt.ToString("0.##")+"kt-s"+style+"-t"+ts.ToString("0")+(an.n==""?"":"-"+an.n));yield return null;}}
+  yield return new WaitForSecondsRealtime(1.5f);
+ }
+ Wipe();}
+Log("CVDONE");Log("DONE");yield break;}
 if(stage=="M"){ // every yield in every environment, one session. matrix.txt: "land air water;kt kt kt". A shot at the blast, +5, +30, +60, +90 s.
 SetOpt("chosen",true);SetOpt("enabled",true);
 {var NS=T("NukeSettings");var cur=NS.GetProperty("Current",SF)?.GetValue(null)??NS.GetField("Current",SF).GetValue(null);cur.GetType().GetField("blastAlert").SetValue(cur,false);cur.GetType().GetField("cinematicSlowMo").SetValue(cur,false);

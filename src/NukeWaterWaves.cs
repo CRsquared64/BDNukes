@@ -421,7 +421,9 @@ namespace BDNukes
         void OnEnable() { Camera.onPreCull += DrawFor; }
         void OnDisable() { Camera.onPreCull -= DrawFor; }
 
-        void Update()
+        void Update() { long pf = NukePerf.Begin(); UpdateCore(); NukePerf.End("WaterWaves.Update", pf); }
+
+        void UpdateCore()
         {
             if (body == null || !HighLogic.LoadedSceneIsFlight) { Destroy(gameObject); return; }
             if (!FlightGlobals.ready) return;

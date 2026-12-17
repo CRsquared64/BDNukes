@@ -15,6 +15,7 @@ public static class BDNukesBuild
 {
     const string NoisePath = "Assets/Noise/BDNukesBillows.asset";
     const string ShaderPath = "Assets/Shaders/BDNukesVolumetricCloud.shader";
+    const string ShaderPathV2 = "Assets/Shaders/BDNukesVolumetricCloudV2.shader";   // cloud style 2 (cloudStyle = 1 in the plugin)
     const string BundleName = "bdnukes-windows.shaders";
 
     static string RepoRoot => Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
@@ -162,7 +163,7 @@ public static class BDNukesBuild
         LoadShader();
         string outDir = Path.Combine(RepoRoot, "unity", "Build");
         Directory.CreateDirectory(outDir);
-        var names = new System.Collections.Generic.List<string> { ShaderPath, "Assets/Shaders/BDNukesCoverageHole.shader", "Assets/Shaders/BDNukesVolumeComposite.shader", "Assets/Shaders/BDNukesCloudShadow.shader", "Assets/Shaders/BDNukesShockDistortion.shader", "Assets/Shaders/BDNukesFireLight.shader", "Assets/Shaders/BDNukesPartDepth.shader", "Assets/Shaders/BDNukesWaterWave.shader", NoisePath };
+        var names = new System.Collections.Generic.List<string> { ShaderPath, "Assets/Shaders/BDNukesCoverageHole.shader", "Assets/Shaders/BDNukesVolumeComposite.shader", "Assets/Shaders/BDNukesCloudShadow.shader", "Assets/Shaders/BDNukesShockDistortion.shader", "Assets/Shaders/BDNukesFireLight.shader", "Assets/Shaders/BDNukesPartDepth.shader", "Assets/Shaders/BDNukesWaterWave.shader", ShaderPathV2, NoisePath };
         names.Add("Assets/Shaders/BDNukesPlume.shader");
         names.Add("Assets/Shaders/BDNukesBeam.shader");
         foreach (var f in Directory.GetFiles(Path.Combine(Application.dataPath, "sim"), "*", SearchOption.AllDirectories))
@@ -182,7 +183,7 @@ public static class BDNukesBuild
         LoadShader();
         string outDir = Path.Combine(RepoRoot, "unity", "Build");
         Directory.CreateDirectory(outDir);
-        var names = new System.Collections.Generic.List<string> { ShaderPath, "Assets/Shaders/BDNukesCoverageHole.shader", "Assets/Shaders/BDNukesVolumeComposite.shader", "Assets/Shaders/BDNukesCloudShadow.shader", "Assets/Shaders/BDNukesShockDistortion.shader", "Assets/Shaders/BDNukesFireLight.shader", "Assets/Shaders/BDNukesPartDepth.shader", "Assets/Shaders/BDNukesWaterWave.shader", NoisePath };
+        var names = new System.Collections.Generic.List<string> { ShaderPath, "Assets/Shaders/BDNukesCoverageHole.shader", "Assets/Shaders/BDNukesVolumeComposite.shader", "Assets/Shaders/BDNukesCloudShadow.shader", "Assets/Shaders/BDNukesShockDistortion.shader", "Assets/Shaders/BDNukesFireLight.shader", "Assets/Shaders/BDNukesPartDepth.shader", "Assets/Shaders/BDNukesWaterWave.shader", ShaderPathV2, NoisePath };
         names.Add("Assets/Shaders/BDNukesPlume.shader"); // ModuleNukePlume exhaust
         names.Add("Assets/Shaders/BDNukesBeam.shader");   // railgun beam (RailgunBeam)
         names.AddRange(BDNukesSimImport.ImportAll());
@@ -215,6 +216,8 @@ public static class BDNukesBuild
     }
 
     static NukeSimData simGround, simAir, simMushroom;
+    static bool v2;
+    static int TestSteps => int.TryParse(Environment.GetEnvironmentVariable("BDN_STEPS"), out var n) ? n : 96;
 
     static NukeSimData LoadSim(string variant)
     {
@@ -237,7 +240,14 @@ public static class BDNukesBuild
         Debug.Log("[BDNukesBuild] fireball sim: " + (simGround != null ? simGround.frames.Length + " frames" : "none"));
         var noise = EnsureNoise();
         var shader = LoadShader();
-        string outDir = Path.Combine(RepoRoot, "unity", "Build", "tests");
+        // BDN_V2=1: render the same timeline with the style-2 shader and state adjustments, into tests_v2
+        v2 = Environment.GetEnvironmentVariable("BDN_V2") == "1";
+        if (v2)
+        {
+            shader = AssetDatabase.LoadAssetAtPath<Shader>(ShaderPathV2);
+            if (shader == null || ShaderUtil.ShaderHasError(shader)) throw new Exception("V2 shader missing or has errors");
+        }
+        string outDir = Path.Combine(RepoRoot, "unity", "Build", v2 ? "tests_v2" : "tests");
         Directory.CreateDirectory(outDir);
         foreach (var f in Directory.GetFiles(outDir, "*.png")) File.Delete(f);
 
@@ -322,9 +332,66 @@ public static class BDNukesBuild
             new Shot { W = 1000f, t = 90f, sunVis = 1f, haze = 0.05f, cam = new Vector3(0f, 26000f, -9000f), lookFrac = 0.95f, fov = 45f },
         });
 
+        // style comparison matrix: yields down, times across (BDNUKES_TESTS=20)
+        {
+            var ws = new[] { 15f, 300f, 5000f, 50000f };
+            var ts = new[] { 4f, 15f, 45f, 120f };
+            var shots = new System.Collections.Generic.List<Shot>();
+            foreach (var w in ws)
+                foreach (var tt in ts)
+                    { float dist = 9000f * Mathf.Pow(w / 15f, 0.4f); shots.Add(new Shot { W = w, t = tt, sunVis = 1f, haze = 0.05f, cam = new Vector3(0f, 0.02f * dist, -dist), lookFrac = 0.45f, fov = 40f }); }
+            Sheet(shader, noise, Path.Combine(outDir, "20_matrix.png"), 4, shots.ToArray());
+        }
+
+        // the same matrix for a free air burst 2 km up (BDNUKES_TESTS=21)
+        {
+            var ws = new[] { 15f, 300f, 5000f, 50000f };
+            var ts = new[] { 4f, 15f, 45f, 120f };
+            var shots = new System.Collections.Generic.List<Shot>();
+            foreach (var w in ws)
+                foreach (var tt in ts)
+                    { float dist = 4200f * Mathf.Pow(w / 15f, 0.4f); shots.Add(new Shot { W = w, t = tt, sunVis = 1f, haze = 0.03f, cam = new Vector3(0f, 2600f + 0.02f * dist, -dist), lookFrac = 0.93f, fov = 40f, air = true }); }
+            Sheet(shader, noise, Path.Combine(outDir, "21_matrix_air.png"), 4, shots.ToArray());
+        }
+
         BDNukesWaterTest.Sheet(outDir);
 
         Debug.Log("[BDNukesBuild] test renders written to " + outDir);
+    }
+
+    /// <summary>Times the cloud shaders: the same shots through classic and v2, full size, min and mean of several renders.</summary>
+    public static void PerfTest()
+    {
+        Shader.SetGlobalFloat("_BDNDbg", float.TryParse(Environment.GetEnvironmentVariable("BDN_DBG"), out var dbg) ? dbg : 0f);
+        BDNukesSimImport.ImportAll();
+        AssetDatabase.Refresh();
+        simGround = LoadSim("ground"); simAir = LoadSim("air"); simMushroom = LoadSim("mushroom");
+        var noise = EnsureNoise();
+        var classic = LoadShader();
+        var shV2 = AssetDatabase.LoadAssetAtPath<Shader>(ShaderPathV2);
+        var shots = new[]
+        {
+            new Shot { W = 20f, t = 40f, sunVis = 1f, haze = 0.05f, cam = new Vector3(0f, 250f, -7000f), lookFrac = 0.5f, fov = 38f },
+            new Shot { W = 1000f, t = 45f, sunVis = 1f, haze = 0.1f, cam = new Vector3(0f, 500f, -30000f), lookFrac = 0.5f, fov = 40f },
+            new Shot { W = 20f, t = 20f, sunVis = 1f, haze = 0.0f, cam = new Vector3(0f, 150f, -2500f), lookFrac = 0.9f, fov = 40f },
+        };
+        foreach (var sh in shots)
+            foreach (var pass in new[] { "classic", "v2" })
+            {
+                v2 = pass == "v2";
+                var shader = v2 ? shV2 : classic;
+                Render(shader, noise, sh, 1280, 720); // warm up
+                double best = 1e9, sum = 0; int n = 6;
+                for (int i = 0; i < n; i++)
+                {
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    var img = Render(shader, noise, sh, 1280, 720);
+                    sw.Stop();
+                    UnityEngine.Object.DestroyImmediate(img);
+                    best = Math.Min(best, sw.Elapsed.TotalMilliseconds); sum += sw.Elapsed.TotalMilliseconds;
+                }
+                Debug.Log("[BDNukesBuild] PERF " + pass + " W=" + sh.W + " t=" + sh.t + " 1280x720 best=" + best.ToString("F1") + "ms mean=" + (sum / n).ToString("F1") + "ms");
+            }
     }
 
     static void Sheet(Shader shader, Texture3D noise, string file, int cols, Shot[] shots)
@@ -353,6 +420,7 @@ public static class BDNukesBuild
         try
         {
             var v = NukeVolumeTestTimeline.At(shot.W, shot.t, shot.sunVis, shot.haze, shot.bulb, shot.humidity > 0f ? shot.humidity : 0.7f);
+            if (v2 && Environment.GetEnvironmentVariable("BDN_NOADJUST") != "1") NukeVolumeStyle2.Adjust(ref v, shot.W, 70f * Mathf.Pow(shot.W, 0.4f), shot.t, 90f, false, !shot.air);
             float tauG = 2.5f + 2.2f * Mathf.Pow(shot.W, 0.3f);
             if (shot.air)
             {
@@ -406,12 +474,12 @@ public static class BDNukesBuild
             NukeVolumeShader.Bounds(ref v, out var min, out var max);
             box.transform.localPosition = 0.5f * (min + max);
             box.transform.localScale = max - min;
-            NukeVolumeShader.Apply(mat, ref v, cloudRoot.transform.worldToLocalMatrix, min, max, 96, shot.debug);
+            NukeVolumeShader.Apply(mat, ref v, cloudRoot.transform.worldToLocalMatrix, min, max, TestSteps, shot.debug);
             box.GetComponent<Renderer>().sharedMaterial = mat;
             // the ground shadow, drawn directly (full resolution)
             var shadowShader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/BDNukesCloudShadow.shader");
             Material shadowMat = null;
-            if (shadowShader != null && !ShaderUtil.ShaderHasError(shadowShader))
+            if (shadowShader != null && !ShaderUtil.ShaderHasError(shadowShader) && Environment.GetEnvironmentVariable("BDN_NOSHADOW") != "1")
             {
                 var sbox = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 UnityEngine.Object.DestroyImmediate(sbox.GetComponent<Collider>());

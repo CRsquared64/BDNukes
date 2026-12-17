@@ -849,7 +849,10 @@ namespace BDNukes
         // Frame update
         // ----------------------------------------------------------------------------------------
 
-        void LateUpdate()
+        void LateUpdate() { long pf = NukePerf.Begin(); LateUpdateCore(); NukePerf.End("Cinematic.LateUpdate", pf); }
+
+
+        void LateUpdateCore()
         {
             if (body == null || FlightGlobals.currentMainBody != body)
             {
@@ -898,11 +901,11 @@ namespace BDNukes
                 camDist = 1e6f;
                 camDirL = Vector3.up;
             }
-            UpdateAtmosphere(cam);
+            { long pf = NukePerf.Begin(); UpdateAtmosphere(cam); NukePerf.End("Cin.Atmosphere", pf); }
             // silver lining: strongest when the camera looks towards the sun past the cloud
             rimK = prof.rimLight * daylight * Mathf.Pow(Mathf.Max(0f, -Vector3.Dot(camDirL, sunL)), 1.5f);
 
-            UpdateLight();
+            { long pf = NukePerf.Begin(); UpdateLight(); NukePerf.End("Cin.Light", pf); }
             UpdateFlash();
             if (vacFx)
             {
@@ -921,7 +924,7 @@ namespace BDNukes
             if (airFx)
             {
                 UpdateCapShape();
-                if (volume != null) UpdateVolume();
+                if (volume != null) { long pf = NukePerf.Begin(); UpdateVolume(); NukePerf.End("Cin.UpdateVolume", pf); }
                 else
                 {
                     UpdateFireball();
@@ -942,7 +945,7 @@ namespace BDNukes
                 if (sparks != null) UpdateSparks();
                 if (lightningFx) UpdateLightning();
             }
-            UpdateEarlyFx();
+            { long pf = NukePerf.Begin(); UpdateEarlyFx(); NukePerf.End("Cin.EarlyFx", pf); }
             sunVis = sunVisLow;
             if (shockDome != null) UpdateShockDome();
             if (shock != null) UpdateShock();
@@ -956,7 +959,7 @@ namespace BDNukes
             }
             if (ringWave != null) UpdateRingWaves();
             // Local flight views check the final camera pose in pre-cull.
-            if (MapView.MapIsEnabled || !airFx || (cam != null && !cam.isActiveAndEnabled)) UpdateAudioAndShake(cam);
+            if (MapView.MapIsEnabled || !airFx || (cam != null && !cam.isActiveAndEnabled)) { long pf = NukePerf.Begin(); UpdateAudioAndShake(cam); NukePerf.End("Cin.AudioShake", pf); }
         }
 
         void UpdateAnchor()
@@ -1391,7 +1394,7 @@ namespace BDNukes
             int active = NukeFXManager.Existing != null ? NukeFXManager.Existing.ActiveCount : 1;
             steps *= Mathf.Clamp(1f / Mathf.Sqrt(Mathf.Max(1, active)), 0.35f, 1f);
             steps *= NukeFXManager.StepScale; // adaptive performance
-            volume.Update(ref vs, Mathf.Clamp(Mathf.RoundToInt(steps), 16, 128));
+            volume.Update(ref vs, Mathf.Clamp(Mathf.RoundToInt(steps), 16, 128), underwater ? 0f : W, R, t, riseTime, overOcean, groundFx);
         }
 
         double lowestGround = double.NaN;

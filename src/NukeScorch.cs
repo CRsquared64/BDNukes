@@ -153,7 +153,10 @@ namespace BDNukes
 
         float Current() => Mathf.Lerp(prev, target, ramp > 0f ? Mathf.Clamp01((float)(NukeFXManager.FxTime - start) / ramp) : 1f);
 
-        void LateUpdate()
+        void LateUpdate() { long pf = NukePerf.Begin(); LateUpdateCore(); NukePerf.End("Scorch.LateUpdate", pf); }
+
+
+        void LateUpdateCore()
         {
             if (rends == null || part == null) return;
             float k = Current();

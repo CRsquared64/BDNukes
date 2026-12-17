@@ -286,6 +286,8 @@ namespace BDNukes
         void DrawClouds(NukeSettings s)
         {
             s.volumetricClouds = Toggle("Raymarched cloud and fireball", s.volumetricClouds, Performance);
+            TaggedLabel("Cloud style (New needs the updated shader bundle)", Performance);
+            s.cloudStyle = GUILayout.Toolbar(s.cloudStyle, new[] { "Classic", "New (v2)" });
             s.fluidSim = Toggle("Simulated fireball (baked fluid sim)", s.fluidSim, Performance);
             s.velum = Toggle("Condensation veil in humid air", s.velum, Performance);
             s.shockDistortion = Slider("Shock wave light bending", s.shockDistortion, 0f, 3f, "0.00", Performance);
