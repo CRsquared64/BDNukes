@@ -376,12 +376,16 @@ namespace BDNukes
 
         void DrawWorld(NukeSettings s)
         {
-            s.worldDamage = Toggle("Blasts add up: scars, magma cracks, quarried ground, stripped air, shattered moons", s.worldDamage, Gameplay);
-            s.megaAftermath = Toggle("Gigaton aftermath: ground shock, pressure-wave echoes, ejecta rain", s.megaAftermath, Visual);
-            s.worldKillScale = Mathf.Pow(10f, Slider("Yield to wreck a world (log10 scale, 0 = default)", Mathf.Log10(s.worldKillScale), -2f, 2f, "0.0", Gameplay));
-            s.worldHealDays = Slider("Days for world damage to halve", s.worldHealDays, 1f, 200f, "0", Gameplay);
+            s.worldDamage = Toggle("Accumulate world damage", s.worldDamage, Gameplay);
+            s.megaAftermath = Toggle("Gigaton shock, echoes and ejecta", s.megaAftermath, Visual);
+            float scale = Mathf.Log10(s.worldKillScale);
+            TaggedLabel("Yield to wreck a world  ·  " + s.worldKillScale.ToString("0.###") + "×", Gameplay);
+            float moved = GUILayout.HorizontalSlider(scale, -3f, 3f);
+            if (moved != scale) s.worldKillScale = Mathf.Pow(10f, moved);
+            s.worldHealDays = Slider("Days for damage to halve", s.worldHealDays, 1f, 200f, "0.##", Gameplay);
             s.paceFarShots = Toggle("Pace far railgun shots (~6 s)", s.paceFarShots, Gameplay);
-            GUILayout.Label(NukeWorldDamage.Status(FlightGlobals.currentMainBody));
+            GUILayout.Label("World health");
+            GUILayout.Label(NukeWorldHealth.Readout(FlightGlobals.currentMainBody));
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Test: +10% to this world")) NukeWorldDamage.TestAdd(FlightGlobals.currentMainBody, 0.10);
             if (GUILayout.Button("Reset this world")) NukeWorldDamage.Reset(FlightGlobals.currentMainBody);

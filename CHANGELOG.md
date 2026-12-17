@@ -19,6 +19,7 @@ Includes everything in 2.0.1 below.
 - Settings window: *World damage* section (toggles, wreck-yield slider, a readout, *Test: +10% to this world*, *Test: blow up this moon*, *Watch the breakup*).
 
 ### Changed
+- **World health** in settings, map view, the tracking station and alongside alerts now shows the damage stage, surface yield to the next stage, healing time and planet or moon limit.
 - **Flash brightness follows the inverse square of distance**, for the screen flash and for bursts seen from afar (thermal fluence against sunlight): blinding up close, a faint point far off.
 - The cinematic camera leaves crewed vessels and EVA kerbals alone unless "also when the vessel has crew aboard" is ticked (#7).
 - New setting *Pace far railgun shots*: a shot over 100 km takes about 6 s to cross so it can be watched; the beam is drawn along its whole length from orbit.
