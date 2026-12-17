@@ -2838,13 +2838,13 @@ namespace BDNukes
             if (Physics.Raycast(cam.transform.position, toFire, d * 0.98f, 1 << 15)) vis *= 0.3f;
 
             // In vacuum nothing scatters or absorbs the X-ray/optical pulse, so it blinds from much further away.
-            float reach = 10f * R * airW + 25f * R * hiW + 60f * R * vacW;
+            float reach = 16f * R * airW + 30f * R * hiW + 80f * R * vacW;      // distance where the flash is full strength; it falls off as 1/d^2 beyond
             // the eye (or camera) stops down after the first instants, so a megaton's seconds-long thermal pulse
             // reads as a blinding glare rather than seconds of solid white screen
             // looking straight at it, the flash is blinding: it whites the screen out and the glare lingers
             float stare = SS(0.55f, 0.93f, facing);
             float adapt = Mathf.Lerp(1f, Mathf.Lerp(0.4f, 0.8f, stare), SS(0.3f, 4f, t));
-            float reachK = Mathf.Clamp01(Mathf.Pow(reach / (d + 1f), Mathf.Lerp(1.2f, 0.8f, vacW)));
+            float reachK = Mathf.Clamp01((reach / (d + 1f)) * (reach / (d + 1f)));    // inverse square of the distance
             // The screen flash runs on its own real-time clock: slow motion stretches effect time ~4x, which delayed the
             // peak and dragged the tail out. A restored cloud (scene change, reload) doesn't flash again.
             if (!flashInit) { flashInit = true; flashClock = (restored && !replay) ? 99f : 0f; }

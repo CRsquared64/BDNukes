@@ -200,7 +200,12 @@ namespace BDNukes
                         float k = Mathf.Exp(-t / tFlash);
                         float size = Mathf.Max(R * 2f * scaledPerM, (8f + 22f * k) * pxK * px);
                         // a huge burst seen from nearby must not white out the screen: cap the sprite's angular size and thin it as it grows
-                        float capF = 0.5f * distS, flashA = 0.9f * k * (size > capF ? Mathf.Clamp01(capF / size) * 0.6f + 0.1f : 1f);
+                        // brightness follows the inverse square of the distance: thermal fluence (~35% of the yield) over the
+                        // flash time, against sunlight, so a big burst is blinding up close and a small one a faint point far off
+                        float fluence = 0.35f * W * 4.184e12f / (4f * Mathf.PI * (float)Math.Max(dist, 1d) * (float)Math.Max(dist, 1d));
+                        float bright = fluence / (1400f * Mathf.Max(tFlash, 0.1f));
+                        float visible = Mathf.Max(0.12f, 1f - Mathf.Exp(-bright));
+                        float capF = 0.5f * distS, flashA = 0.95f * k * visible * (size > capF ? Mathf.Clamp01(capF / size) * 0.6f + 0.1f : 1f);
                         Draw(glowMat, sc, up, Mathf.Min(size, capF), toCam, distS, new Color(1f, 0.97f, 0.9f, flashA));
                     }
                     // fireball: white-hot, cooling through orange to a dull red as it rises and fades
