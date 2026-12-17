@@ -23,6 +23,7 @@ Includes everything in 2.0.1 below.
 - New setting *Pace far railgun shots*: a shot over 100 km takes about 6 s to cross so it can be watched; the beam is drawn along its whole length from orbit.
 
 ### Fixed
+- Settings now save all overrides, including radiation, fallout and blast physics, without rounding small values away.
 - The railgun beam drew as a huge flat wedge across the screen (its halo was 150 m wide at the muzzle). It is now thin at the muzzle and widens with distance.
 - Crack and lava textures are painted on a worker thread (they froze the game for 1-2 s per damage event), and the quarried ground uses small steps so it no longer pops when the terrain swaps detail levels.
 - Cracks, lava ribbons and the debris ring are drawn in each camera's pre-cull from its final pose, so they stay locked to the ground and planet while the camera moves (they lagged a frame and jumped).

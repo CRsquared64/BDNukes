@@ -114,7 +114,7 @@ namespace BDNukes
             bool fires = Toggle("Lingering fires", v.lingeringFires);
             bool shadows = Toggle("Light shadows (slow)", v.lightShadows);
             float density = Slider("Particle density", v.particleDensity, 0.1f, 4f, "0.00");
-            float texScale = Slider("Texture scale (0.5 / 1 / 2)", v.textureScale, 0.5f, 2f, "0.0");
+            float texScale = Slider("Texture scale (on Save)", v.textureScale, 0.5f, 2f, "0.0");
             float lodStr = Slider("Burst LOD strength", v.lodStrength, 0f, 1.5f, "0.00");
             // snap to 100s only when the slider moves, so a cfg value like 9050 isn't rewritten every frame
             float maxPf = Slider("Max particles per burst", v.maxParticles, 500f, 30000f, "0");
@@ -284,7 +284,7 @@ namespace BDNukes
             }
             GUILayout.EndHorizontal();
             if (Time.realtimeSinceStartup < statusUntil) GUILayout.Label(status);
-            else GUILayout.Label("Changes apply to new detonations.");
+            else GUILayout.Label("Burst effects apply to new detonations. No restart needed.");
             GUI.DragWindow();
         }
 

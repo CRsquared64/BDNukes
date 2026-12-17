@@ -673,7 +673,7 @@ namespace BDNukes
             return custom;
         }
 
-        /// <summary>Writes the window-editable settings to PluginData/Settings.cfg (creating the folder).</summary>
+        /// <summary>Writes all settings to PluginData/Settings.cfg (creating the folder).</summary>
         public bool Save()
         {
             try
@@ -684,16 +684,30 @@ namespace BDNukes
                 var n = root.AddNode("BDNUKES_SETTINGS");
                 n.AddValue("enabled", B(enabled));
                 n.AddValue("replaceStockVisuals", B(replaceStockVisuals));
+                n.AddValue("volumetricExplosionsCompat", volumetricExplosionsCompat);
                 n.AddValue("sizeScale", F(sizeScale));
                 n.AddValue("cloudHeightScale", F(cloudHeightScale));
                 n.AddValue("cloudRiseTime", F(cloudRiseTime));
                 n.AddValue("cloudLifetime", F(cloudLifetime));
+                n.AddValue("glowTimeScale", F(glowTimeScale));
+                n.AddValue("speedOfSound", F(speedOfSound));
                 n.AddValue("screenFlash", F(screenFlash));
                 n.AddValue("screenTint", F(screenTint));
                 n.AddValue("cameraShake", F(cameraShake));
                 n.AddValue("volume", F(volume));
+                n.AddValue("billowRotationSign", F(billowRotationSign));
+                n.AddValue("vacuumPhysics", B(vacuumPhysics));
+                n.AddValue("vacuumDebrisSpeed", F(vacuumDebrisSpeed));
                 n.AddValue("magneticStreamers", B(magneticStreamers));
                 n.AddValue("burstLOD", B(burstLOD));
+                n.AddValue("minLODScale", F(minLODScale));
+                n.AddValue("soundMergeWindow", F(soundMergeWindow));
+                n.AddValue("planetScaleCompat", B(planetScaleCompat));
+                n.AddValue("planetScaleThreshold", F(planetScaleThreshold));
+                n.AddValue("salvoMerge", B(salvoMerge));
+                n.AddValue("salvoMergeWindow", F(salvoMergeWindow));
+                n.AddValue("salvoMergeRadius", F(salvoMergeRadius));
+                n.AddValue("maxScreenFlash", F(maxScreenFlash));
 
                 n.AddValue("quality", quality.ToString());
                 var c = custom;
@@ -711,18 +725,34 @@ namespace BDNukes
                 n.AddValue("lightShadows", B(c.lightShadows));
                 n.AddValue("lodStrength", F(c.lodStrength));
                 n.AddValue("maxParticles", c.maxParticles.ToString(CultureInfo.InvariantCulture));
+                n.AddValue("tropopauseFraction", F(tropopauseFraction));
+                n.AddValue("pancakeStrength", F(pancakeStrength));
+                n.AddValue("lowYieldThreshold", F(lowYieldThreshold));
+                n.AddValue("waterBursts", B(waterBursts));
+                n.AddValue("highAltitudeDensity", F(highAltitudeDensity));
+                n.AddValue("vacuumLookDensity", F(vacuumLookDensity));
+                n.AddValue("regimeBlend", F(regimeBlend));
+                n.AddValue("mirvBus", B(mirvBus));
 
                 n.AddValue("windSpeed", F(windSpeed));
+                n.AddValue("windShear", F(windShear));
                 n.AddValue("falloutDuration", F(falloutDuration));
                 n.AddValue("falloutRadiation", B(falloutRadiation));
+                n.AddValue("falloutDoseRate", F(falloutDoseRate));
+                n.AddValue("sicknessDose", F(sicknessDose));
+                n.AddValue("lethalDose", F(lethalDose));
+                n.AddValue("probeECDrain", F(probeECDrain));
                 n.AddValue("geigerCounter", B(geigerCounter));
                 n.AddValue("blastAlert", B(blastAlert));
                 n.AddValue("blastAlertSound", B(blastAlertSound));
                 n.AddValue("alertTheme", alertTheme.ToString(CultureInfo.InvariantCulture));
                 n.AddValue("alertSound", alertSound.ToString(CultureInfo.InvariantCulture));
+                n.AddValue("showRadiationOverlays", B(showRadiationOverlays));
+                n.AddValue("blastMarkerDays", F(blastMarkerDays));
                 n.AddValue("scorchLifetime", F(scorchLifetime));
                 n.AddValue("groundAfterglow", B(groundAfterglow));
                 n.AddValue("fireDuration", F(fireDuration));
+                n.AddValue("lightningMinYield", F(lightningMinYield));
                 n.AddValue("debrisTrails", B(debrisTrails));
                 n.AddValue("volumetricClouds", B(volumetricClouds));
                 n.AddValue("volumetricSteps", volumetricSteps.ToString(CultureInfo.InvariantCulture));
@@ -749,6 +779,7 @@ namespace BDNukes
                 n.AddValue("nukeMaxDeltaV", F(nukeMaxDeltaV));
                 n.AddValue("craters", B(craters));
                 n.AddValue("craterScale", F(craterScale));
+                n.AddValue("maxCraters", maxCraters.ToString(CultureInfo.InvariantCulture));
                 n.AddValue("craterPartialRebuild", B(craterPartialRebuild));
                 n.AddValue("protectSites", B(protectSites));
                 n.AddValue("volumetricQuality", volumetricQuality.ToString());
@@ -762,6 +793,32 @@ namespace BDNukes
                 // ---- fireball lighting ----
                 n.AddValue("fireballLighting", B(fireballLighting));
                 // ---- end fireball lighting ----
+
+                // Radiation belts and fronts
+                n.AddValue("radiationBelts", B(radiationBelts));
+                n.AddValue("beltBodies", beltBodies);
+                n.AddValue("beltAllAtmospheres", B(beltAllAtmospheres));
+                n.AddValue("beltMinAltitude", F(beltMinAltitude));
+                n.AddValue("beltHalfLifeDays", F(beltHalfLifeDays));
+                n.AddValue("beltFastDecayDays", F(beltFastDecayDays));
+                n.AddValue("beltFastFraction", F(beltFastFraction));
+                n.AddValue("beltDoseRate", F(beltDoseRate));
+                n.AddValue("beltDamage", B(beltDamage));
+                n.AddValue("beltPanelDose", F(beltPanelDose));
+                n.AddValue("beltPanelMinEfficiency", F(beltPanelMinEfficiency));
+                n.AddValue("beltFailDose", F(beltFailDose));
+                n.AddValue("beltCrewShielding", F(beltCrewShielding));
+                n.AddValue("hemp", B(hemp));
+                n.AddValue("showRadiationBelts", B(showRadiationBelts));
+                n.AddValue("radiationWaves", B(radiationWaves));
+                n.AddValue("showRadiationWaves", B(showRadiationWaves));
+                n.AddValue("waveSpeed", F(waveSpeed));
+                n.AddValue("wavePulse", F(wavePulse));
+                n.AddValue("waveDoseRate", F(waveDoseRate));
+                n.AddValue("waveMinDistance", F(waveMinDistance));
+                n.AddValue("waveMinYield", F(waveMinYield));
+                n.AddValue("waveSurfaceShielding", F(waveSurfaceShielding));
+                n.AddValue("waveStopWarp", B(waveStopWarp));
                 SavePlayerTools(n);
                 // ---- world effects ----
                 n.AddValue("flattenTrees", B(flattenTrees));
@@ -788,7 +845,7 @@ namespace BDNukes
             }
         }
 
-        static string F(float v) => v.ToString("0.####", CultureInfo.InvariantCulture);
+        static string F(float v) => v.ToString("R", CultureInfo.InvariantCulture);
         static string B(bool v) => v ? "true" : "false";
     }
 }
