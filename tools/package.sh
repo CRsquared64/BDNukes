@@ -11,6 +11,7 @@ dotnet build "$REPO/src/BDNukes.csproj" -c Release -p:Version=$V -p:SkipInstall=
 [ -f "$MOD/Shaders/bdnukes-windows.shaders" ] || { echo "shader bundle missing"; exit 1; }
 STAGE="$REPO/release/stage"; rm -rf "$STAGE"; mkdir -p "$STAGE/GameData/BDNukes"
 cp "$REPO/README.txt" "$STAGE/"
+[ -d "$REPO/Ships" ] && cp -r "$REPO/Ships" "$STAGE/Ships"
 cp -r "$MOD/." "$STAGE/GameData/BDNukes/"
 cp "$REPO/src/bin/Release/BDNukes.dll" "$STAGE/GameData/BDNukes/Plugins/BDNukes.dll"
 find "$STAGE" -name .gitkeep -delete; rm -rf "$STAGE/GameData/BDNukes/PluginData"
