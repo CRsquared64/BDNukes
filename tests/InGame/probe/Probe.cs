@@ -421,6 +421,27 @@ MapView.EnterMapView();yield return new WaitForSecondsRealtime(2);var pcO=Planet
 foreach(var dt in new[]{2f,3f,4f,6f}){yield return new WaitForSecondsRealtime(dt);Snap("o"+shot+"-"+pr[0]+"-map-"+Time.frameCount);}
 Log("shot "+shot+" done: "+Call(T("NukeWorldDamage"),"Status",tb));}
 Log("DONE");yield break;}
+if(stage=="SNOWFLICK"){ // nuclear winter snow blanket: count tile pops and compare consecutive frames, old behaviour vs the fix
+SetOpt("chosen",true);SetOpt("enabled",true);SetOpt("weather",true);SetOpt("snow",true);
+var am0=T("NukeAftermath");double la0=v.latitude,lo0=v.longitude+OffLon(v.latitude,6000);var rnd0=new System.Random(11);
+for(int i=0;i<60;i++){double la=la0+(rnd0.NextDouble()-.5)*0.08,lo=lo0+(rnd0.NextDouble()-.5)*0.08;var w=(Vector3)b.GetWorldSurfacePosition(la,lo,b.TerrainAltitude(la,lo,true)+400f);Call(am0,"Record",b,w,100000f,0f);}
+yield return new WaitForSecondsRealtime(2);Log("SNOW winter="+Winter()+" records="+Records.Count);
+var scT=T("SnowCover");var legF=scT.GetField("Legacy",BindingFlags.NonPublic|BindingFlags.Static);
+Func<string,int> gi=n=>(int)scT.GetField(n,BindingFlags.NonPublic|BindingFlags.Static).GetValue(null);
+foreach(var view in new[]{"ground","aerial"}){
+ if(view=="ground")Free(la0,lo0,-300,6,150);else Free(la0,lo0,-2000,700,-1500);
+ foreach(var legacy in new[]{true,false}){
+  legF.SetValue(null,legacy);yield return new WaitForSecondsRealtime(6);
+  int b0=gi("StatBuilt"),d0=gi("StatDropped"),mn=99999,mx=0,pops=0,prev=-1,fr=0;float t0=Time.realtimeSinceStartup;
+  while(Time.realtimeSinceStartup-t0<20f){int dr=gi("StatDrawn");if(dr<mn)mn=dr;if(dr>mx)mx=dr;if(prev>=0&&Math.Abs(dr-prev)>3)pops++;prev=dr;fr++;yield return null;}
+  // consecutive screenshots of a static view: how many ground pixels change strongly
+  double sum=0;int pairs=0;Texture2D last=null;
+  for(int k=0;k<8;k++){yield return new WaitForEndOfFrame();var tex=ScreenCapture.CaptureScreenshotAsTexture();
+   if(last!=null){var a=last.GetPixels32();var c=tex.GetPixels32();int w=tex.width,h=tex.height,diff=0,cnt=0;for(int y=h/2;y<h;y+=3)for(int x=0;x<w;x+=3){var pa=a[y*w+x];var pc=c[y*w+x];cnt++;if(Math.Abs(pa.r-pc.r)+Math.Abs(pa.g-pc.g)+Math.Abs(pa.b-pc.b)>60)diff++;}sum+=(double)diff/cnt;pairs++;UnityEngine.Object.Destroy(last);}
+   last=tex;for(int q=0;q<20;q++)yield return null;}
+  Log("SNOW "+view+" legacy="+legacy+" drawn min/max="+mn+"/"+mx+" pops="+pops+" frames="+fr+" built="+(gi("StatBuilt")-b0)+" dropped="+(gi("StatDropped")-d0)+" changedPixels="+(sum/Math.Max(1,pairs)).ToString("P2"));
+  Snap("snow-"+view+(legacy?"-legacy":"-fixed"));}}
+Log("DONE");yield break;}
 if(stage=="PARITY"){ // release parity: everything the trailer shows, done the way a player gets it (no capture mode, no scripted cameras, no test overrides)
 SetOpt("chosen",true);SetOpt("enabled",true);Wipe();
 void Chk(string n,bool ok,string d){Log("PARITY "+n+" "+(ok?"PASS":"FAIL")+" "+d);}
