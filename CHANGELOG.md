@@ -5,6 +5,7 @@
 Includes everything in 2.0.1 below.
 
 ### Added
+- **Restore ALL planets and moons** button (World damage, with a confirm step): heals every damaged world and brings back every shattered moon.
 - New sounds: a deep bass thud for the nuclear railgun shot (replaces the stock launch sound), a rupture boom and layered crackle when a moon is shattered.
 - **Settings presets.** Pick Cinematic, Performance or Realistic, then fine-tune optional sections with impact labels and individual resets.
 - **O.D.I.N. orbital defence.** A new *O.D.I.N. Defence Controller* part turns a craft with nuclear railguns into an orbital defence station. Armed, it watches for asteroids on a course for a world, slews a ready railgun onto the nearest one with a clear line and fires. Part menu: armed / standing down, threats only or every asteroid, range, and the charge per shot. A station that is far from the player keeps watch in the background and writes its recharge into the save.
@@ -36,6 +37,8 @@ Includes everything in 2.0.1 below.
 - New setting *Pace far railgun shots*: a shot over 100 km takes about 6 s to cross so it can be watched; the beam is drawn along its whole length from orbit.
 
 ### Fixed
+- Nuclear-winter snow no longer flashes: the blanket keeps showing while terrain rebuilds, edge tiles no longer pop, and each tile is lifted in proportion to its distance so it stops fighting the ground.
+- The cinematic camera no longer flies off when the blast destroys the vessel you are flying: it never hands the view to a vessel being destroyed and holds the view on the planet until a live vessel exists.
 - **Gigaton ground blasts (#25, #26).** The classic fireball forms a rounded dome before the stem rises, with softer shading under the cap. Magma cracks fade at the horizon and leave a warm glow over the blast site.
 - **Extreme classic clouds (#26).** Limited the size of mushroom clouds and water columns to keep their volume inside camera range. Flat cloud shadows fade out at gigaton scale to avoid dark bands across the horizon.
 - Space effects (railgun beam seen from the map, burst sprites, debris) are drawn from the view camera's pre-cull, so they no longer lag or slide while the camera moves (#27).
