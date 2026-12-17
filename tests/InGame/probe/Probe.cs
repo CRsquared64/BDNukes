@@ -514,7 +514,8 @@ var munB=FlightGlobals.Bodies.Find(x=>x.bodyName=="Mun");var kerbB=munB.referenc
 object tgtB=Activator.CreateInstance(ttB);ttB.GetField("body").SetValue(tgtB,munB);ttB.GetField("lat").SetValue(tgtB,0d);ttB.GetField("lon").SetValue(tgtB,0d);ttB.GetField("name").SetValue(tgtB,"Mun");
 string FS(List<float> l){if(l.Count==0)return "none";var c=new List<float>(l);c.Sort();double sm=0;foreach(var x in c)sm+=x;return "n="+c.Count+" avg="+(sm/c.Count*1000).ToString("F1")+"ms p95="+(c[(int)(c.Count*0.95)]*1000).ToString("F1")+"ms max="+(c[c.Count-1]*1000).ToString("F1")+"ms";}
 Log("BAKED exists(Mun)="+bdB.GetMethod("Exists",SFB).Invoke(null,new object[]{"Mun"})+" wanted="+bdB.GetProperty("Wanted",SFB).GetValue(null,null)+" computeShaders="+SystemInfo.supportsComputeShaders+" gpu="+SystemInfo.graphicsDeviceName);
-foreach(var useBake in new[]{true,false}){
+string modeB=File.Exists(dir+"wd.txt")?File.ReadAllText(dir+"wd.txt").Trim():"baked";   // wd.txt: "baked" or "analytic", one mode per launch (a second shot would have no line to the Mun after the time jumps)
+foreach(var useBake in new[]{modeB!="analytic"}){
 string tag=useBake?"baked":"analytic";
 curB.GetType().GetField("bakedDebris").SetValue(curB,useBake);
 foreach(var bb0 in FlightGlobals.Bodies)try{wdB.GetMethod("Reset",SF).Invoke(null,new object[]{bb0});}catch{}
@@ -527,11 +528,11 @@ float rtB=Time.realtimeSinceStartup;object[] lauB={tgtB,null};weaponB.GetMethod(
 var recB=new object[]{"Mun",null};bool hitB=false;
 while(Time.realtimeSinceStartup-rtB<150){yield return new WaitForSecondsRealtime(0.5f);if((bool)wdB.GetMethod("TryGet",SF).Invoke(null,recB)){hitB=true;break;}}
 double utHB=Planetarium.GetUniversalTime();Log("BAKED "+tag+" hit="+hitB+" status="+Call(wdB,"Status",munB));if(!hitB)yield break;
-MapView.EnterMapView();yield return new WaitForSecondsRealtime(1.0f);var pcB=PlanetariumCamera.fetch;pcB.SetTarget(munB.MapObject);pcB.SetDistance(Mathf.Clamp((float)(munB.Radius*ScaledSpace.InverseScaleFactor*7.0),pcB.minDistance,pcB.maxDistance));pcB.camPitch=0.35f;
-fb.Clear();float twB=Time.realtimeSinceStartup;int snB=0;
-while(Time.realtimeSinceStartup-twB<16){yield return null;fb.Add(Time.unscaledDeltaTime);if(Time.realtimeSinceStartup-twB>(snB+1)*2.5f){snB++;Snap(tag+"-break"+snB);}}
+MapView.EnterMapView();yield return new WaitForSecondsRealtime(1.0f);var pcB=PlanetariumCamera.fetch;pcB.SetTarget(munB.MapObject);pcB.SetDistance(Mathf.Clamp((float)(munB.Radius*ScaledSpace.InverseScaleFactor*3.2),pcB.minDistance,pcB.maxDistance));pcB.camPitch=0.35f;
+fb.Clear();float twB=Time.realtimeSinceStartup;int snB=0;float nextSnap=0.5f;bool wideB=false;
+while(Time.realtimeSinceStartup-twB<16){yield return null;fb.Add(Time.unscaledDeltaTime);float el=Time.realtimeSinceStartup-twB;if(!wideB&&el>=8f){wideB=true;pcB.SetDistance(Mathf.Clamp((float)(munB.Radius*ScaledSpace.InverseScaleFactor*7.0),pcB.minDistance,pcB.maxDistance));}if(el>=nextSnap){snB++;Snap(tag+"-break"+snB);nextSnap+=el<8f?1f:2f;}}
 Log("BAKED "+tag+" breakup(16s) "+FS(fb)+" | "+bdB.GetField("LastStatus",SFB).GetValue(null)+" fragments="+bdB.GetField("ActiveFragments",SFB).GetValue(null));
-foreach(var days in new[]{0.5,2.0,5.0,12.0,20.0,46.0}){Planetarium.SetUniversalTime(utHB+days*21600.0+60.0);pcB.SetTarget(kerbB.MapObject);pcB.SetDistance(Mathf.Clamp(1100f,pcB.minDistance,pcB.maxDistance));pcB.camPitch=0.55f;yield return new WaitForSecondsRealtime(1.5f);fb.Clear();float tr=Time.realtimeSinceStartup;while(Time.realtimeSinceStartup-tr<3){yield return null;fb.Add(Time.unscaledDeltaTime);}Snap(tag+"-ring-day"+days.ToString("F1"));Log("BAKED "+tag+" ring day "+days.ToString("F1")+" frames "+FS(fb)+" | "+bdB.GetField("LastStatus",SFB).GetValue(null));}
+foreach(var days in new[]{0.5,2.0,5.0,12.0,20.0,46.0}){Planetarium.SetUniversalTime(utHB+days*21600.0+60.0);pcB.SetTarget(kerbB.MapObject);pcB.SetDistance(Mathf.Clamp(1100f,pcB.minDistance,pcB.maxDistance));pcB.camPitch=0.55f;yield return new WaitForSecondsRealtime(1.0f);pcB.SetTarget(kerbB.MapObject);pcB.SetDistance(Mathf.Clamp(1100f,pcB.minDistance,pcB.maxDistance));yield return new WaitForSecondsRealtime(0.5f);fb.Clear();float tr=Time.realtimeSinceStartup;while(Time.realtimeSinceStartup-tr<3){yield return null;fb.Add(Time.unscaledDeltaTime);}Snap(tag+"-ring-day"+days.ToString("F1"));Log("BAKED "+tag+" ring day "+days.ToString("F1")+" frames "+FS(fb)+" | "+bdB.GetField("LastStatus",SFB).GetValue(null));}
 if(useBake){int dr=(int)bdB.GetField("Draws",SFB).GetValue(null);double tot=(double)bdB.GetField("TotalDrawMs",SFB).GetValue(null),worst=(double)bdB.GetField("WorstDrawMs",SFB).GetValue(null);Log("BAKED draw-call CPU: avg="+(dr>0?tot/dr:0).ToString("F3")+"ms worst="+worst.ToString("F3")+"ms over "+dr+" frames");}
 int nRB=(int)wdB.GetMethod("RestoreAll",SF).Invoke(null,null);MapView.ExitMapView();yield return new WaitForSecondsRealtime(3);
 }

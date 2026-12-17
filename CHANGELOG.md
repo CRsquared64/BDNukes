@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased (2.2.0)
+
+### Added
+- Baked N-body moon debris: a shattered moon plays back a 100,000-fragment pre-simulation (made with RUNA-KSP, shipped as `GameData/BDNukes/Debris/Mun.bnbake`) as a single GPU-drawn object, coloured from the moon's own map with a cooling molten interior; the debris winds into a thin disc around the planet over ~46 days. About 0.03 ms of CPU per frame. Falls back to the analytic rocks without the file or shader. Setting: Baked N-body moon debris. See docs/BAKED-DEBRIS.md.
+
 ## 2.1.0 - O.D.I.N. ("Oh dear, it's nuclear!")
 
 Includes everything in 2.0.1 below.

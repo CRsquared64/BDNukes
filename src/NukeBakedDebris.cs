@@ -217,7 +217,7 @@ namespace BDNukes
                 mat.SetFloat("_MinPx", 1.45f);
                 mat.SetFloat("_Heat", heat);
                 mat.SetFloat("_Alpha", 0.95f);
-                mat.SetFloat("_Gain", 1.35f);
+                mat.SetFloat("_Gain", 0.85f);
                 mat.SetColor("_Tint", tint);
                 mat.SetFloat("_HasTex", tex != null ? 1f : 0f);
                 if (tex != null) mat.SetTexture("_BodyTex", tex);
