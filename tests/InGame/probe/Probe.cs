@@ -235,6 +235,18 @@ if(stage=="CRAFT"){ // the O.D.I.N. Trainer craft: loads with only stock + BDArm
  if(ship==null){Func<ConfigNode,string> tl=c=>{try{var sc=new ShipConstruct();bool ok=sc.LoadShip(c);return ok?"ok("+sc.parts.Count+")":"false";}catch(Exception e){return "exc "+e.GetType().Name+": "+e.Message;}};
   try{var ctlc=ConfigNode.Load(Path.GetFullPath(Path.Combine(Application.dataPath,"../GameData/BDArmory/craft/BDA - Test Platform.craft")));Log("CRAFT control (BDArmory test platform): "+(ctlc==null?"unreadable":tl(ctlc)));}catch(Exception e){Log("CRAFT control error "+e.Message);}
   try{var pn=cn.GetNodes("PART");for(int k=1;k<=pn.Length;k++){var c2=new ConfigNode();foreach(ConfigNode.Value vv in cn.values)c2.AddValue(vv.name,vv.value);for(int j=0;j<k;j++)c2.AddNode(pn[j]);Log("CRAFT first "+k+" parts ("+pn[k-1].GetValue("part")+"): "+tl(c2));}}catch(Exception e){Log("CRAFT bisect error "+e.Message);}
+  try{
+   Func<string,Action<ConfigNode>,ConfigNode> mk=(nm,edit)=>{var c0=ConfigNode.Load(dir+"odin-trainer.craft");edit(c0);return c0;};
+   Action<string,Action<ConfigNode>> variant=(nm,edit)=>{var c0=mk(nm,edit);Log("CRAFT variant "+nm+": "+tl(c0));};
+   Action<ConfigNode> one=c0=>{var pn=c0.GetNodes("PART");c0.RemoveNodes("PART");var p0=pn[0];p0.RemoveValues("link");p0.RemoveValues("attN");c0.AddNode(p0);};
+   variant("v1.3.0 header",c0=>c0.SetValue("version","1.3.0"));
+   variant("1 part, links removed",one);
+   variant("1 part, links+nodes removed",c0=>{one(c0);var p0=c0.GetNode("PART");p0.RemoveNodes("EVENTS");p0.RemoveNodes("ACTIONS");p0.RemoveNodes("MODULE");p0.RemoveNodes("RESOURCE");});
+   variant("1 part, minimal header",c0=>{one(c0);foreach(var k in new[]{"steamPublishedFileId","persistentId","rot","missionFlag","vesselType","OverrideDefault","OverrideActionControl","OverrideAxisControl","OverrideGroupNames"})c0.RemoveValues(k);});
+   variant("1 part, no part persistentId",c0=>{one(c0);c0.GetNode("PART").RemoveValues("persistentId");});
+   variant("1 part, type SPH",c0=>{one(c0);c0.SetValue("type","SPH");});
+   var modern=ConfigNode.Load(Path.GetFullPath(Path.Combine(Application.dataPath,"../Ships/VAB/Ariane 5.craft")));Log("CRAFT control (stock-era Ariane 5, version "+(modern!=null?modern.GetValue("version"):"-")+"): "+(modern==null?"unreadable":tl(modern)));
+  }catch(Exception e){Log("CRAFT variants error "+e);}
   Log("CRAFT load failed");Log("CRAFTDONE");yield break;}
  int orphan=0;foreach(var p in ship.parts){if(p!=ship.parts[0]&&p.parent==null)orphan++;Log("  "+p.partInfo.name+" ("+p.partInfo.partUrl+") parent="+(p.parent!=null?p.parent.partInfo.name:"-")+" modules="+p.Modules.Count+" y="+p.transform.position.y.ToString("F2"));}
  bool rail=false,ctl=false;foreach(var p in ship.parts)foreach(PartModule m in p.Modules){if(m.moduleName=="ModuleNukeRailgun")rail=true;if(m.moduleName=="ModuleNukeDefenceController")ctl=true;}
