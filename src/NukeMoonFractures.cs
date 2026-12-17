@@ -191,17 +191,41 @@ namespace BDNukes
             }
         }
 
+        // A billboard through an off-axis scar cuts through the near cap of
+        // the moon. Move both layers along the eye rays, preserving their
+        // projected footprint. Keep the original scar for the visibility test.
+        static bool ProjectImpact(Vector3 centre, Vector3 hit, float radius, Camera cam, Vector3 towardEye,
+                                  out Vector3 spot, out float size)
+        {
+            Vector3 eye = cam.transform.position;
+            spot = centre + hit * (SurfaceLift * radius);
+            size = radius;
+            if (Vector3.Dot(hit, eye - spot) <= 0f) return false;
+
+            // The Mun's plates can travel 0.067 radii and swing another
+            // 0.021 about their pivots during the 0.24 s flash.
+            const float clearance = 1.12f;
+            float front = Vector3.Dot(eye - centre, towardEye) - clearance * radius;
+            float depth = Vector3.Dot(eye - spot, towardEye);
+            if (front > cam.nearClipPlane && front < depth)
+            {
+                float scale = front / depth;
+                spot = eye + (spot - eye) * scale;
+                size *= scale;
+            }
+            return true;
+        }
+
         static void FuseLight(Field f, Vector3 centre, Quaternion frame, float radius, Camera cam, float u)
         {
             Vector3 eye = cam.transform.position, hit = frame * f.hit;
             float reach = 0.08f + 2.35f * u, power = 0.72f + 0.28f * u;
             foreach (var edge in f.faults)
                 Seam(edge, centre, frame, radius * SurfaceLift, eye, hit, reach, power, CrackWidth);
-            Vector3 spot = centre + hit * (radius * SurfaceLift);
-            if (Vector3.Dot(hit, eye - spot) <= 0f) return;
+            if (!ProjectImpact(centre, hit, radius, cam, -cam.transform.forward, out var spot, out float size)) return;
             float pulse = Mathf.Exp(-u * 9f) + u * u * u;
-            GlowQuad(spot, radius * (0.36f + 0.65f * pulse), new Color(1f, 0.42f, 0.1f, 0.55f + 0.4f * pulse), cam.transform.right, cam.transform.up);
-            GlowQuad(spot, radius * (0.16f + 0.28f * pulse), new Color(1f, 0.96f, 0.85f, 1f), cam.transform.right, cam.transform.up);
+            GlowQuad(spot, size * (0.36f + 0.65f * pulse), new Color(1f, 0.42f, 0.1f, 0.55f + 0.4f * pulse), cam.transform.right, cam.transform.up);
+            GlowQuad(spot, size * (0.16f + 0.28f * pulse), new Color(1f, 0.96f, 0.85f, 1f), cam.transform.right, cam.transform.up);
         }
 
         static void Rupture(Vector3 centre, Vector3 hit, float radius, Camera cam, float t)
@@ -214,11 +238,10 @@ namespace BDNukes
             // Keep the white pulse on the scar. A faint, wider bounce
             // leaves the night side and the branching faults readable.
             float flash = Mathf.Clamp01(1f - t / FlashSeconds);
-            Vector3 spot = centre + hit * (SurfaceLift * radius);
-            if (flash > 0f && Vector3.Dot(hit, eye - spot) > 0f)
+            if (flash > 0f && ProjectImpact(centre, hit, radius, cam, toward.normalized, out var spot, out float size))
             {
-                GlowQuad(spot, radius * 0.46f, new Color(1f, 0.95f, 0.81f, flash), right, up);
-                GlowQuad(spot, radius * 1.32f, new Color(1f, 0.58f, 0.29f, 0.42f * flash), right, up);
+                GlowQuad(spot, size * 0.46f, new Color(1f, 0.95f, 0.81f, flash), right, up);
+                GlowQuad(spot, size * 1.32f, new Color(1f, 0.58f, 0.29f, 0.42f * flash), right, up);
             }
             float core = Mathf.Exp(-t / 3.2f);
             GlowQuad(centre, radius * 1.65f, new Color(1f, 0.45f, 0.12f, core), right, up);
