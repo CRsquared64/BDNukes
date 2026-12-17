@@ -6,6 +6,6 @@ set -e
 D="$1"; N="$2"; P="$3"; FADE=$(python3 -c "print(max(0,$N/30-0.8))")
 cd "$D"
 ffmpeg -y -loglevel error -framerate 30 -i f%04d.jpg -frames:v $N -vf "scale=1920:1080:flags=lanczos,fade=t=in:st=0:d=0.7,fade=t=out:st=$FADE:d=0.8,format=yuv420p" -c:v libopenh264 -b:v 14M -movflags +faststart "$P-1080p.mp4"
-ffmpeg -y -loglevel error -framerate 30 -i f%04d.jpg -frames:v $N -vf "scale=1280:720:flags=lanczos,fade=t=in:st=0:d=0.7,fade=t=out:st=$FADE:d=0.8,format=yuv420p" -c:v libopenh264 -b:v 3M -movflags +faststart "$P-phone.mp4"
-ffmpeg -y -loglevel error -framerate 30 -i f%04d.jpg -frames:v $N -filter_complex "[0:v]split[a][b];[a]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,boxblur=24:4,eq=brightness=-0.12[bg];[b]scale=720:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,fade=t=in:st=0:d=0.7,fade=t=out:st=$FADE:d=0.8,format=yuv420p" -c:v libopenh264 -b:v 3M -movflags +faststart "$P-portrait.mp4"
+ffmpeg -y -loglevel error -framerate 30 -i f%04d.jpg -frames:v $N -vf "scale=1280:720:flags=lanczos,fade=t=in:st=0:d=0.7,fade=t=out:st=$FADE:d=0.8,format=yuv420p" -c:v libopenh264 -b:v 5M -movflags +faststart "$P-phone.mp4"
+ffmpeg -y -loglevel error -framerate 30 -i f%04d.jpg -frames:v $N -filter_complex "[0:v]split[a][b];[a]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,boxblur=24:4,eq=brightness=-0.12[bg];[b]scale=720:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,fade=t=in:st=0:d=0.7,fade=t=out:st=$FADE:d=0.8,format=yuv420p" -c:v libopenh264 -b:v 4M -movflags +faststart "$P-portrait.mp4"
 ls -la "$P"-*.mp4

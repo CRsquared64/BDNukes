@@ -464,7 +464,7 @@ Vector3 muzzle0=(Vector3)mzT.position;Vector3d muzzleW=(Vector3d)muzzle0;int bea
 Func<Vector3> SC=()=>ScaledSpace.LocalToScaledSpace(mun.position);
 mapCam=()=>{Vector3 m0=ScaledSpace.LocalToScaledSpace(muzzleW+ (v.GetWorldPos3D()-muzzleW)*0.0);Vector3 m1=SC();Vector3 dd=(m1-m0).normalized;float dist=(m1-m0).magnitude;float sTip=Mathf.Clamp01((fr-beamStart)/180f);
  Vector3 tip=m0+dd*dist*sTip;Vector3 up=Vector3.Cross(Vector3.Cross(dd,Vector3.up).normalized,dd).normalized;if(up.sqrMagnitude<0.5f)up=Vector3.up;Vector3 side=Vector3.Cross(up,dd).normalized;
- Vector3 sunS=ScaledSpace.LocalToScaledSpace(Planetarium.fetch.Sun.position);Vector3 sdir=(sunS-m1).normalized;Vector3 lat=Vector3.ProjectOnPlane(sdir,dd).normalized;float back=Mathf.Lerp(R*5.0f,R*11f,Mathf.SmoothStep(0f,1f,sTip));Vector3 pos=tip-dd*back+up*R*0.6f+lat*R*Mathf.Lerp(3.5f,8f,Mathf.SmoothStep(0f,1f,sTip));
+ Vector3 sunS=ScaledSpace.LocalToScaledSpace(Planetarium.fetch.Sun.position);Vector3 sdir=(sunS-m1).normalized;Vector3 lat=Vector3.ProjectOnPlane(sdir,dd).normalized;float sA=Mathf.SmoothStep(0.4f,1f,sTip),post=Mathf.SmoothStep(0f,1f,Mathf.Clamp01((fr-(beamStart+180))/170f));float back=Mathf.Lerp(Mathf.Lerp(R*5.0f,R*3.0f,sA),R*9f,post);float latD=Mathf.Lerp(Mathf.Lerp(3.5f,2.2f,sA),6f,post);Vector3 pos=tip-dd*back+up*R*0.5f+lat*R*latD;   // close in as the beam lands so the Mun fills the frame, then ease back as the pieces fly
  Vector3 look=sTip<1f?Vector3.Lerp(tip+dd*R*6f,SC(),Mathf.SmoothStep(0.55f,1f,sTip)):SC();var f=followMun();if(f.HasValue&&fr>beamStart+190)look=f.Value;
  return new KeyValuePair<Vector3,Quaternion>(pos,Quaternion.LookRotation(look-pos,up));};
 yield return Seg(300,()=>{},4);

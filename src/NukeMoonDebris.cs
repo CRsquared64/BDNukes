@@ -236,8 +236,8 @@ namespace BDNukes
                 f.meshes[m].vertices = f.mv[m]; f.meshes[m].colors32 = f.mc[m]; f.meshes[m].SetIndices(idx, MeshTopology.Triangles, 0);
                 f.meshes[m].bounds = new Bounds(Vector3.zero, Vector3.one * 1e8f);
             }
-            f.chunkV = new Vector3[Chunks * 60]; f.chunkC = new Color32[Chunks * 60];
-            var cidx = new int[Chunks * 60]; for (int k = 0; k < cidx.Length; k++) cidx[k] = k;
+            f.chunkV = new Vector3[Chunks * 240]; f.chunkC = new Color32[Chunks * 240];
+            var cidx = new int[Chunks * 240]; for (int k = 0; k < cidx.Length; k++) cidx[k] = k;
             f.chunkMesh = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             f.chunkMesh.MarkDynamic();
             f.chunkMesh.vertices = f.chunkV; f.chunkMesh.colors32 = f.chunkC; f.chunkMesh.SetIndices(cidx, MeshTopology.Triangles, 0);
@@ -385,6 +385,34 @@ namespace BDNukes
             }
         }
 
+        static float Hash01(int x) { float h = Mathf.Sin(x * 12.9898f) * 43758.5453f; return h - Mathf.Floor(h); }
+
+        /// <summary>The middle of an edge of a chunk, pushed out or in by a fixed amount for that edge.</summary>
+        static Vector3 RockMid(Vector3 cc, Vector3 p, Vector3 q2, int chunk, int ia, int ib)
+        {
+            int lo = Mathf.Min(ia, ib), hi = Mathf.Max(ia, ib);
+            float n = Hash01(chunk * 977 + lo * 31 + hi) * 2f - 1f;
+            Vector3 mid = (p + q2) * 0.5f - cc;
+            float r = 0.5f * ((p - cc).magnitude + (q2 - cc).magnitude);
+            return cc + mid.normalized * r * (1f + 0.16f * n);
+        }
+
+        /// <summary>One lit triangle of a chunk: each corner is shaded with a mostly round normal.</summary>
+        static void RockTri(Field f, ref int vi, Vector3 cc, Vector3 a, Vector3 b, Vector3 d, Vector3 L, Color rock, float heat, float jitter)
+        {
+            Vector3 n = Vector3.Cross(b - a, d - a).normalized;
+            if (Vector3.Dot(n, (a + b + d) * (1f / 3f) - cc) < 0f) n = -n;
+            f.chunkV[vi] = a; f.chunkV[vi + 1] = b; f.chunkV[vi + 2] = d;
+            for (int vv = 0; vv < 3; vv++)
+            {
+                Vector3 pv = vv == 0 ? a : vv == 1 ? b : d;
+                Vector3 nv = ((pv - cc).normalized * 0.7f + n * 0.3f).normalized;
+                float k = (0.1f + 0.9f * Mathf.Max(0f, Vector3.Dot(nv, L))) * jitter;
+                f.chunkC[vi + vv] = ToC32(rock.r * k + heat * 1.2f, rock.g * k + heat * 0.45f, rock.b * k + heat * 0.1f);
+            }
+            vi += 3;
+        }
+
         static readonly Vector3[] ico;
         static readonly int[] icoF = { 0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1 };
         static NukeMoonDebris()
@@ -486,7 +514,7 @@ namespace BDNukes
                     int vi = 0;
                     for (int c = 0; c < Chunks; c++)
                     {
-                        if (tb >= f.cTf[c]) { for (int k = 0; k < 60; k++) { f.chunkV[vi + k] = Vector3.zero; } vi += 60; continue; }
+                        if (tb >= f.cTf[c]) { for (int k = 0; k < 240; k++) { f.chunkV[vi + k] = Vector3.zero; } vi += 240; continue; }
                         Vector3 cc = parentS + frame * (Vector3)((centre + f.cq[c] + f.cv[c] * S) * inv);
                         Quaternion q = Quaternion.AngleAxis(f.cSpin[c] * (float)tb / 40f, f.cAxis[c]) * f.cRot[c];
                         float sz = f.cSize[c] * inv;
@@ -496,19 +524,13 @@ namespace BDNukes
                         {
                             int i0 = icoF[fi * 3], i1 = icoF[fi * 3 + 1], i2 = icoF[fi * 3 + 2];
                             Vector3 a = cc + q * Vector3.Scale(ico[i0], f.cShape[c * 12 + i0]) * sz, b = cc + q * Vector3.Scale(ico[i1], f.cShape[c * 12 + i1]) * sz, d = cc + q * Vector3.Scale(ico[i2], f.cShape[c * 12 + i2]) * sz;
-                            Vector3 n = Vector3.Cross(b - a, d - a).normalized;
-                            if (Vector3.Dot(n, (a + b + d) * (1f / 3f) - cc) < 0f) n = -n;
+                            // each face is split in four with the new corners pushed out or in a little (the same push for both faces on an edge), so the lumps are rough rock rather than cut gems
+                            Vector3 mab = RockMid(cc, a, b, c, i0, i1), mbd = RockMid(cc, b, d, c, i1, i2), mda = RockMid(cc, d, a, c, i2, i0);
                             float jitter = (0.9f + 0.1f * ((fi * 37 + c * 11) % 7) / 7f) * (0.7f + 0.04f * (c % 8));
-                            f.chunkV[vi] = a; f.chunkV[vi + 1] = b; f.chunkV[vi + 2] = d;
-                            for (int vv = 0; vv < 3; vv++)
-                            {
-                                // shade each corner with a mostly round normal so the lumps read as rock, not as cut glass
-                                Vector3 pv = vv == 0 ? a : vv == 1 ? b : d;
-                                Vector3 nv = ((pv - cc).normalized * 0.75f + n * 0.25f).normalized;
-                                float k = (0.1f + 0.9f * Mathf.Max(0f, Vector3.Dot(nv, L))) * jitter;
-                                f.chunkC[vi + vv] = ToC32(rock.r * k + heat * 1.2f, rock.g * k + heat * 0.45f, rock.b * k + heat * 0.1f);
-                            }
-                            vi += 3;
+                            RockTri(f, ref vi, cc, a, mab, mda, L, rock, heat, jitter);
+                            RockTri(f, ref vi, cc, mab, b, mbd, L, rock, heat, jitter * 0.96f);
+                            RockTri(f, ref vi, cc, mda, mbd, d, L, rock, heat, jitter * 1.04f);
+                            RockTri(f, ref vi, cc, mab, mbd, mda, L, rock, heat, jitter);
                         }
                     }
                     f.chunkMesh.vertices = f.chunkV; f.chunkMesh.colors32 = f.chunkC;
