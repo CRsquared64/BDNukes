@@ -188,14 +188,15 @@ foreach(string env in envs){
  foreach(float kt in kts){
   Wipe();
   float R=70f*Mathf.Pow(kt,0.4f);float H=Mathf.Min(4500f*Mathf.Pow(kt,0.25f)+1500f,90000f);float dist=Mathf.Max(1500f,H*Mathf.Lerp(1f,2.4f,Mathf.Clamp01((Mathf.Log10(kt)-2f)/2.7f))); // the dust wall of a big yield swamps the frame, so stand further back
-  double la=bla,lo=blo+OffLon(bla,dist);
+  double sg=1d;if(env=="land"){foreach(double cand in new[]{1d,-1d}){double lt=blo+cand*OffLon(bla,dist);if(b.TerrainAltitude(bla,lt,true)>30d&&b.TerrainAltitude(bla,blo+cand*OffLon(bla,dist*0.5f),true)>0d){sg=cand;break;}}Log("MATRIX land target side="+(sg>0?"east":"west")+" terrain there="+b.TerrainAltitude(bla,blo+sg*OffLon(bla,dist),true).ToString("F0")+" m");}
+  double la=bla,lo=blo+sg*OffLon(bla,dist);
   camFree=false;filming=true;tgt=b.GetWorldSurfacePosition(la,lo,env=="water"?0:b.TerrainAltitude(la,lo,true));camUp=4f+0.9f*dist*dist/(2f*(float)b.Radius);look=0.5f*H-camUp*0.5f;
   // several angles per blast, all on the free camera (it works anywhere): wide side-on, a close low one, a high aerial one
   // looking down, and one from the north. name suffix: wide has none
   var angles=new List<(string n,float e,float nn,float u,float lk)>{
-   ("",-dist,0f,camUp,look),
-   ("close",-0.45f*dist,0f,camUp*0.5f+25f,0.4f*H),
-   ("high",-0.7f*dist,0f,camUp+0.55f*H,0.25f*H),
+   ("",-(float)sg*dist,0f,camUp,look),
+   ("close",-(float)sg*0.45f*dist,0f,camUp*0.5f+25f,0.4f*H),
+   ("high",-(float)sg*0.7f*dist,0f,camUp+0.55f*H,0.25f*H),
    ("north",0f,-0.9f*dist,camUp,look)};
   // water only: a low camera a few km from the blast, sea level, looking along the surface: the wave train itself
   if(env=="water")angles.Add(("wave",-Mathf.Clamp(6f*R,3000f,10000f),0f,60f,0.05f*H));
