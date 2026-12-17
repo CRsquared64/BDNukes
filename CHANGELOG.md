@@ -5,6 +5,7 @@
 Includes everything in 2.0.1 below.
 
 ### Added
+- New sounds: a deep bass thud for the nuclear railgun shot (replaces the stock launch sound), a rupture boom and layered crackle when a moon is shattered.
 - **Settings presets.** Pick Cinematic, Performance or Realistic, then fine-tune optional sections with impact labels and individual resets.
 - **O.D.I.N. orbital defence.** A new *O.D.I.N. Defence Controller* part turns a craft with nuclear railguns into an orbital defence station. Armed, it watches for asteroids on a course for a world, slews a ready railgun onto the nearest one with a clear line and fires. Part menu: armed / standing down, threats only or every asteroid, range, and the charge per shot. A station that is far from the player keeps watch in the background and writes its recharge into the save.
 - **Asteroid panel** in the strike planner (railgun selected, *Asteroids* tab): every asteroid in line of sight with distance, size class and mass, threats in red with the world they will hit and when, blocked ones greyed out. *Map* focuses an asteroid in map view; picking one also sets it as the vessel target so it is marked on the map. *Watch the shot in map view* follows a far shot: the beam is paced to cross in about six seconds however far away, drawn as a bolt across scaled space, and the rock breaks up in a flash with a spray of fragments, then the camera hands back.

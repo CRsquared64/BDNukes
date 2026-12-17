@@ -28,6 +28,7 @@ namespace BDNukes
         sealed class Field
         {
             public int seed, n;
+            public bool playedRupture, playedCrackle;
             public double utB, mu, sqrtMu, parentR, moonR, aMoon;
             public Vector3d nRing;
             public Vector3d[] cq, cv;
@@ -444,6 +445,31 @@ namespace BDNukes
         // flight scene by days per frame also smears the planet and sky.
         internal static double CaptureAge = -1d;
 
+        static AudioSource sfxSource;
+        static AudioClip ruptureClip, crackleClip;
+
+        // The rupture boom plays when the fuse ends and the crackle of the debris a moment later. Only for a breakup the player is
+        // watching live (age under 12 s), never when a saved game loads long after the event.
+        static void PlayBreakupSound(CelestialBody body, NukeWorldRecord r, double tb)
+        {
+            var f = Get(body, r);
+            if (f == null || (f.playedRupture && f.playedCrackle)) return;
+            var s = NukeSettings.Current;
+            float vol = Mathf.Clamp01(s.volume * s.volumeAftermath) * GameSettings.SHIP_VOLUME;
+            if (vol < 0.01f) { f.playedRupture = f.playedCrackle = true; return; }
+            if (sfxSource == null)
+            {
+                var go = new GameObject("BDNukes_MoonBreakupAudio");
+                UnityEngine.Object.DontDestroyOnLoad(go);
+                sfxSource = go.AddComponent<AudioSource>();
+                sfxSource.spatialBlend = 0f; sfxSource.playOnAwake = false; sfxSource.loop = false;
+            }
+            if (ruptureClip == null) ruptureClip = GameDatabase.Instance.GetAudioClip("BDNukes/Sounds/bdnukes_mun_rupture");
+            if (crackleClip == null) crackleClip = GameDatabase.Instance.GetAudioClip("BDNukes/Sounds/bdnukes_mun_crackle");
+            if (!f.playedRupture) { f.playedRupture = true; if (ruptureClip != null) sfxSource.PlayOneShot(ruptureClip, vol); }
+            if (!f.playedCrackle && tb >= 0.6d) { f.playedCrackle = true; if (crackleClip != null) sfxSource.PlayOneShot(crackleClip, vol); }
+        }
+
         public static void Draw(CelestialBody body, NukeWorldRecord r)
         {
             var parent = body.referenceBody;
@@ -455,6 +481,7 @@ namespace BDNukes
             if (lapse) tb = CaptureAge;
             if (tb >= 0d) SetBodyVisible(body, false);
             var cam = NukeSpaceFx.ViewCamera();
+            if (cam != null && tb >= 0d && tb < 12d && Time.captureFramerate <= 0) PlayBreakupSound(body, r, tb);
             if (cam == null) return;
             NukeAssets.Init();
             EnsureMaterials();
