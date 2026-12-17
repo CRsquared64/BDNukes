@@ -199,7 +199,9 @@ namespace BDNukes
                     {
                         float k = Mathf.Exp(-t / tFlash);
                         float size = Mathf.Max(R * 2f * scaledPerM, (8f + 22f * k) * pxK * px);
-                        Draw(glowMat, sc, up, size, toCam, distS, new Color(1f, 0.97f, 0.9f, 0.9f * k));
+                        // a huge burst seen from nearby must not white out the screen: cap the sprite's angular size and thin it as it grows
+                        float capF = 0.5f * distS, flashA = 0.9f * k * (size > capF ? Mathf.Clamp01(capF / size) * 0.6f + 0.1f : 1f);
+                        Draw(glowMat, sc, up, Mathf.Min(size, capF), toCam, distS, new Color(1f, 0.97f, 0.9f, flashA));
                     }
                     // fireball: white-hot, cooling through orange to a dull red as it rises and fades
                     float tGlow = GlowTime(r, nearGround);
@@ -212,6 +214,8 @@ namespace BDNukes
                         float grow = Mathf.Lerp(1f, r.space ? 3f : 2f, Mathf.Sqrt(u));
                         float size = Mathf.Max(R * grow * scaledPerM, (3f + 4f * heat) * pxK * px);
                         c.a = 0.7f * heat * heat + 0.06f;
+                        float capG = 0.45f * distS;
+                        if (size > capG) { c.a *= Mathf.Lerp(1f, 0.45f, Mathf.Clamp01(size / capG - 1f)); size = capG; }
                         Vector3 rise = nearGround ? (Vector3)(up * (R * grow * scaledPerM)) : Vector3.zero;
                         Draw(glowMat, sc + rise, up, size, toCam, distS, c);
                     }
@@ -248,10 +252,15 @@ namespace BDNukes
                         // eclipse: another body between the cloud and the sun (not the sun itself, nor its own world)
                         if (lit > 0f && Blocked(world + up * height, sun.position, body, sun, 0d)) lit = 0f;
                         Color dust = r.space ? new Color(0.62f, 0.58f, 0.54f) : new Color(0.72f, 0.62f, 0.55f);
-                        Color c = dust * (0.12f + 0.88f * lit);
+                        // never solid black: the cloud is lit by its own fire and by the glowing ground under it
+                        float glowLit = Mathf.Clamp01(1f - t / Mathf.Max(tGlow * 2f, 1f));
+                        Color c = dust * (0.38f + 0.62f * lit) + new Color(0.35f, 0.14f, 0.04f) * (0.5f * glowLit);
                         float fadeIn = Mathf.Clamp01((t - 0.5f) / 4f);
-                        c.a = 0.9f * fadeIn * (1f - Mathf.SmoothStep(0f, 1f, u));
+                        c.a = 0.75f * fadeIn * (1f - Mathf.SmoothStep(0f, 1f, u));
                         float size = Mathf.Max(capR * scaledPerM, 4f * px);
+                        // and never bigger than the sky it can sensibly fill (a 1 Tt cloud is a thousand km wide)
+                        float capC = 0.6f * distS;
+                        if (size > capC) { c.a *= Mathf.Lerp(1f, 0.5f, Mathf.Clamp01(size / capC - 1f)); size = capC; }
                         Vector3 centre = sc + (Vector3)(up * Mathf.Max(height * scaledPerM, nearGround ? size * 0.6f : 0f));
                         Draw(dustMat, centre, up, size, toCam, distS, c);
                         // the fire's afterglow inside the cloud, just after the fireball fades

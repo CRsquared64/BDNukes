@@ -95,7 +95,7 @@ namespace BDNukes
             double az = Math.Atan2(Vector3d.Dot(v, east), Vector3d.Dot(v, north));
             double e = r * Math.Sin(az), n = r * Math.Cos(az);
             double cl = Math.Max(20d, cell);
-            double step = cl * 0.3d;
+            double step = Math.Min(cl * 0.3d, 120d);   // small steps: tall ones pop when the terrain swaps detail levels
             double core = 1d - Smooth(0.3d, 1d, x);
             double h = Hash01((int)Math.Floor(e / cl), (int)Math.Floor(n / cl), seed);
             // a smooth, large-scale floor so neighbouring columns differ by a step or two (no needles), then the voxel jitter on top

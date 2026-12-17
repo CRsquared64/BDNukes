@@ -27,6 +27,7 @@ namespace BDNukes
             public double builtKt;
             public List<Crack> cracks;
             public Texture2D lava, charTex;
+            internal object texJob;
             public Material lavaMat, charMat;
             public Mesh ring;
             public float ringWidth;
@@ -173,19 +174,55 @@ namespace BDNukes
             y = (int)((lat + 90d) / 180d * TexH);
         }
 
+        sealed class TexJob { public Vis v; public Color32[] lava, chr; public volatile bool done; }
+        static readonly List<TexJob> texJobs = new List<TexJob>();
+
+        /// <summary>
+        /// Paints the lava and char textures on a worker thread (it was a 1-2 s freeze on the main thread for a big
+        /// damage event) and uploads them from the frame loop once they are ready.
+        /// </summary>
         static void BuildTextures(CelestialBody body, NukeWorldRecord r, Vis v, double threshold)
+        {
+            if (v.lava == null) v.lava = new Texture2D(TexW, TexH, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
+            if (v.charTex == null) v.charTex = new Texture2D(TexW, TexH, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
+            double radius = body.Radius; int stage = v.stage; var cracks = v.cracks; var scars = new List<NukeScar>(r.scars);
+            var job = new TexJob { v = v };
+            v.texJob = job;
+            texJobs.Add(job);
+            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try { ComputeTextures(radius, scars, cracks, stage, threshold, out job.lava, out job.chr); }
+                catch (Exception e) { Debug.LogWarning("[BDNukes]: Crack texture failed: " + e.Message); }
+                job.done = true;
+            });
+        }
+
+        static void UploadTextures()
+        {
+            for (int i = texJobs.Count - 1; i >= 0; i--)
+            {
+                var j = texJobs[i];
+                if (!j.done) continue;
+                texJobs.RemoveAt(i);
+                if (j.lava == null || j.v.texJob != j || j.v.lava == null) continue;     // failed, or a newer job replaced it
+                j.v.lava.SetPixels32(j.lava); j.v.lava.Apply(false);
+                j.v.charTex.SetPixels32(j.chr); j.v.charTex.Apply(false);
+            }
+        }
+
+        static void ComputeTextures(double bodyRadius, List<NukeScar> scarList, List<Crack> cracks, int stage, double threshold, out Color32[] lavaOut, out Color32[] chrOut)
         {
             var lava = new Color32[TexW * TexH];
             var chr = new Color32[TexW * TexH];
-            double circ = 2d * Math.PI * body.Radius;
+            double circ = 2d * Math.PI * bodyRadius;
             double mPerPx = circ / TexW;
             Color32 hot = new Color32(255, 235, 150, 255), mid = new Color32(255, 120, 30, 255), dark = new Color32(14, 9, 7, 255);
 
             // char and ejecta blankets round each ground zero
-            foreach (var sc in r.scars)
+            foreach (var sc in scarList)
             {
                 double fr = Math.Min(1d, sc.kt / Math.Max(1d, threshold));
-                double ag = Math.Min(0.9d, 0.05d + 0.55d * Math.Sqrt(fr) * (v.stage >= 3 ? 1.4d : 1d));
+                double ag = Math.Min(0.9d, 0.05d + 0.55d * Math.Sqrt(fr) * (stage >= 3 ? 1.4d : 1d));
                 Vector3d g = Unit(sc.lat, sc.lon);
                 int cx, cy; Pixel(g, out cx, out cy);
                 int ry = (int)(ag / Math.PI * TexH) + 2;
@@ -215,9 +252,9 @@ namespace BDNukes
                         byte al = (byte)Mathf.Clamp(255f * 0.8f * Mathf.Pow(k, 0.7f), 0f, 255f);
                         if (al > chr[i].a) chr[i] = new Color32(dark.r, dark.g, dark.b, al);
                         // a magma pool in the middle once the crust has cracked
-                        if (v.stage >= 2 && ang < ag * (v.stage >= 3 ? 0.5d : 0.28d))
+                        if (stage >= 2 && ang < ag * (stage >= 3 ? 0.5d : 0.28d))
                         {
-                            float pk = (float)(1d - ang / (ag * (v.stage >= 3 ? 0.5d : 0.28d)));
+                            float pk = (float)(1d - ang / (ag * (stage >= 3 ? 0.5d : 0.28d)));
                             byte la2 = (byte)Mathf.Clamp(255f * Mathf.Pow(pk, 0.5f), 0f, 255f);
                             Color32 col = Color32.Lerp(mid, hot, pk);
                             if (la2 > lava[i].a) lava[i] = new Color32(col.r, col.g, col.b, la2);
@@ -227,8 +264,8 @@ namespace BDNukes
             }
 
             // the cracks, dark halo first then the glowing core
-            if (v.cracks != null)
-                foreach (var c in v.cracks)
+            if (cracks != null)
+                foreach (var c in cracks)
                 {
                     for (int pass = 0; pass < 2; pass++)
                     {
@@ -236,7 +273,7 @@ namespace BDNukes
                         {
                             // walk the segment to the next point in sub-pixel steps so the stroke is continuous
                             Vector3d p0 = c.pts[i], p1 = i + 1 < c.pts.Count ? c.pts[i + 1] : c.pts[i];
-                            double seg = Math.Acos(Math.Max(-1d, Math.Min(1d, Vector3d.Dot(p0, p1)))) * body.Radius / mPerPx;
+                            double seg = Math.Acos(Math.Max(-1d, Math.Min(1d, Vector3d.Dot(p0, p1)))) * bodyRadius / mPerPx;
                             float t0 = (float)i / Mathf.Max(1, c.pts.Count - 1);
                             float rBase = Mathf.Max(2.1f, (float)(c.widthM / mPerPx) * 0.5f);
                             int steps = Mathf.Max(1, Mathf.CeilToInt((float)seg / Mathf.Max(1.1f, rBase * 0.55f)));
@@ -261,10 +298,7 @@ namespace BDNukes
                     }
                 }
 
-            if (v.lava == null) v.lava = new Texture2D(TexW, TexH, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
-            if (v.charTex == null) v.charTex = new Texture2D(TexW, TexH, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
-            v.lava.SetPixels32(lava); v.lava.Apply(false);
-            v.charTex.SetPixels32(chr); v.charTex.Apply(false);
+            lavaOut = lava; chrOut = chr;
         }
 
         static Shader Find(params string[] names)
@@ -334,6 +368,7 @@ namespace BDNukes
         {
             if (!NukeSettings.Current.worldDamage) return;
             NukeWorldDamage.Reapply();
+            UploadTextures();
             foreach (var r in new List<NukeWorldRecord>(NukeWorldDamage.All))
             {
                 var body = FlightGlobals.GetBodyByName(r.body);
