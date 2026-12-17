@@ -14,7 +14,7 @@ STATUS_HOOK="${STATUS_HOOK:-}"; hook() { [ -n "$STATUS_HOOK" ] && $STATUS_HOOK "
 pids() { ps -eo pid,comm | awk '$2 ~ /^KSP_x64/ {print $1}' | sort; }
 OUT="$HERE/out/stage-$STAGE-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$OUT" "$KSP/ClaudeTest" "$KSP/GameData/ClaudeTest/Plugins" "$KSP/saves/Claude-Test"
 LOG="$KSP/ClaudeTest/run.log"; : > "$LOG"
-build() { dotnet build "$HERE/$1/$1.csproj" -c Release -p:KSPDir="$KSP" -o "$HERE/obj-out/$1" 2>&1 | grep -E "error CS"; }
+build() { dotnet build "$HERE/$1/$1.csproj" -c Release -p:KSPDir="$KSP" -p:UseSharedCompilation=false -o "$HERE/obj-out/$1" 9>&- 2>&1 | grep -E "error CS"; }   # no compiler server holding the lock
 for proj in loader probe; do out=$(build $proj); [ -n "$out" ] && { echo "build of $proj failed:"; echo "$out" | head -5; exit 1; }; done
 cp "$HERE/obj-out/loader/ClaudeTest.dll" "$KSP/GameData/ClaudeTest/Plugins/"; cp "$HERE/obj-out/probe/ClaudeProbe.dll" "$KSP/ClaudeTest/probe.dll"
 echo game > "$KSP/ClaudeTest/quality.txt"; [ -n "$WD" ] && echo "$WD" > "$KSP/ClaudeTest/wd.txt"
