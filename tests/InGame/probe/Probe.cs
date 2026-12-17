@@ -215,6 +215,19 @@ if(stage=="UI"){ // settings window sections and the four alert themes
  for(int th=0;th<4;th++){ct.GetField("alertTheme").SetValue(cur,th);Records.Clear();var pos=(Vector3)fx.GetWorldSurfacePosition(v.latitude+8,v.longitude,0);alertT.GetMethod("OnDetonation",SF).Invoke(null,new object[]{fx,pos,th==1?3e5f:20000f,0f});yield return new WaitForSecondsRealtime(2.5f);yield return new WaitForEndOfFrame();Snap("ui-alert-theme"+th);}
  // settings round trip through the real ConfigNode
  Log("UI done");Log("DONE");yield break;}
+if(stage=="CREW"){ // #7: a crewed vessel is left alone by the cinematic camera unless "include crewed vessels" is on
+ SetOpt("chosen",true);SetOpt("enabled",true);GameEvents.onShowUI.Fire();filming=false;Wipe();
+ var cur=T("NukeSettings").GetProperty("Current",SF)!=null?T("NukeSettings").GetProperty("Current",SF).GetValue(null,null):T("NukeSettings").GetField("Current",SF).GetValue(null);var ct=cur.GetType();
+ ct.GetField("cinematicCamera").SetValue(cur,true);ct.GetField("blastAlert").SetValue(cur,false);ct.GetField("cinematicSlowMo").SetValue(cur,false);
+ var k=HighLogic.CurrentGame.CrewRoster.GetNewKerbal();v.parts[0].protoModuleCrew.Add(k);Log("CREW crew count="+v.GetCrewCount());
+ var camT=T("NukeCinematicCamera");var actP=camT.GetProperty("Active",SF);
+ foreach(bool crewed in new[]{false,true}){
+  ct.GetField("cinematicCameraCrewed").SetValue(cur,crewed);Wipe();FlightCamera.fetch.SetTargetVessel(v);FlightCamera.fetch.SetDistance(80);yield return new WaitForSecondsRealtime(3);
+  double la=v.latitude,lo=v.longitude+OffLon(v.latitude,6500);float d0=FlightCamera.fetch.Distance;float t0=Time.realtimeSinceStartup;Nuke(la,lo,30,20000f,3000f);float prev=d0,maxj=0,maxd=d0;bool everActive=false;
+  while(Time.realtimeSinceStartup-t0<14){float d=FlightCamera.fetch.Distance;maxj=Mathf.Max(maxj,Mathf.Abs(d-prev));prev=d;maxd=Mathf.Max(maxd,d);everActive|=(bool)actP.GetValue(null,null);yield return null;}
+  Log("CREW crewedSetting="+crewed+" cinematic camera engaged="+everActive+" start dist="+d0.ToString("F0")+" max dist="+maxd.ToString("F0")+" max single-frame jump="+maxj.ToString("F1")+" vesselAlive="+(v!=null&&!v.packed));
+  Snap("crew-"+(crewed?"included":"left-alone"));yield return new WaitForSecondsRealtime(1.5f);}
+ Log("CREWDONE");yield break;}
 if(stage=="CRAFT"){ // the O.D.I.N. Trainer craft: loads with only stock + BDArmory + BDNukes parts, one connected tree, the right modules
  var ship=ShipConstruction.LoadShip(dir+"odin-trainer.craft");
  if(ship==null){Log("CRAFT load failed");Log("CRAFTDONE");yield break;}
