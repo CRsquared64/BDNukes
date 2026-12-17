@@ -49,7 +49,9 @@ namespace BDNukes
         float W, R, hb, cSound;
         bool waves, shockRing;
         float lambda, cFront, k0, kMin, kMax, f, rMax, life, A0;
-        float bodyR, gee;
+        float bodyR, gee, boreGain;
+        const float SmallYield = 23f; // kt, Baker scale: ordinary waves only
+        const float FullBore = 250f;
 
         // sea depth around the burst (m, negative over land), filled a few rows a frame; then "open": 1 where the
         // wave can reach from the burst along that bearing, falling to 0 behind land
@@ -75,7 +77,7 @@ namespace BDNukes
             double spawnTime, float delay, bool useUT = false)
         {
             var s = NukeSettings.Current;
-            if (!(useUT ? NukeAftermath.Options.waves : s.waterWaves) || body == null || !body.ocean || W <= 0f) return;
+            if (AtCapacity || !(useUT ? NukeAftermath.Options.waves : s.waterWaves) || body == null || !body.ocean || W <= 0f) return;
             double terrain = body.pqsController != null ? body.TerrainAltitude(lat, lon, true) : 0d;
             if (terrain >= 0d) return;   // over land
             float hb = Mathf.Max(0f, (float)alt);
@@ -90,8 +92,12 @@ namespace BDNukes
             else f = 0.2f * Mathf.Exp(-(hb - R) / (0.7f * R));
             // a burst in a shallow sea can't throw much water: it digs the bottom instead
             f *= Mathf.Clamp(Mathf.Sqrt(seaDepth / (0.25f * lambda)), 0.25f, 1f);
+            // Suppress both the cinematic gain and the leading wall for small shots.
+            // A very small splash retains the fast, cosmetic surface shock only.
+            float gain = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(SmallYield, FullBore, W));
+            f *= Mathf.Lerp(1f / Dramatic, 1f, gain);
             float a0 = Dramatic * f * 1550f * Mathf.Pow(W, 0.54f) / lambda;   // height a wavelength out
-            bool waves = a0 >= 0.4f;
+            bool waves = W >= 10f && a0 >= 0.4f;
             // an underwater burst sends its shock up to the surface at the speed of sound in water: a pale, roughened ring racing out
             bool ring = (depth <= 0f && hb > 0.25f * R && hb < 12f * R && body.atmosphere) || (depth > 0f && depth < 3f * R);
             if (!waves && !ring) return;
@@ -99,6 +105,7 @@ namespace BDNukes
             var go = new GameObject("BDNukes_WaterWaves");
             var wave = go.AddComponent<NukeWaterWaves>();
             wave.universalTime = useUT;
+            wave.boreGain = gain * Mathf.Clamp01(1f - hb / R);
             wave.Setup(body, lat, lon, W, R, hb, depth > 0f ? 1500f : c, lambda, f, waves, ring, spawnTime, delay);
         }
 
@@ -118,8 +125,8 @@ namespace BDNukes
             float rFade = A0 / 0.25f;                               // where the waves are down to a quarter metre
             life = waves ? Mathf.Min(MaxLife, rFade / cFront) : 0f;
             float ringEnd = shockRing ? RingEnd() : 0f;
-            if (shockRing) life = Mathf.Max(life, ringEnd / cSound + 40f);
-            rMax = Mathf.Max(waves ? Mathf.Min(rFade, cFront * life) + lambda : 0f, ringEnd + 2f * R);
+            if (shockRing) life = Mathf.Max(life, 17f * R / cSound);
+            rMax = Mathf.Max(waves ? Mathf.Min(rFade, cFront * life) + lambda + 1.4f * R : 0f, ringEnd + 2f * R);
             rMax = Mathf.Min(rMax, 0.4f * bodyR);
             gridStep = rMax / GR;
             depthGrid = new float[GA * GR];
@@ -140,6 +147,7 @@ namespace BDNukes
             Anchor();
             active.Add(this);
             GameEvents.onGameSceneLoadRequested.Add(OnSceneChange);
+            if (waves && boreGain > 0f) Debug.Log($"[BDNukes]: Breaking crest starts at {1.4f * R:F0} m, speed {BoreSpeed:F1} m/s.");
             Debug.Log($"[BDNukes]: Sea {(waves ? $"waves: {A0 / lambda:F1} m high a wavelength ({lambda:F0} m) out, leading edge at {cFront:F0} m/s" : "")}{(waves && shockRing ? "; " : "")}{(shockRing ? "shock ring on the water" : "")}.");
         }
 
@@ -210,7 +218,7 @@ namespace BDNukes
         void FillGrid()
         {
             if (gridDone || body.pqsController == null) { gridDone = true; return; }
-            int budget = 240;
+            int budget = waves ? 128 : 32;
             while (budget-- > 0 && gridFilled < GA * GR)
             {
                 int ia = gridFilled / GR, ir = gridFilled % GR;
@@ -221,6 +229,7 @@ namespace BDNukes
                 gridFilled++;
             }
             if (gridFilled < GA * GR) return;
+            if (!waves) { gridDone = true; return; }
             // shadows behind land: along each bearing the wave is stopped by the first land it meets (soft edges, and
             // a little leak round small islands from the bearings beside it)
             var raw = new float[GA * GR];
@@ -254,7 +263,7 @@ namespace BDNukes
         void SampleGrid(float r, float fa, out float depth, out float open)
         {
             float fr = r / gridStep - 0.5f;
-            if (fr >= GR - 1) { depth = 1000f; open = 1f; return; }
+            fr = Mathf.Min(fr, GR - 1f);
             int a0 = (int)fa % GA, a1 = (a0 + 1) % GA;
             fr = Mathf.Max(0f, fr);
             int r0 = Mathf.Min((int)fr, GR - 1), r1 = Mathf.Min(r0 + 1, GR - 1);
@@ -287,49 +296,76 @@ namespace BDNukes
         const float WaveSpeedUp = 5f;
 
         float RIn => Mathf.Max(5f, t * Mathf.Sqrt(gee / (4f * kMax)));
-        float ROut => Mathf.Max(10f, t * Mathf.Sqrt(gee / (4f * kMin)));
+        float ROut => Mathf.Max(10f, t * cFront);
 
         /// <summary>Sea surface height (m), its rate of rise (m/s), its slope outward, and the outward speed of the
         /// water at the surface (m/s), r from the burst. "open"/"depth" from SampleSea.</summary>
         // The tsunami bore: a steep-fronted wall that rides the leading edge of the train. The dispersive train alone keeps its
         // strong waves close in, behind the burst's plume, and the long waves that outrun it are low swells; the bore is the
         // wave you actually see coming, tall at range, a steep face with a long back and a white, breaking crest.
-        float BoreSpeed => 0.85f * cFront;
-        float BoreR => BoreSpeed * t;
-        float BoreW => Mathf.Max(80f, 0.03f * BoreR + 0.25f * lambda);
-        float BoreH => Mathf.Min(0.9f * A0 / Mathf.Max(BoreR, 3f * R), 220f);
-        bool BoreOn => waves && t > 0.5f && BoreR > 1.2f * R;
+        // Start the lip just outside the column, where the cavity displaces water.
+        // Its radius, unlike the expanding air shock, is an arc length along the sea.
+        float BoreSpeed => .9f * cFront;
+        float BoreR => 1.4f * R + BoreSpeed * t;
+        float BoreW => Mathf.Max(80f, .03f * BoreR + .25f * lambda);
+        float BoreH => Mathf.Min(1.15f * A0 / Mathf.Max(BoreR, 2.5f * R), 220f)
+            * boreGain * Mathf.SmoothStep(0f, 1f, t / 5f);
+        bool BoreOn => waves && boreGain > 0f && t > .5f;
+        float OuterEdge => BoreOn ? BoreR + .85f * BoreW : ROut;
 
-        void Wave(float r, float depth, float open, out float eta, out float etaT, out float slope, out float u, out float foam)
+        // All bearings on a mesh row share the same wave phase and bore profile.
+        // Evaluate the transcendental functions once per row, or once per floating part.
+        struct Profile
         {
-            WaveTrain(r, depth, open, out eta, out etaT, out slope, out u, out foam);
-            if (!BoreOn || open <= 0f) return;
-            float rb = BoreR, wb = BoreW, sd = r - rb;
-            float a = sd >= 0f ? 0.35f * wb * 0.55f : 1.6f * wb;     // short, steep face ahead; long back behind
-            float p = Mathf.Exp(-(sd * sd) / (a * a));
-            if (p < 0.004f) return;
-            float dpt = Mathf.Max(depth, 0.5f);
-            float hb2 = BoreH * Mathf.Clamp01((rb - 1.2f * R) / (1.5f * R + 1f)) * open;
-            hb2 = Mathf.Min(hb2, 0.8f * dpt + 3f);                    // in shallows it can't stand taller than the water is deep
-            float e = hb2 * p;
-            float dedr = hb2 * p * (-2f * sd / (a * a));
-            eta += e; slope += dedr; etaT += -BoreSpeed * dedr;
-            u += 0.5f * BoreSpeed * e / Mathf.Max(dpt, e + 10f);
-            // white on the crest and its leading face only, so the body of the wave behind reads as dark lit water
-            foam = Mathf.Max(foam, Mathf.Clamp01((p - 0.5f) * 3f) * (sd > -0.5f * wb ? 1f : 0.35f) * Mathf.Clamp01(hb2 / 5f));
+            public float k, amplitude, cos, sin, omega;
+            public float bore, derivative, white;
         }
 
-        void WaveTrain(float r, float depth, float open, out float eta, out float etaT, out float slope, out float u, out float foam)
+        Profile ProfileAt(float r)
         {
-            eta = etaT = slope = u = foam = 0f;
-            if (!waves || t <= 0.5f || open <= 0f || r <= 1f) return;
+            Profile q = default;
+            if (!waves || t <= .5f || r <= 1f) return q;
+            if (BoreOn)
+            {
+                float sd = r - BoreR, wb = BoreW;
+                float a = (sd >= 0f ? .24f : 1.6f) * wb;
+                float p = Mathf.Exp(-(sd * sd) / (a * a));
+                q.bore = p;
+                q.derivative = -2f * sd * p / (a * a);
+                // A continuous crest with a short tongue of froth washing down its face.
+                float width = (sd >= 0f ? .27f : .48f) * wb;
+                q.white = Mathf.Exp(-(sd * sd) / (width * width));
+            }
             float k = gee * t * t / (4f * r * r);
             float x = Mathf.Log(k / k0) / Spread;
-            if (x * x > 4.84f * 1.3f) return;
-            float weight = Mathf.Exp(-0.5f * x * x);
-            float A = Mathf.Min(0.11f * lambda * f, A0 / Mathf.Max(r, 0.5f * lambda)) * weight * open;
-            // the cavity's own first seconds: the waves rise as it forms
-            A *= Mathf.Clamp01(t / (0.5f * lambda / Mathf.Sqrt(gee / k0)));
+            if (x * x > 4.84f * 1.3f) return q;
+            q.k = k;
+            q.amplitude = Mathf.Min(.11f * lambda * f, A0 / Mathf.Max(r, .5f * lambda)) * Mathf.Exp(-.5f * x * x)
+                * Mathf.Clamp01(t / (.5f * lambda / Mathf.Sqrt(gee / k0)));
+            q.cos = Mathf.Cos(k * r);
+            q.sin = Mathf.Sin(k * r);
+            q.omega = Mathf.Sqrt(gee * k);
+            return q;
+        }
+
+        void Wave(ref Profile q, float height, float depth, float open, out float eta, out float etaT, out float slope, out float u, out float foam)
+        {
+            WaveTrain(ref q, depth, open, out eta, out etaT, out slope, out u, out foam);
+            if (q.bore < .001f || open <= 0f || depth <= 0f) return;
+            float h = Mathf.Min(height * open, .8f * depth + 3f);
+            float e = h * q.bore;
+            eta += e;
+            slope += h * q.derivative;
+            etaT -= BoreSpeed * h * q.derivative;
+            u += .5f * BoreSpeed * e / Mathf.Max(depth, e + 10f);
+            foam = Mathf.Max(foam, q.white * Mathf.Clamp01(h / 5f));
+        }
+
+        static void WaveTrain(ref Profile q, float depth, float open, out float eta, out float etaT, out float slope, out float u, out float foam)
+        {
+            eta = etaT = slope = u = foam = 0f;
+            if (q.amplitude <= 0f || open <= 0f || depth <= 0f) return;
+            float k = q.k, A = q.amplitude * open;
             // shoaling: once the sea is shallower than half a wavelength the wave slows, bunches up and grows
             float dpt = Mathf.Max(depth, 0.5f);
             float half = Mathf.PI / k;
@@ -338,9 +374,7 @@ namespace BDNukes
             // water can't stand steeper than this: the rest breaks (whitecaps)
             float steep = A * k;
             if (steep > 0.34f) { A = 0.34f / k; }
-            float ph = gee * t * t / (4f * r);
-            float c = Mathf.Cos(ph), sn = Mathf.Sin(ph);
-            float omega = Mathf.Sqrt(gee * k);
+            float c = q.cos, sn = q.sin, omega = q.omega;
             eta = A * c;
             etaT = -A * omega * sn;
             slope = A * k * sn;
@@ -425,26 +459,24 @@ namespace BDNukes
         void BuildWave()
         {
             // rows evenly spaced in the waves' phase, so every crest gets the same number of rows however tight
-            float rOut = ROut, rIn = RIn;
+            float rOut = OuterEdge, rIn = RIn;
             float g4 = gee * t * t / 4f;
             float phOut = g4 / rOut, phIn = g4 / rIn;
-            // the last rows run linearly across the bore (a few per front width), the rest are spaced in phase as before
-            int nLin = 0; float rLin = rOut;
-            if (BoreOn)
-            {
-                float rEnd = Mathf.Min(rOut, BoreR + 3f * BoreW);
-                rLin = Mathf.Clamp(BoreR - 4f * BoreW, rIn * 1.5f, rEnd * 0.98f);
-                if (rEnd > rLin * 1.02f) { nLin = NRW * 5 / 12; rOut = rEnd; }
-            }
-            int nPh = NRW - nLin;
-            float phLin = g4 / rLin;
+            float boreHeight = BoreH;
+            // Reserve rows on both sides of the crest, including its exact peak.
+            int nPh = BoreOn ? NRW - 40 : NRW;
+            int peak = NRW - 12;
+            float rLin = Mathf.Max(rIn * 1.5f, BoreR - 4f * BoreW);
+            float phLin = BoreOn ? g4 / rLin : phOut;
             int idx = 0;
             for (int j = 0; j <= NRW; j++)
             {
                 float fj = j / (float)NRW;
-                float r = nLin > 0
-                    ? (j <= nPh ? g4 / Mathf.Lerp(phIn, phLin, j / (float)nPh) : Mathf.Lerp(rLin, rOut, (j - nPh) / (float)nLin))
-                    : g4 / Mathf.Lerp(phIn, phOut, fj);
+                float r = j <= nPh ? g4 / Mathf.Lerp(phIn, phLin, j / (float)nPh)
+                    : j <= peak ? Mathf.Lerp(rLin, BoreR, (j - nPh) / (float)(peak - nPh))
+                    : Mathf.Lerp(BoreR, rOut, (j - peak) / (float)(NRW - peak));
+                Profile profile = ProfileAt(r);
+                float kk = Mathf.Max(1e-5f, g4 / (r * r));
                 // Each vertex on a row has the same phase, spherical radius and
                 // dispersion. Only depth and land shadow vary with bearing.
                 float phi = r / bodyR, sp = Mathf.Sin(phi), cp = Mathf.Cos(phi), half = Mathf.Sin(phi*.5f);
@@ -454,17 +486,16 @@ namespace BDNukes
                 {
                     float c = bearings[i].x, s = bearings[i].y;
                     SampleGrid(r, i * (GA / (float)NA), out float depth, out float open);
-                    Wave(r, depth, open, out float eta, out _, out float slope, out _, out float foam);
+                    Wave(ref profile, boreHeight, depth, open, out float eta, out _, out float slope, out _, out float foam);
                     // drawn just above the sea so the ocean doesn't swallow the troughs: their depth shows in the light
                     float h = 0.35f + Mathf.Max(eta, 0.12f * eta);
                     Vector3 nUp = new Vector3(sp*s, cp, sp*c);
                     Vector3 p = new Vector3(nUp.x*bodyR, drop, nUp.z*bodyR) + nUp*h;
-                    Vector3 outward = new Vector3(s, 0f, c);
+                    Vector3 outward = new Vector3(cp*s, -sp, cp*c);
                     wv[idx] = p;
                     wn[idx] = (nUp - outward * slope).normalized;
                     wf[idx] = new Vector4(nUp.x, nUp.y, nUp.z, eta);
                     // the wave's local height (its envelope, not the height at this phase): how strongly it shades
-                    float kk = Mathf.Max(1e-5f, gee * t * t / (4f * r * r));
                     float amp = Mathf.Sqrt(eta * eta + slope * slope / (kk * kk));
                     float shade = Mathf.Clamp01(amp / 0.5f);
                     float sea = depth > 0f ? 1f : 0f;
@@ -518,11 +549,11 @@ namespace BDNukes
 
         void FixedUpdate()
         {
-            if (!waves || body == null || !FlightGlobals.ready || t <= 0f) return;
+            if (!waves || body == null || FlightGlobals.currentMainBody != body || !FlightGlobals.ready || t <= .5f) return;
             if (FlightGlobals.VesselsLoaded == null) return;
             Vector3d center = body.position;
             Vector3 up0 = transform.up, north0 = transform.forward, east0 = transform.right;
-            float rOutP = ROut + 0.1f * lambda, rInP = RIn;
+            float rOutP = OuterEdge, rInP = RIn, boreHeight = BoreH;
             for (int vi = 0; vi < FlightGlobals.VesselsLoaded.Count; vi++)
             {
                 Vessel v = FlightGlobals.VesselsLoaded[vi];
@@ -535,7 +566,8 @@ namespace BDNukes
                     Vector3 rel = (Vector3)((Vector3d)p.rb.worldCenterOfMass - center);
                     float alt = rel.magnitude - bodyR;
                     Vector3 pUp = rel.normalized;
-                    float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(pUp, up0), -1f, 1f));
+                    // A float dot product rounds to one over short distances on Kerbin.
+                    float ang = 2f * Mathf.Asin(Mathf.Clamp01(.5f * (pUp - up0).magnitude));
                     float r = ang * bodyR;
                     if (r > rOutP || r < rInP) continue;
                     Vector3 flat = Vector3.ProjectOnPlane(pUp, up0);
@@ -544,21 +576,23 @@ namespace BDNukes
                     if (m < 1e-6f) { c = 1f; s = 0f; } else { c /= m; s /= m; }
                     SampleSea(r, c, s, out float depth, out float open);
                     if (depth <= 0f) continue;
-                    Wave(r, depth, open, out float eta, out float etaT, out _, out float u, out _);
+                    Profile profile = ProfileAt(r);
+                    if (profile.amplitude <= 0f && profile.bore < .001f) continue;
+                    Wave(ref profile, boreHeight, depth, open, out float eta, out float etaT, out _, out float u, out _);
                     float size = Mathf.Clamp(p.prefabSize.magnitude * 0.5f, 0.5f, 6f);
                     float sub = eta - alt;                         // how far under the raised surface
                     if (sub < -size) continue;
                     float decay = Mathf.Exp(-Mathf.Max(0f, -alt) * 2f * Mathf.PI / lambda);
                     // the water's own motion at this point: out along the surface and up/down with it
-                    Vector3 outward = Vector3.ProjectOnPlane((Vector3)(pUp - up0 * Vector3.Dot(pUp, up0)), pUp);
-                    outward = outward.sqrMagnitude > 1e-12f ? outward.normalized : Vector3.zero;
+                    Vector3 outward = Vector3.ProjectOnPlane(-up0, pUp).normalized;
                     Vector3 vWater = (outward * u + pUp * etaT) * decay;
                     Vector3 vPart = (Vector3)(p.rb.velocity + Krakensbane.GetFrameVelocity()) - (Vector3)v.mainBody.getRFrmVel(p.rb.worldCenterOfMass);
                     Vector3 acc = (vWater - vPart) * 0.9f * Mathf.Clamp01(sub / size + 0.5f);
                     // the sea is raised (or lowered) under the part: hold it up on the crest as the stock sea would at 0
                     float wet = Mathf.Clamp01((sub + 0.5f * size) / size);
                     float stockWet = Mathf.Clamp01((-alt + 0.5f * size) / size);
-                    float lift = (wet - stockWet) * gee * 1.6f * Mathf.Clamp((float)p.buoyancy, 0.3f, 2f);
+                    // The wave clock is accelerated. Buoyancy still uses the body's actual gravity.
+                    float lift = (wet - stockWet) * (gee / WaveSpeedUp) * 1.6f * Mathf.Clamp((float)p.buoyancy, 0.3f, 2f);
                     acc += pUp * lift;
                     p.rb.AddForce(acc * open, ForceMode.Acceleration);
                 }
