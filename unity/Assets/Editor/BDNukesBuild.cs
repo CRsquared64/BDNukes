@@ -343,6 +343,17 @@ public static class BDNukesBuild
             Sheet(shader, noise, Path.Combine(outDir, "20_matrix.png"), 4, shots.ToArray());
         }
 
+        // the same matrix for a free air burst 2 km up (BDNUKES_TESTS=21)
+        {
+            var ws = new[] { 15f, 300f, 5000f, 50000f };
+            var ts = new[] { 4f, 15f, 45f, 120f };
+            var shots = new System.Collections.Generic.List<Shot>();
+            foreach (var w in ws)
+                foreach (var tt in ts)
+                    { float dist = 4200f * Mathf.Pow(w / 15f, 0.4f); shots.Add(new Shot { W = w, t = tt, sunVis = 1f, haze = 0.03f, cam = new Vector3(0f, 2600f + 0.02f * dist, -dist), lookFrac = 0.93f, fov = 40f, air = true }); }
+            Sheet(shader, noise, Path.Combine(outDir, "21_matrix_air.png"), 4, shots.ToArray());
+        }
+
         BDNukesWaterTest.Sheet(outDir);
 
         Debug.Log("[BDNukesBuild] test renders written to " + outDir);
