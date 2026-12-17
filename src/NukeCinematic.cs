@@ -739,7 +739,11 @@ namespace BDNukes
             if (airFx || underwater)
             {
                 if (airFx && !overOcean && !merged && !soundPlayed && hb < 8f * R && s.precursorDust)
-                    arrival = Make(transform, "ShockArrival", NukeAssets.Smoke, 128, seed + 38, false);
+                {
+                    // Budget this layer with the rest, but keep it out of the distant cloud haze.
+                    if (planning) plannedBase += 128;
+                    else arrival = new Layer(transform, "ShockArrival", NukeAssets.Smoke, Mathf.Min(N(128), 192), seed + 38, false);
+                }
                 shock = Make(transform, "ShockFront", NukeAssets.Ring, 1, seed + 13, false, false);
                 // over water the Wilson dome is part of the column's look, so it stays on every preset
                 if (s.wilsonCloud || underwater) wilson = Make(transform, "WilsonCloud", NukeAssets.Mist, 220, seed + 14, false);
@@ -793,7 +797,6 @@ namespace BDNukes
         float ShockRadius(float time) => R + c * Mathf.Max(0f, time);
         bool flashInit;
         float flashClock;
-        int flashFrame = -1;
 
         /// <summary>
         /// The white-out as the viewer lives it, in real seconds since the burst: full within a few frames, held a
@@ -953,7 +956,7 @@ namespace BDNukes
             }
             if (ringWave != null) UpdateRingWaves();
             // Local flight views check the final camera pose in pre-cull.
-            if (MapView.MapIsEnabled || !airFx) UpdateAudioAndShake(cam);
+            if (MapView.MapIsEnabled || !airFx || (cam != null && !cam.isActiveAndEnabled)) UpdateAudioAndShake(cam);
         }
 
         void UpdateAnchor()
@@ -1836,8 +1839,15 @@ namespace BDNukes
         {
             int n = flash.Begin();
             float fi = FlashIntensity(t);
-            // Wide, warm scattering around the pulse. Keep it visible as the fast double flash subsides.
-            float bloom = airFx ? airW * Mathf.Clamp01(s.screenTint) * Mathf.Exp(-t / 1.5f) : 0f;
+            // Advance once per rendered frame. Both the halo and screen exposure
+            // recover in real seconds in slow motion, and stop in freeze mode.
+            if (!flashInit)
+            {
+                flashInit = true;
+                flashClock = restored && !replay ? 99f : .015f;
+            }
+            else if (NukeFXManager.FxRate > 0f) flashClock += Time.unscaledDeltaTime;
+            float bloom = airFx ? airW * Mathf.Clamp01(s.screenTint) * Mathf.Exp(-flashClock / 1.5f) : 0f;
             float scale = (1f + 2f * vacW + hiW) * Mathf.Lerp(1f, 0.3f, SS(0.3f + tMax, 1.5f + 3f * tMax, t));
             for (int i = 0; i < n; i++)
             {
@@ -2814,7 +2824,7 @@ namespace BDNukes
                     StartCoroutine(Echo(vol * 0.45f, Mathf.Lerp(2.5f, 6f, SS(1000f, 1e6f, W)), W >= 1e5f));
             }
 
-            if (arrival != null && s.precursorDust && !MapView.MapIsEnabled)
+            if (arrival != null && s.precursorDust && cam.isActiveAndEnabled && !MapView.MapIsEnabled)
                 StartArrival(cam, airSound);
             NukeFXManager.Instance.AddShake(closeness * airSound, 1.5f + 3f * closeness);
             NukeFXManager.Instance.AddShake(0.2f * Mathf.Max(closeness, 0.15f) * airSound, 12f);
@@ -2833,7 +2843,7 @@ namespace BDNukes
             }
         }
 
-        internal float lastStare, lastSkyRed;
+        internal float lastSkyRed;
 
         /// <summary>
         /// The sky briefly turns red after a big airburst (the fireball's glow, and NO2 and dust in the shock-heated air),
@@ -2881,21 +2891,11 @@ namespace BDNukes
             float reach = 56f * R * airW + 30f * R * hiW + 80f * R * vacW;      // distance where the flash is full strength; it falls off as 1/d^2 beyond
             // the eye (or camera) stops down after the first instants, so a megaton's seconds-long thermal pulse
             // reads as a blinding glare rather than seconds of solid white screen
-            // looking straight at it, the flash is blinding: it whites the screen out and the glare lingers
             float stare = SS(0.55f, 0.93f, facing);
-            float adapt = Mathf.Lerp(1f, Mathf.Lerp(0.4f, 0.8f, stare), SS(0.3f, 4f, t));
+            float adapt = Mathf.Lerp(1f, Mathf.Lerp(0.4f, 0.8f, stare), SS(0.3f, 4f, flashClock));
             float reachK = Mathf.Clamp01((reach / (d + 1f)) * (reach / (d + 1f)));    // inverse square of the distance
-            // The screen flash runs on its own real-time clock: slow motion stretches effect time ~4x, which delayed the
-            // peak and dragged the tail out. A restored cloud (scene change, reload) doesn't flash again.
-            if (!flashInit) { flashInit = true; flashClock = (restored && !replay) ? 99f : 0f; }
-            if (flashFrame != Time.frameCount)
-            {
-                flashFrame = Time.frameCount;
-                if (NukeFXManager.FxRate > 0f) flashClock += Time.unscaledDeltaTime;
-            }
             flashAmount = ScreenFlash(flashClock) * adapt * reachK * vis;
             flashAmount = Mathf.Clamp01(flashAmount * (1f + 2.4f * stare * reachK));
-            lastStare = stare * Mathf.Clamp01(1.5f * flashAmount) * reachK;
             if (airFx) tintAmount = 0.35f * airW * Mathf.Pow(Glow(t), 0.8f) * Mathf.Clamp01(15f * R / (d + 1f)) * vis * Mathf.Lerp(1f, 0.3f, SS(1f, 5f, flashClock));
             // bloom: a warm veil that outlasts the flash and reaches further, so a big blast seen from afar still blooms
             if (airFx) tintAmount = Mathf.Max(tintAmount, 0.42f * airW * Mathf.Exp(-flashClock / 1.5f) * Mathf.Clamp01(100f * R / (d + 1f)) * vis);

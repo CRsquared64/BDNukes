@@ -434,18 +434,18 @@ namespace BDNukes
             if (Event.current.type != EventType.Repaint || active.Count == 0) return;
             // Overlapping flashes combine like stacked translucent layers (1 - product of (1 - f)), and the
             // total is capped so a salvo can't white the screen out for seconds on end.
-            float clear = 1f, tint = 0f, stare = 0f, skyRed = 0f;
+            float clear = 1f, tint = 0f, skyRed = 0f;
             for (int i = 0; i < active.Count; i++)
             {
                 if (active[i] == null) continue;
                 active[i].GetScreenContribution(out float f, out float w);
                 clear *= 1f - Mathf.Clamp01(f);
                 tint = Mathf.Max(tint, w);
-                stare = Mathf.Max(stare, active[i].lastStare); skyRed = Mathf.Max(skyRed, active[i].lastSkyRed);
+                skyRed = Mathf.Max(skyRed, active[i].lastSkyRed);
             }
             var s = NukeSettings.Current;
-            // the combined flash is capped so a salvo can't white the screen out for seconds, but staring at a blast can
-            float flash = Mathf.Min(Mathf.Clamp01((1f - clear) * s.screenFlash), Mathf.Lerp(s.maxScreenFlash, 1f, stare));
+            // The configured ceiling applies even when looking directly into the flash.
+            float flash = Mathf.Min(Mathf.Clamp01((1f - clear) * s.screenFlash), s.maxScreenFlash);
             skyRed = Mathf.Clamp01(skyRed * s.screenTint);
             tint = Mathf.Clamp01(tint * s.screenTint);
             if (flash < 0.003f && tint < 0.003f && veil < 0.003f && skyRed < 0.003f) return;

@@ -54,8 +54,6 @@ namespace BDNukes
                 arrivalStrength = 0f;
                 return;
             }
-            // This layer is at the listener, outside the distant cloud's haze and deck.
-            arrival.sizeMul = arrival.alphaMul = 1f;
             int n = arrival.Begin();
             int puffs = (n * 3 + 4) / 5;
             float light = Mathf.Lerp(.32f, 1f, daylight * sunVisCam);

@@ -232,7 +232,8 @@ namespace BDNukes
             s.magneticStreamers = Toggle("Magnetic field streamers", s.magneticStreamers, Visual);
             s.burstLOD = Toggle("Burst LOD (many detonations)", s.burstLOD, Performance);
             s.groundAfterglow = Toggle("Ground afterglow", s.groundAfterglow, Visual);
-            s.debrisTrails = Toggle("Debris smoke trails", s.debrisTrails, Performance);
+            s.precursorDust = Toggle("Ground shock and arrival dust", s.precursorDust, Performance);
+            s.debrisTrails = Toggle("Debris smoke trails and arrival grit", s.debrisTrails, Performance);
             s.craftScorch = Toggle("Flash scorches nearby craft", s.craftScorch, Visual);
             s.distantView = Toggle("Show distant bursts in orbit", s.distantView, Visual);
             if (!NukeAftermath.Enabled) s.waterWaves = Toggle("Waves and ocean shock rings", s.waterWaves, Gameplay);
@@ -259,6 +260,7 @@ namespace BDNukes
                 s.magneticStreamers = Defaults.magneticStreamers;
                 s.burstLOD = Defaults.burstLOD;
                 s.groundAfterglow = Defaults.groundAfterglow;
+                s.precursorDust = Defaults.precursorDust;
                 s.debrisTrails = Defaults.debrisTrails;
                 s.craftScorch = Defaults.craftScorch;
                 s.distantView = Defaults.distantView;
