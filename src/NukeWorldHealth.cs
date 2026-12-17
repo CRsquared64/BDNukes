@@ -40,7 +40,7 @@ namespace BDNukes
                 text += FormattableString.Invariant($"  {100 * stripped:0}% of air lost.");
             text += stage == 4 ? "\nShattered moons do not heal."
                 : FormattableString.Invariant($"\nDamage halves in {s.worldHealDays:0.##} Kerbin days.");
-            if (!s.worldDamage) text += "\nNew damage is off.";
+            if (!s.worldDamage) text += "\nWorld damage is off. Healing updates when re-enabled.";
             return text;
         }
 
