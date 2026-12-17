@@ -8,7 +8,7 @@ Paste into the KSP forum thread. Replace the `SCREENSHOT:` lines with uploaded i
 
 2.1.0 is about orbit and about worlds: a nuclear railgun station that can shoot asteroids out of the sky, and blasts big enough that a world remembers them, all the way up to a moon coming apart into a ring.
 
-SCREENSHOT: the station firing (hero shot)
+SCREENSHOT: docs/screenshots/2.1.0/cloud-from-above.jpg (a gigaton burst and its shock ring, seen from above)
 
 ### What's new
 
@@ -28,7 +28,7 @@ SCREENSHOT: asteroid panel / authorisation prompt
 - Mission Control reports each stage; a damaged world hazes its low sky with ash; in career a wrecked world can cost reputation (optional).
 - World health is shown the same way in settings, the map, the tracking station and the alert.
 
-SCREENSHOT: the Mun breakup / ring
+SCREENSHOT: the Mun breakup / ring (still needed: the station firing at the Mun, then the ring from orbit)
 
 **Gigaton and beyond**
 - Railgun yields up to 1 Tt. Flash brightness follows the inverse square of distance: blinding up close, a faint point far off. Ground shock, pressure-wave echoes and ejecta rain for gigaton bursts.
@@ -37,6 +37,9 @@ SCREENSHOT: the Mun breakup / ring
 - **New cloud style** (setting, opt-in): a cheaper mushroom cloud with a dust pedestal, so big blasts cost much less frame time. Needs the shader bundle that ships in the download.
 - Detonation alert themes (Classic, DEFCON, Geiger, Minimal) and five alert sounds.
 - Settings presets (Cinematic, Performance, Realistic), collapsible sections and test scenarios you can fire from the window.
+
+SCREENSHOT: docs/screenshots/2.1.0/mushroom-and-shock-ring.jpg (the new cloud style and the expanding shock ring)
+SCREENSHOT: docs/screenshots/2.1.0/cloud-over-the-sea.jpg (an ocean burst)
 
 ### Fixed
 The railgun beam wedge, the lava and crack ground jumping with the camera, freezes when a world takes damage (textures now paint on a worker thread), and blasts that whited the sky out with a hard-edged slab. Full list in the changelog.
@@ -47,6 +50,6 @@ Some 2.1.0 features have only been partly tested in game: the tsunami wave front
 ### Install
 Same as before: copy `GameData/BDNukes` (and `Ships` for the Trainer craft) into KSP, or use CKAN. Needs BDArmory Plus, ModuleManager and Harmony. The raymarched cloud shaders need DirectX 11 (Windows).
 
-Download: GitHub releases. Source and changelog: the repository.
+Download: https://github.com/CRsquared64/BDNukes/releases/tag/v2.1.0 (BDNukes-2.1.0.zip). Source and changelog: the repository.
 
 TRAILER: link (the trailer uses scripted cameras, a ring time-lapse and a mixed soundtrack; see docs/TRAILER-PARITY.md for what is identical to the game)
