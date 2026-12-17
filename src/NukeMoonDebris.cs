@@ -406,6 +406,15 @@ namespace BDNukes
         }
 
         /// <summary>Called every frame for a shattered moon, from the world visuals.</summary>
+        static CelestialBody focusBody; static Vector3 focusPos;
+
+        /// <summary>Where the breakup is, in scaled space (the debris flies ahead of the moon along its orbit while time is compressed): for a camera that follows it.</summary>
+        public static bool TryFocus(CelestialBody body, out Vector3 scaled)
+        {
+            scaled = focusPos;
+            return focusBody == body;
+        }
+
         public static void Draw(CelestialBody body, NukeWorldRecord r)
         {
             var parent = body.referenceBody;
@@ -451,6 +460,7 @@ namespace BDNukes
 
                 // fireball and shock halo
                 Vector3 fc = parentS + frame * (Vector3)(centre * inv);
+                focusBody = body; focusPos = compressed ? fc : parentS;
                 if (compressed)
                 {
                     float fa = Mathf.Clamp01(1f - (float)tb / 18f), ft = (float)tb;
