@@ -421,6 +421,20 @@ MapView.EnterMapView();yield return new WaitForSecondsRealtime(2);var pcO=Planet
 foreach(var dt in new[]{2f,3f,4f,6f}){yield return new WaitForSecondsRealtime(dt);Snap("o"+shot+"-"+pr[0]+"-map-"+Time.frameCount);}
 Log("shot "+shot+" done: "+Call(T("NukeWorldDamage"),"Status",tb));}
 Log("DONE");yield break;}
+if(stage=="CAMDEATH"){ // a blast destroys the active vessel while the cinematic camera is on: does the camera stay sane?
+SetOpt("chosen",true);SetOpt("enabled",true);
+var curC=T("NukeSettings").GetProperty("Current",SF)!=null?T("NukeSettings").GetProperty("Current",SF).GetValue(null,null):T("NukeSettings").GetField("Current",SF).GetValue(null);
+curC.GetType().GetField("cinematicCamera").SetValue(curC,true);curC.GetType().GetField("cinematicCameraCrewed").SetValue(curC,true);
+var fcC=FlightCamera.fetch;fcC.SetTargetVessel(v);fcC.SetDistance(25);yield return new WaitForSecondsRealtime(3);
+Vector3d p0=v.GetWorldPos3D();Log("CAMDEATH vessel="+v.vesselName+" parts="+v.parts.Count+" camDist="+fcC.Distance.ToString("F0")+" mode="+fcC.mode);
+double laC=v.latitude,loC=v.longitude;Nuke(laC+0.002,loC,350f,float.Parse(File.Exists(dir+"wd.txt")?File.ReadAllText(dir+"wd.txt").Trim():"50"));
+float tc0=Time.realtimeSinceStartup;int kk=0;float maxJump=0f;Vector3 lastPos=fcC.transform.position;
+while(Time.realtimeSinceStartup-tc0<25f){yield return new WaitForSecondsRealtime(0.25f);var av=FlightGlobals.ActiveVessel;kk++;
+ Vector3 cp=fcC.transform.position;float jump=(cp-lastPos).magnitude;lastPos=cp;if(jump>maxJump)maxJump=jump;
+ double fromBurst=av!=null?(double)Vector3d.Distance(av.GetWorldPos3D(),(Vector3d)cp):-1;
+ Log("CAMDEATH t="+(Time.realtimeSinceStartup-tc0).ToString("F2")+" active="+(av!=null?av.vesselName:"none")+" camDist="+fcC.Distance.ToString("F0")+" mode="+fcC.mode+" tgtMode="+fcC.targetMode+" camToVessel="+fromBurst.ToString("F0")+" jump="+jump.ToString("F0")+" camAlt="+FlightGlobals.currentMainBody.GetAltitude(cp).ToString("F0"));
+ if(kk==4||kk==12||kk==24||kk==44||kk==80)Snap("camdeath-"+kk);}
+Log("CAMDEATH maxJump="+maxJump.ToString("F0")+" finalCamAlt="+FlightGlobals.currentMainBody.GetAltitude(fcC.transform.position).ToString("F0"));Log("DONE");yield break;}
 if(stage=="SNOWFLICK"){ // nuclear winter snow blanket: count tile pops and compare consecutive frames, old behaviour vs the fix
 SetOpt("chosen",true);SetOpt("enabled",true);SetOpt("weather",true);SetOpt("snow",true);
 var am0=T("NukeAftermath");double la0=v.latitude,lo0=v.longitude+OffLon(v.latitude,6000);var rnd0=new System.Random(11);
