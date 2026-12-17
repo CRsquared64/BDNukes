@@ -63,6 +63,16 @@ namespace BDNukes
             }
         }
 
+        /// <summary>Smooth 2D value noise on an integer lattice, 0..1.</summary>
+        static double ValueNoise(double x, double y, int seed)
+        {
+            int xi = (int)Math.Floor(x), yi = (int)Math.Floor(y);
+            double fx = x - xi, fy = y - yi;
+            fx = fx * fx * (3d - 2d * fx); fy = fy * fy * (3d - 2d * fy);
+            double a = Hash01(xi, yi, seed), b = Hash01(xi + 1, yi, seed), c = Hash01(xi, yi + 1, seed), d = Hash01(xi + 1, yi + 1, seed);
+            return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+        }
+
         static double Smooth(double a, double b, double x)
         {
             double t = Math.Max(0d, Math.Min(1d, (x - a) / (b - a)));
@@ -88,11 +98,12 @@ namespace BDNukes
             double step = cl * 0.3d;
             double core = 1d - Smooth(0.3d, 1d, x);
             double h = Hash01((int)Math.Floor(e / cl), (int)Math.Floor(n / cl), seed);
-            double h2 = Hash01((int)Math.Floor(e / (cl * 0.5d)) + 7919, (int)Math.Floor(n / (cl * 0.5d)) - 104729, seed + 1);
-            double dep;
-            if (h < 0.1d * (1d - 0.4d * core)) dep = -rim * core * (0.4d + 0.8d * h2);            // rubble heaped over the quarry
-            else if (h > 0.95d) dep = depth * core * (1.3d + 0.9d * h2);                            // a shaft
-            else dep = depth * core * (0.2d + 0.8d * h) + step * (h2 - 0.5d) * 2d * core;           // the quarried floor
+            // a smooth, large-scale floor so neighbouring columns differ by a step or two (no needles), then the voxel jitter on top
+            double lo = ValueNoise(e / (cl * 4d), n / (cl * 4d), seed + 3);
+            double dep = depth * core * (0.35d + 0.65d * lo);
+            dep += step * (Math.Floor(h * 3d) - 1d) * core * 0.6d;                                  // one step up or down per column
+            if (h > 0.985d) dep *= 1.5d;                                                              // an occasional deeper shaft
+            else if (h < 0.04d) dep = -rim * core * 0.5d;                                             // a little rubble heaped over it
             dep = Math.Round(dep / step) * step;
             return -dep;
         }

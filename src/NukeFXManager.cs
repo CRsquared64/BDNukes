@@ -199,6 +199,21 @@ namespace BDNukes
             return true;
         }
 
+        struct Quake { public float amplitude, duration, start; }
+        readonly List<Quake> quakes = new List<Quake>();
+        Vector3 shakePos;
+        readonly Dictionary<Camera, Vector3> savedPosition = new Dictionary<Camera, Vector3>();
+
+        /// <summary>
+        /// A real earthquake: a sharp, high-frequency P-wave jolt, then the S-wave arriving about 1.6 s later as a heavy rolling
+        /// sway that builds over a second or so, then a long, slow surface-wave tail. Shakes the camera in position as well as angle.
+        /// </summary>
+        public void AddQuake(float amplitude, float seconds)
+        {
+            if (amplitude <= 0.01f || seconds <= 0f) return;
+            quakes.Add(new Quake { amplitude = Mathf.Min(1.5f, amplitude), duration = Mathf.Max(4f, seconds), start = Time.time });
+        }
+
         public void AddShake(float amplitude, float duration)
         {
             if (amplitude <= 0.001f || duration <= 0f) return;
@@ -246,10 +261,15 @@ namespace BDNukes
 
         void ShakeCamera(Camera cam)
         {
-            if (shake == Quaternion.identity || savedRotation.ContainsKey(cam) || !IsShakeable(cam)) return;
+            if ((shake == Quaternion.identity && shakePos == Vector3.zero) || savedRotation.ContainsKey(cam) || !IsShakeable(cam)) return;
             var tr = cam.transform;
             savedRotation[cam] = tr.rotation;
             tr.rotation = tr.rotation * shake;
+            if (shakePos != Vector3.zero && (ScaledCamera.Instance == null || ScaledCamera.Instance.cam != cam))
+            {
+                savedPosition[cam] = tr.position;
+                tr.position += tr.right * shakePos.x + tr.up * shakePos.y + tr.forward * shakePos.z;
+            }
         }
 
         void UnshakeCamera(Camera cam)
@@ -257,12 +277,16 @@ namespace BDNukes
             if (cam == null || !savedRotation.TryGetValue(cam, out var rot)) return;
             cam.transform.rotation = rot;
             savedRotation.Remove(cam);
+            if (savedPosition.TryGetValue(cam, out var pos)) { cam.transform.position = pos; savedPosition.Remove(cam); }
         }
 
         void RestoreAllCameras()
         {
             foreach (var kv in savedRotation) if (kv.Key != null) kv.Key.transform.rotation = kv.Value;
             savedRotation.Clear();
+            foreach (var kv in savedPosition) if (kv.Key != null) kv.Key.transform.position = kv.Value;
+            savedPosition.Clear();
+            shakePos = Vector3.zero;
             shake = Quaternion.identity;
         }
 
@@ -338,9 +362,31 @@ namespace BDNukes
                 amp += shakes[i].amplitude * k * k;
             }
             amp = Mathf.Min(amp, 1.5f) * NukeSettings.Current.cameraShake;
-            if (amp < 0.002f || FlightCamera.fetch == null)
+            Vector3 qEuler = Vector3.zero, qPos = Vector3.zero;
+            bool quaking = false;
+            for (int i = quakes.Count - 1; i >= 0; i--)
+            {
+                var q = quakes[i];
+                float tq = Time.time - q.start;
+                if (tq > q.duration + 3f) { quakes.RemoveAt(i); continue; }
+                quaking = true;
+                float p = tq < 1.5f ? Mathf.Sin(Mathf.PI * tq / 1.5f) * 0.35f : 0f;                          // P wave
+                float u = tq - 1.6f;
+                float rise = Mathf.SmoothStep(0f, 1f, u / 1.3f);
+                float s = u > 0f ? rise * Mathf.Exp(-Mathf.Max(0f, u - 1.5f) / (q.duration / 3.2f)) : 0f;     // S wave
+                float tail = tq > 2.5f ? 0.45f * Mathf.Exp(-(tq - 2.5f) / (q.duration / 2f)) * Mathf.Clamp01((tq - 2.5f) / 1.5f) : 0f;   // surface waves
+                float a = q.amplitude * NukeSettings.Current.cameraShake;
+                float hf = Mathf.Sin(tq * 98f) * p + Mathf.Sin(tq * 61f + 1.3f) * s * 0.35f;                // sharp
+                float roll = Mathf.Sin(tq * 19f + 0.4f) * s * 0.6f + Mathf.Sin(tq * 7.3f) * s * 0.5f;       // heavy
+                float wallow = Mathf.Sin(tq * 5.4f + 2f) * tail;
+                qEuler += new Vector3(hf * 1.2f + wallow * 1.4f, roll * 1.6f, (roll * 0.8f + wallow) * 2.2f) * (a * 1.8f);
+                qPos += new Vector3(roll * 0.55f + wallow * 0.5f, hf * 0.45f + wallow * 0.3f, roll * 0.2f) * (a * 0.55f);
+            }
+            shakePos = qPos;
+            if ((amp < 0.002f && !quaking) || FlightCamera.fetch == null)
             {
                 shake = Quaternion.identity;
+                shakePos = Vector3.zero;
                 return;
             }
 
@@ -350,7 +396,7 @@ namespace BDNukes
                 (Mathf.PerlinNoise(t, noiseSeed) - 0.5f) * 2f * deg,
                 (Mathf.PerlinNoise(noiseSeed, t) - 0.5f) * 2f * deg,
                 (Mathf.PerlinNoise(t * 0.7f, noiseSeed + 7f) - 0.5f) * deg);
-            shake = Quaternion.Euler(euler);
+            shake = Quaternion.Euler(euler + qEuler);
         }
 
         Texture2D skyGrad;

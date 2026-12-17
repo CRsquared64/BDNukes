@@ -220,9 +220,29 @@ foreach(var fs in wd[1].Split(' ')){double f=double.Parse(fs);acc+=f;k++;
  yield return new WaitForSecondsRealtime(6);
  Free(la,lo,-9000,2500,300);yield return new WaitForSecondsRealtime(2);Snap("w"+k+"-local");
  Free(la,lo,-30000,15000,0);yield return new WaitForSecondsRealtime(2);Snap("w"+k+"-mid");
- Free(la,lo,-2500000,1500000,0);yield return new WaitForSecondsRealtime(2);Snap("w"+k+"-far");
+ MapView.EnterMapView();yield return new WaitForSecondsRealtime(2);{var pc=PlanetariumCamera.fetch;pc.SetTarget(b.MapObject);pc.SetDistance(Mathf.Clamp((float)(b.Radius*ScaledSpace.InverseScaleFactor*3.2d),pc.minDistance,pc.maxDistance));pc.camPitch=0.3f;
+ foreach(var hd in new[]{0f,2.1f,4.2f}){pc.camHdg=(float)(-lo*Math.PI/180d)+hd;yield return new WaitForSecondsRealtime(1.5f);Snap("w"+k+"-map"+hd.ToString("F0"));}}
+ MapView.ExitMapView();yield return new WaitForSecondsRealtime(2);
  Free(la,lo,-300,40,100);yield return new WaitForSecondsRealtime(1);Snap("w"+k+"-ground");}
 Log("WDONE");Log("DONE");yield break;}
+if(stage=="MUN"){ // moon breakup: shatter the Mun, film it in map view, then jump ahead to watch the ring settle
+SetOpt("chosen",true);SetOpt("enabled",true);Wipe();
+var cur2=T("NukeSettings").GetProperty("Current",SF)!=null?T("NukeSettings").GetProperty("Current",SF).GetValue(null,null):T("NukeSettings").GetField("Current",SF).GetValue(null);
+cur2.GetType().GetField("worldDamage").SetValue(cur2,true);
+var mun=FlightGlobals.Bodies.Find(x=>x.bodyName=="Mun");var kerb=mun.referenceBody;var wdT2=T("NukeWorldDamage");
+Log("Mun threshold(kt)="+Call(wdT2,"Threshold",mun)+" canshatter="+Call(wdT2,"CanShatter",mun));
+MapView.EnterMapView();yield return new WaitForSecondsRealtime(3);
+var pc=PlanetariumCamera.fetch;pc.SetTarget(mun.MapObject);pc.SetDistance(Mathf.Clamp((float)(mun.Radius*ScaledSpace.InverseScaleFactor*5d),pc.minDistance,pc.maxDistance));
+yield return new WaitForSecondsRealtime(3);Snap("m0-intact");
+double ut0=Planetarium.GetUniversalTime();
+wdT2.GetMethod("Add",SF).Invoke(null,new object[]{mun,0.0,0.0,(float)(1.02*(double)Call(wdT2,"Threshold",mun)),true});
+Log("shatter triggered; status: "+Call(wdT2,"Status",mun));
+foreach(var dt in new[]{1.0,1.5,1.5,2.0,3.0,5.0,8.0,12.0,15.0}){yield return new WaitForSecondsRealtime((float)dt);Snap("m1-t"+(Planetarium.GetUniversalTime()-ut0).ToString("F0"));}
+// ring: look at Kerbin from far out, jumping game time
+pc.SetTarget(kerb.MapObject);pc.SetDistance(Mathf.Clamp((float)(mun.orbit.semiMajorAxis*ScaledSpace.InverseScaleFactor*3.0),pc.minDistance,pc.maxDistance));pc.camPitch=0.45f;
+foreach(var days in new[]{0.0,1.0,5.0,20.0,45.0,90.0}){Planetarium.SetUniversalTime(ut0+days*21600.0+60.0);yield return new WaitForSecondsRealtime(3);Snap("m2-day"+days.ToString("F0"));}
+pc.SetDistance(Mathf.Clamp((float)(mun.orbit.semiMajorAxis*ScaledSpace.InverseScaleFactor*0.45),pc.minDistance,pc.maxDistance));pc.camPitch=0.12f;yield return new WaitForSecondsRealtime(3);Snap("m3-ring-close");
+Log("MDONE");Log("DONE");yield break;}
 Log("unknown stage");
 }
 void OnEnable(){Camera.onPreCull+=Cull;} void OnDisable(){Camera.onPreCull-=Cull;} void Cull(Camera cam){if(FlightCamera.fetch!=null && cam==FlightCamera.fetch.mainCamera) Aim();} void LateUpdate(){Aim();}

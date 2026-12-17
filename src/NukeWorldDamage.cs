@@ -153,7 +153,7 @@ namespace BDNukes
                     double ag = Math.Min(0.55d, 0.05d + 0.45d * Math.Sqrt(fr) * (stage >= 3 ? 1.4d : 1d));
                     float radius = (float)(ag * body.Radius);
                     if (radius < 3f * cell) continue;
-                    float depth = (float)Math.Min(radius * (stage >= 3 ? 0.12d : stage == 2 ? 0.07d : 0.03d), 0.05d * body.Radius);
+                    float depth = (float)Math.Min(radius * (stage >= 3 ? 0.02d : stage == 2 ? 0.01d : 0.005d), stage >= 3 ? 1800d : stage == 2 ? 900d : 400d);
                     want.Add(new NukeCrater
                     {
                         lat = sc.lat, lon = sc.lon, radius = radius, depth = depth, rim = 0.25f * depth, yield = sc.kt, ruin = true, cell = cell,
@@ -170,7 +170,7 @@ namespace BDNukes
                             if (wr < 3f * cell) continue;
                             want.Add(new NukeCrater
                             {
-                                lat = la, lon = lo, radius = wr, depth = Math.Min(wr * 0.4f, 0.04f * (float)body.Radius), rim = 0.1f * wr, yield = sc.kt * 0.1f, ruin = true, cell = cell,
+                                lat = la, lon = lo, radius = wr, depth = Math.Min(wr * 0.12f, 1200f), rim = 0.1f * wr, yield = sc.kt * 0.1f, ruin = true, cell = cell,
                                 seed = RuinSeed(r, 100 + i * 3 + k, (int)(la * 10d) * 3600 + (int)(lo * 10d)),
                             });
                         }
@@ -265,7 +265,7 @@ namespace BDNukes
                         if (v != null && v.mainBody == body && (v.LandedOrSplashed || v.altitude < body.Radius))
                             try { if (v.loaded) v.Die(); else v.state = Vessel.State.DEAD; } catch { }
                 }
-                if (body.scaledBody != null && !kill) body.scaledBody.SetActive(false);     // a fresh breakup hides it itself, after the fuse
+                if (!kill) NukeMoonDebris.SetBodyVisible(body, false);     // a fresh breakup hides it itself, after the fuse
                 if (body.pqsController != null && body.pqsController.gameObject != null) body.pqsController.gameObject.SetActive(false);
                 if (body.afg != null) body.afg.gameObject.SetActive(false);
                 if (!originalBody.ContainsKey(body.bodyName))
@@ -334,7 +334,7 @@ namespace BDNukes
             {
                 try
                 {
-                    if (b.scaledBody != null) b.scaledBody.SetActive(true);
+                    NukeMoonDebris.SetBodyVisible(b, true);
                     if (b.pqsController != null && b.pqsController.gameObject != null) b.pqsController.gameObject.SetActive(true);
                     b.sphereOfInfluence = bk.soi; b.hillSphere = bk.hill; b.hasSolidSurface = bk.solid; b.atmosphere = bk.atmo;
                     if (bk.atmo && b.afg != null) b.afg.gameObject.SetActive(true);

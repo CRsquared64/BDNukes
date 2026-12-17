@@ -263,7 +263,7 @@ namespace BDNukes
                     float stripe = 0.8f + 0.2f * Mathf.Sin(y * 1.7f + x * 0.013f);
                     byte a = (byte)Mathf.Clamp(d * grain * stripe * 255f, 0f, 255f);
                     Color c = f.baseColor * (0.8f + 0.4f * grain);
-                    px[y * w + x] = new Color32((byte)Mathf.Min(255f, c.r * 255f * 1.15f), (byte)Mathf.Min(255f, c.g * 255f * 1.15f), (byte)Mathf.Min(255f, c.b * 255f * 1.15f), a);
+                    px[y * w + x] = new Color32((byte)Mathf.Min(255f, c.r * 255f * 1.4f), (byte)Mathf.Min(255f, c.g * 255f * 1.4f), (byte)Mathf.Min(255f, c.b * 255f * 1.4f), a);
                 }
             }
             var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
@@ -377,8 +377,8 @@ namespace BDNukes
                 Vector3 n = Vector3.Cross(b - a, d - a).normalized;
                 if (Vector3.Dot(n, (a + b + d) * (1f / 3f) - c) < 0f) n = -n;
                 float lit = 0.14f + 0.86f * Mathf.Max(0f, Vector3.Dot(n, L));
-                float k = lit * shade;
-                Color32 col = ToC32(baseCol.r * k + heat * 1.6f, baseCol.g * k + heat * 0.65f, baseCol.b * k + heat * 0.15f);
+                float k = lit * shade * (0.82f + 0.09f * fc + 0.12f * ((vi * 7919) % 5) / 5f);
+                Color32 col = ToC32(baseCol.r * k + heat * 1.5f, baseCol.g * k + heat * 0.55f, baseCol.b * k + heat * 0.1f);
                 V[vi] = a; V[vi + 1] = b; V[vi + 2] = d;
                 C[vi] = col; C[vi + 1] = col; C[vi + 2] = col;
                 vi += 3;
@@ -413,7 +413,7 @@ namespace BDNukes
             if (!(HighLogic.LoadedSceneIsFlight || HighLogic.LoadedScene == GameScenes.TRACKSTATION)) return;
             double ut = Planetarium.GetUniversalTime();
             double tb = ut - (r.shatterUT + Fuse);            // negative while the fuse burns
-            if (tb >= 0d && body.scaledBody != null && body.scaledBody.activeSelf) body.scaledBody.SetActive(false);
+            if (tb >= 0d) SetBodyVisible(body, false);
             var cam = NukeSpaceFx.ViewCamera();
             if (cam == null) return;
             NukeAssets.Init();
@@ -477,15 +477,15 @@ namespace BDNukes
                         Vector3 cc = parentS + frame * (Vector3)((centre + f.cq[c] + f.cv[c] * S) * inv);
                         Quaternion q = Quaternion.AngleAxis(f.cSpin[c] * (float)tb / 40f, f.cAxis[c]) * f.cRot[c];
                         float sz = f.cSize[c] * inv;
-                        float heat = Mathf.Exp(-(float)tb / 22f) * 0.6f;
+                        float heat = Mathf.Exp(-(float)tb / 11f) * 0.5f;
                         for (int fi = 0; fi < 20; fi++)
                         {
                             int i0 = icoF[fi * 3], i1 = icoF[fi * 3 + 1], i2 = icoF[fi * 3 + 2];
                             Vector3 a = cc + q * Vector3.Scale(ico[i0], f.cShape[c * 12 + i0]) * sz, b = cc + q * Vector3.Scale(ico[i1], f.cShape[c * 12 + i1]) * sz, d = cc + q * Vector3.Scale(ico[i2], f.cShape[c * 12 + i2]) * sz;
                             Vector3 n = Vector3.Cross(b - a, d - a).normalized;
                             if (Vector3.Dot(n, (a + b + d) * (1f / 3f) - cc) < 0f) n = -n;
-                            float k = (0.14f + 0.86f * Mathf.Max(0f, Vector3.Dot(n, L))) * (0.8f + 0.04f * (c % 8));
-                            Color32 col = ToC32(f.baseColor.r * k + heat * 1.6f, f.baseColor.g * k + heat * 0.65f, f.baseColor.b * k + heat * 0.15f);
+                            float k = (0.12f + 0.88f * Mathf.Max(0f, Vector3.Dot(n, L))) * (0.62f + 0.05f * (c % 8)) * (0.8f + 0.2f * ((fi * 37 + c * 11) % 7) / 7f);
+                            Color32 col = ToC32(f.baseColor.r * k + heat * 1.5f * (0.4f + 0.6f * ((fi + c) % 3) / 2f), f.baseColor.g * k + heat * 0.55f, f.baseColor.b * k + heat * 0.1f);
                             f.chunkV[vi] = a; f.chunkV[vi + 1] = b; f.chunkV[vi + 2] = d;
                             f.chunkC[vi] = col; f.chunkC[vi + 1] = col; f.chunkC[vi + 2] = col;
                             vi += 3;
@@ -503,7 +503,7 @@ namespace BDNukes
                     if (!compressed && m != frameParity) { DrawMesh(f, m, parentS); continue; }
                     var V = f.mv[m]; var C = f.mc[m];
                     int vi = 0;
-                    float heatBase = Mathf.Exp(-(float)tb / 60f);
+                    float heatBase = Mathf.Exp(-(float)tb / 13f);
                     for (int i = m; i < f.n; i += 2, vi += 12)
                     {
                         Vector3d rel;
@@ -529,7 +529,7 @@ namespace BDNukes
                 }
 
                 // the dust disc fills the ring in as the rocks spread
-                float dust = (float)Smooth((tb / Day - 3d) / 35d) * 0.62f;
+                float dust = (float)Smooth((tb / Day - 3d) / 35d) * 0.9f;
                 if (dust > 0.01f)
                 {
                     Vector3 nW = (frame * (Vector3)f.nRing).normalized;
@@ -565,6 +565,18 @@ namespace BDNukes
             Graphics.DrawMesh(mesh, Matrix4x4.identity, solid, 10, null, 0, null, false, false);
         }
 
+        /// <summary>
+        /// Shows or hides the moon's scaled-space model. Only the renderers are switched: the object stays active so the map and
+        /// tracking-station cameras that are focused on it keep a valid target (deactivating it blanks the view).
+        /// </summary>
+        public static void SetBodyVisible(CelestialBody body, bool visible)
+        {
+            if (body == null || body.scaledBody == null) return;
+            if (!body.scaledBody.activeSelf) body.scaledBody.SetActive(true);
+            foreach (var r in body.scaledBody.GetComponentsInChildren<Renderer>(true))
+                if (r != null && r.enabled != visible) r.enabled = visible;
+        }
+
         public static void Forget(string bodyName) { fields.Remove(bodyName); }
 
         /// <summary>Takes the map camera to the broken moon so the breakup can be watched.</summary>
@@ -578,7 +590,7 @@ namespace BDNukes
                 if (pc != null && body.MapObject != null)
                 {
                     pc.SetTarget(body.MapObject);
-                    pc.SetDistance(Mathf.Clamp((float)(body.Radius * ScaledSpace.InverseScaleFactor * 14d), pc.minDistance, pc.maxDistance));
+                    pc.SetDistance(Mathf.Clamp((float)(body.Radius * ScaledSpace.InverseScaleFactor * 5d), pc.minDistance, pc.maxDistance));
                 }
             }
             catch (Exception e) { Debug.LogWarning("[BDNukes]: Couldn't frame the breakup: " + e.Message); }

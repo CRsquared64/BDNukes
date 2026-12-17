@@ -225,17 +225,28 @@ namespace BDNukes
                     {
                         for (int i = 0; i < c.pts.Count; i++)
                         {
-                            Vector3d p = c.pts[i];
-                            int x, y; Pixel(p, out x, out y);
-                            double lat, lon; LatLon(p, out lat, out lon);
-                            float taper = 1f - 0.65f * i / Mathf.Max(1, c.pts.Count - 1);
-                            float rpx = Mathf.Max(1.4f, (float)(c.widthM * taper / mPerPx) * 0.5f);
-                            float stretch = 1f / Mathf.Max(0.2f, Mathf.Cos((float)lat * Mathf.Deg2Rad));
-                            if (pass == 0) Stamp(chr, x, y, rpx * 2.6f + 1f, dark, 0.7f, stretch);
-                            else
+                            // walk the segment to the next point in sub-pixel steps so the stroke is continuous
+                            Vector3d p0 = c.pts[i], p1 = i + 1 < c.pts.Count ? c.pts[i + 1] : c.pts[i];
+                            double seg = Math.Acos(Math.Max(-1d, Math.Min(1d, Vector3d.Dot(p0, p1)))) * body.Radius / mPerPx;
+                            float t0 = (float)i / Mathf.Max(1, c.pts.Count - 1);
+                            float rBase = Mathf.Max(2.1f, (float)(c.widthM / mPerPx) * 0.5f);
+                            int steps = Mathf.Max(1, Mathf.CeilToInt((float)seg / Mathf.Max(0.6f, rBase * 0.3f)));
+                            for (int st = 0; st < steps; st++)
                             {
-                                Stamp(lava, x, y, rpx * 1.3f, mid, 0.95f, stretch);
-                                Stamp(lava, x, y, rpx * 0.55f, hot, 1f, stretch);
+                                double f = (double)st / steps;
+                                Vector3d p = (p0 * (1d - f) + p1 * f).normalized;
+                                int x, y; Pixel(p, out x, out y);
+                                double lat, lon; LatLon(p, out lat, out lon);
+                                float taper = 1f - 0.6f * (t0 + (float)f / Mathf.Max(1, c.pts.Count - 1));
+                                float rpx = rBase * taper;
+                                float stretch = 1f / Mathf.Max(0.2f, Mathf.Cos((float)lat * Mathf.Deg2Rad));
+                                if (pass == 0) Stamp(chr, x, y, rpx * 3.2f + 1f, dark, 0.75f, stretch);
+                                else
+                                {
+                                    Stamp(lava, x, y, rpx * 3.4f, new Color32(190, 60, 15, 255), 0.35f, stretch);   // soft outer glow
+                                    Stamp(lava, x, y, rpx * 1.6f, mid, 0.95f, stretch);
+                                    Stamp(lava, x, y, rpx * 0.7f, hot, 1f, stretch);
+                                }
                             }
                         }
                     }
@@ -302,11 +313,12 @@ namespace BDNukes
             v.lavaMat.mainTexture = v.lava; v.charMat.mainTexture = v.charTex;
             if (v.lavaMat.HasProperty("_TintColor")) v.lavaMat.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f));
             if (v.charMat.HasProperty("_TintColor")) v.charMat.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f));
-            localDirty = true;
+            localDirty = true; localHotUntil = Time.time + 90f; fissureOpenStart = Time.time;      // the ground is rebuilt a moment after the damage: re-drape the lava on it
             Debug.Log("[BDNukes]: " + body.bodyName + ": " + v.cracks.Count + " cracks, stage " + stage + " drawn in " + sw.ElapsedMilliseconds + " ms.");
         }
 
         static bool localDirty;
+        static float nextLocalRefresh, localHotUntil, fissureOpenStart = -100f;
 
         /// <summary>Called every frame (all scenes with scaled space).</summary>
         public static void Draw()
@@ -364,6 +376,7 @@ namespace BDNukes
             if (!HighLogic.LoadedSceneIsFlight || av == null || av.mainBody != body || v.cracks == null || v.cracks.Count == 0) return;
             if (av.altitude > 120000d + body.Radius * 0.2d && !body.atmosphere) return;
             Vector3d here = body.GetRelSurfaceNVector(av.latitude, av.longitude);
+            if (Time.time > nextLocalRefresh) { nextLocalRefresh = Time.time + 6f; if (Time.time < localHotUntil) localDirty = true; }
             if (localDirty || builtBody != body.bodyName || Vector3d.Dot(here, builtAround) < Math.Cos(2500d / body.Radius))
             {
                 BuildLocal(body, v, here);
@@ -436,6 +449,7 @@ namespace BDNukes
                         double lat, lon; LatLon(p, out lat, out lon);
                         double ground = body.pqsController != null ? body.TerrainAltitude(lat, lon, true) : 0d;
                         if (body.ocean && ground < 0d) ground = 0d;
+                        if (cur.Count > 0) ground = cur[cur.Count - 1].alt + Math.Max(-90d, Math.Min(90d, ground - cur[cur.Count - 1].alt));   // never a wall between two points
                         cur.Add(new RP { lat = lat, lon = lon, alt = ground, w = Mathf.Clamp(c.widthM * taper * 0.5f, 10f, 650f) });
                         points++;
                     }
@@ -478,6 +492,7 @@ namespace BDNukes
         {
             if (lavaVerts == null) return;
             int vi = 0;
+            float open = Mathf.SmoothStep(0.06f, 1f, (Time.time - fissureOpenStart) / 9f);        // the crust splits open over a few seconds
             foreach (var rb in ribbons)
             {
                 if (rb.Count < 2) continue;
@@ -491,8 +506,8 @@ namespace BDNukes
                     Vector3 tan = (wb - wa);
                     if (tan.sqrMagnitude < 1e-6f) tan = Vector3.Cross(up, Vector3.forward);
                     Vector3 lat = Vector3.Cross(up, tan).normalized;
-                    lavaVerts[vi + 2 * k] = w0 - lat * p.w; lavaVerts[vi + 2 * k + 1] = w0 + lat * p.w;
-                    charVerts[vi + 2 * k] = w0 - lat * p.w * 2.3f - up * 0.5f; charVerts[vi + 2 * k + 1] = w0 + lat * p.w * 2.3f - up * 0.5f;
+                    lavaVerts[vi + 2 * k] = w0 - lat * p.w * open; lavaVerts[vi + 2 * k + 1] = w0 + lat * p.w * open;
+                    charVerts[vi + 2 * k] = w0 - lat * p.w * 2.3f * open - up * 0.5f; charVerts[vi + 2 * k + 1] = w0 + lat * p.w * 2.3f * open - up * 0.5f;
                 }
                 vi += rb.Count * 2;
             }

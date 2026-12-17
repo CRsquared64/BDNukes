@@ -200,8 +200,8 @@ namespace BDNukes
                 float grounded = av.LandedOrSplashed ? 1f : (av.situation == Vessel.Situations.FLYING ? 0.12f : 0f);
                 a *= grounded;
                 if (a < 0.03f) return;
-                NukeFXManager.Instance?.AddShake(0.9f * a, 4f + 12f * a);
-                NukeFXManager.Instance?.AddShake(0.25f * a, 25f + 40f * a);
+                NukeFXManager.Instance?.AddQuake(0.5f + 0.9f * a, 8f + 26f * a);
+                if (av.LandedOrSplashed) QuakeDust(av, a);
                 Say(p.path <= d + 1f ? "Ground shock: the quake from the " + KtText(b.W) + " burst arrives" : "The ground shakes again: seismic waves circle the world");
                 Boom(0.35f * a, false);
                 return;
@@ -217,6 +217,23 @@ namespace BDNukes
             Boom(a, true);
             int pass = Mathf.Max(2, Mathf.RoundToInt((float)(p.path / C * 2f)) + 1);
             Say("Pressure wave from the " + KtText(b.W) + " burst passes again (" + (p.path > C ? "second lap" : "from the far side") + ")");
+        }
+
+        /// <summary>The ground kicks up dust in sheets round the craft, rising and drifting for a while.</summary>
+        void QuakeDust(Vessel av, float a)
+        {
+            if (av == null || av.mainBody == null || dustMat == null || puffs.Count > 140) return;
+            var body = av.mainBody;
+            int n = 8 + (int)(26f * a);
+            for (int i = 0; i < n; i++)
+            {
+                double ang = UnityEngine.Random.value * 2d * Math.PI, dist = 12d + 160d * Math.Pow(UnityEngine.Random.value, 0.7);
+                double dlat = dist * Math.Cos(ang) / body.Radius * 180d / Math.PI;
+                double dlon = dist * Math.Sin(ang) / (body.Radius * Math.Max(0.1, Math.Cos(av.latitude * Math.PI / 180d))) * 180d / Math.PI;
+                double la = av.latitude + dlat, lo = av.longitude + dlon;
+                var f = new Fall { body = body, lat = la, lon = lo, ground = Math.Max(body.TerrainAltitude(la, lo, true), body.ocean ? 0d : -1e9), airless = !body.atmosphere };
+                puffs.Add(Puff.Dust(f, dustMat, (14f + 40f * a) * UnityEngine.Random.Range(0.6f, 1.5f), 6f + 10f * a, !body.atmosphere));
+            }
         }
 
         void Boom(float vol, bool crack)
