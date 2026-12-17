@@ -471,6 +471,7 @@ namespace BDNukes
         {
             bool overlay = Toggle($"Effects-range overlay (Alt+{s.rangeOverlayKey})", NukeRangeOverlay.Shown, Visual);
             if (overlay != NukeRangeOverlay.Shown) NukeRangeOverlay.Toggle();
+            s.bakedDebris = Toggle("Baked N-body moon debris (needs GameData/BDNukes/Debris)", s.bakedDebris, Visual);
             s.cinematicCamera = Toggle($"Cinematic camera (Alt+{s.cinematicCameraKey})", s.cinematicCamera, Visual);
             s.cinematicCameraCrewed = Toggle("Include crewed vessels", s.cinematicCameraCrewed, Visual);
             s.cinematicCameraDistance = Slider("Camera distance (cloud sizes)", s.cinematicCameraDistance, 1.5f, 10f, "0.0", Visual);

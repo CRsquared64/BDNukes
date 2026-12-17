@@ -88,7 +88,7 @@ namespace BDNukes
             return new Vector3d(s * Math.Cos(a), u, s * Math.Sin(a));
         }
 
-        static Color BodyColor(string name)
+        internal static Color BodyColor(string name)
         {
             switch (name)
             {
@@ -507,12 +507,15 @@ namespace BDNukes
             {
                 Vector3 mc = ScaledSpace.LocalToScaledSpace(body.position);
                 focusBody = body; focusPos = mc;
+                NukeBakedDebris.Preload(body);
                 FuseLight(f, mc, frame, moonRs, cam, Mathf.Clamp01((float)((tb + Fuse) / Fuse)));
             }
             else
             {
                 double S = Sim(tb);
                 bool compressed = tb < Tc;
+                // the baked N-body debris replaces the analytic rocks, dust and plates when it is available
+                bool bakedOn = NukeBakedDebris.Draw(body, f.utB, S, Mathf.Exp(-(float)tb / 13f) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(((float)tb - 1.0f) / 6f)), frame, parentS, L, shadowR, inv);
                 Vector3d centre = compressed ? body.orbit.getRelativePositionAtUT(f.utB + S).xzy : default(Vector3d);
 
                 // fireball and shock halo
@@ -525,7 +528,7 @@ namespace BDNukes
                     float ft = (float)tb;
                     Rupture(fc, frame * f.hit, moonRs, cam, ft);
                     Ejecta(f, fc, frame, moonRs, cam, ft);
-                    DrawPlates(f, fc, frame, moonRs, L, cam, ft, S);
+                    if (!bakedOn) DrawPlates(f, fc, frame, moonRs, L, cam, ft, S);
                     for (int c = 0; c < Chunks; c++)       // a flash where each chunk breaks up
                     {
                         float since = ft - f.cTf[c];
@@ -549,7 +552,7 @@ namespace BDNukes
 
                 ringTick = (ringTick + 1) & 7;
                 frameParity = ringTick & 1;
-                for (int m = 0; m < 2; m++)
+                for (int m = 0; m < 2 && !bakedOn; m++)
                 {
                     // once the ring has formed the rocks barely move on screen: each half is re-solved every 8th frame
                     if (!refresh && (m != frameParity || (ringTick & 6) != 0)) { DrawMesh(f, m, parentS); continue; }
@@ -588,7 +591,7 @@ namespace BDNukes
                 // During the time-lapse the first dust travels with the
                 // debris. Spread that arc around the orbit before it settles.
                 float dust = lapse ? 0.58f + 0.32f * settling : (float)Smooth((days - 3f) / 35f) * 0.9f;
-                if (dust > 0.01f)
+                if (dust > 0.01f && !bakedOn)
                 {
                     Vector3 nW = (frame * (Vector3)f.nRing).normalized;
                     var M = Matrix4x4.TRS(parentS, Quaternion.FromToRotation(Vector3.up, nW), Vector3.one * ((float)f.aMoon * inv));
@@ -655,6 +658,7 @@ namespace BDNukes
         public static void Forget(string bodyName)
         {
             fields.Remove(bodyName);
+            NukeBakedDebris.Forget(bodyName);
             if (focusBody != null && focusBody.bodyName == bodyName) focusBody = null;
         }
 

@@ -502,6 +502,40 @@ int nRest=(int)wdP.GetMethod("RestoreAll",SF).Invoke(null,null);yield return new
 Chk("restore.all-worlds",nRest>=1&&!(bool)wdP.GetMethod("TryGet",SF).Invoke(null,new object[]{"Mun",null})&&munP.scaledBody.GetComponentsInChildren<Renderer>().Any(x=>x.enabled),"restored="+nRest+" mun renderers on="+munP.scaledBody.GetComponentsInChildren<Renderer>().Count(x=>x.enabled)+" status="+Call(wdP,"Status",munP));
 MapView.ExitMapView();yield return new WaitForSecondsRealtime(2);Snap("p4-after-restore");
 Log("DONE");yield break;}
+if(stage=="BAKED"){ // baked N-body moon debris vs the analytic rocks: how it looks (screenshots) and what it costs (frame time, CPU ms inside the draw)
+SetOpt("chosen",true);SetOpt("enabled",true);Wipe();
+var curB=T("NukeSettings").GetProperty("Current",SF)!=null?T("NukeSettings").GetProperty("Current",SF).GetValue(null,null):T("NukeSettings").GetField("Current",SF).GetValue(null);
+curB.GetType().GetField("worldDamage").SetValue(curB,true);
+var gunB=v.parts.SelectMany(p=>p.Modules.Cast<PartModule>()).FirstOrDefault(x=>x.GetType().Name=="ModuleNukeRailgun");if(gunB==null){Log("FAIL no railgun");yield break;}
+var gtB=gunB.GetType();var asmB=gtB.Assembly;var BFB=BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.Instance;var SFB=BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.Static;
+var valsB=(float[])gtB.GetField("values",BFB).GetValue(gunB);gtB.GetField("yieldIndex",BFB).SetValue(gunB,valsB.Length-1);gtB.GetField("yieldOverrideKt",BFB).SetValue(gunB,0f);
+var ttB=asmB.GetType("BDNukes.StrikeTarget");var aimerB=asmB.GetType("BDNukes.IStrikeAimer");var weaponB=asmB.GetType("BDNukes.IStrikeWeapon");
+var munB=FlightGlobals.Bodies.Find(x=>x.bodyName=="Mun");var kerbB=munB.referenceBody;var wdB=T("NukeWorldDamage");var bdB=T("NukeBakedDebris");
+object tgtB=Activator.CreateInstance(ttB);ttB.GetField("body").SetValue(tgtB,munB);ttB.GetField("lat").SetValue(tgtB,0d);ttB.GetField("lon").SetValue(tgtB,0d);ttB.GetField("name").SetValue(tgtB,"Mun");
+string FS(List<float> l){if(l.Count==0)return "none";var c=new List<float>(l);c.Sort();double sm=0;foreach(var x in c)sm+=x;return "n="+c.Count+" avg="+(sm/c.Count*1000).ToString("F1")+"ms p95="+(c[(int)(c.Count*0.95)]*1000).ToString("F1")+"ms max="+(c[c.Count-1]*1000).ToString("F1")+"ms";}
+Log("BAKED exists(Mun)="+bdB.GetMethod("Exists",SFB).Invoke(null,new object[]{"Mun"})+" wanted="+bdB.GetProperty("Wanted",SFB).GetValue(null,null)+" computeShaders="+SystemInfo.supportsComputeShaders+" gpu="+SystemInfo.graphicsDeviceName);
+foreach(var useBake in new[]{true,false}){
+string tag=useBake?"baked":"analytic";
+curB.GetType().GetField("bakedDebris").SetValue(curB,useBake);
+foreach(var bb0 in FlightGlobals.Bodies)try{wdB.GetMethod("Reset",SF).Invoke(null,new object[]{bb0});}catch{}
+yield return new WaitForSecondsRealtime(useBake?2f:35f);   // the second shot waits out the railgun recharge
+var fb=new List<float>();float tb0=Time.realtimeSinceStartup;while(Time.realtimeSinceStartup-tb0<4){yield return null;fb.Add(Time.unscaledDeltaTime);}
+Log("BAKED "+tag+" baseline (Mun intact) "+FS(fb));
+float awB=Time.realtimeSinceStartup;var aimAtB=aimerB.GetMethod("AimAt");
+while(true){aimAtB.Invoke(gunB,new object[]{tgtB});if((bool)aimerB.GetProperty("Aiming").GetValue(gunB,null))break;if(Time.realtimeSinceStartup-awB>150){Log("aim timeout");break;}yield return null;}
+float rtB=Time.realtimeSinceStartup;object[] lauB={tgtB,null};weaponB.GetMethod("Launch").Invoke(gunB,lauB);Log("BAKED "+tag+" launch: "+lauB[1]);
+var recB=new object[]{"Mun",null};bool hitB=false;
+while(Time.realtimeSinceStartup-rtB<150){yield return new WaitForSecondsRealtime(0.5f);if((bool)wdB.GetMethod("TryGet",SF).Invoke(null,recB)){hitB=true;break;}}
+double utHB=Planetarium.GetUniversalTime();Log("BAKED "+tag+" hit="+hitB+" status="+Call(wdB,"Status",munB));if(!hitB)yield break;
+MapView.EnterMapView();yield return new WaitForSecondsRealtime(1.0f);var pcB=PlanetariumCamera.fetch;pcB.SetTarget(munB.MapObject);pcB.SetDistance(Mathf.Clamp((float)(munB.Radius*ScaledSpace.InverseScaleFactor*7.0),pcB.minDistance,pcB.maxDistance));pcB.camPitch=0.35f;
+fb.Clear();float twB=Time.realtimeSinceStartup;int snB=0;
+while(Time.realtimeSinceStartup-twB<16){yield return null;fb.Add(Time.unscaledDeltaTime);if(Time.realtimeSinceStartup-twB>(snB+1)*2.5f){snB++;Snap(tag+"-break"+snB);}}
+Log("BAKED "+tag+" breakup(16s) "+FS(fb)+" | "+bdB.GetField("LastStatus",SFB).GetValue(null)+" fragments="+bdB.GetField("ActiveFragments",SFB).GetValue(null));
+foreach(var days in new[]{0.5,2.0,5.0,12.0,20.0,46.0}){Planetarium.SetUniversalTime(utHB+days*21600.0+60.0);pcB.SetTarget(kerbB.MapObject);pcB.SetDistance(Mathf.Clamp(1100f,pcB.minDistance,pcB.maxDistance));pcB.camPitch=0.55f;yield return new WaitForSecondsRealtime(1.5f);fb.Clear();float tr=Time.realtimeSinceStartup;while(Time.realtimeSinceStartup-tr<3){yield return null;fb.Add(Time.unscaledDeltaTime);}Snap(tag+"-ring-day"+days.ToString("F1"));Log("BAKED "+tag+" ring day "+days.ToString("F1")+" frames "+FS(fb)+" | "+bdB.GetField("LastStatus",SFB).GetValue(null));}
+if(useBake){int dr=(int)bdB.GetField("Draws",SFB).GetValue(null);double tot=(double)bdB.GetField("TotalDrawMs",SFB).GetValue(null),worst=(double)bdB.GetField("WorstDrawMs",SFB).GetValue(null);Log("BAKED draw-call CPU: avg="+(dr>0?tot/dr:0).ToString("F3")+"ms worst="+worst.ToString("F3")+"ms over "+dr+" frames");}
+int nRB=(int)wdB.GetMethod("RestoreAll",SF).Invoke(null,null);MapView.ExitMapView();yield return new WaitForSecondsRealtime(3);
+}
+Log("DONE");yield break;}
 if(stage=="TRAILER"){ // 30 s cinematic: O.D.I.N charges and fires, the beam crosses to the Mun, the Mun shatters, the debris forms a ring. Writes ClaudeTest/trailer/fNNNN.jpg at a fixed 30 fps.
 SetOpt("chosen",true);SetOpt("enabled",true);
 var curT=T("NukeSettings").GetProperty("Current",SF)!=null?T("NukeSettings").GetProperty("Current",SF).GetValue(null,null):T("NukeSettings").GetField("Current",SF).GetValue(null);
