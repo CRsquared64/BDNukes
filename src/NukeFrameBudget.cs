@@ -21,6 +21,8 @@ namespace BDNukes
         static readonly List<Window> open = new List<Window>();
         /// <summary>The last report written, for tests that read it back.</summary>
         public static string LastReport = "";
+        /// <summary>Frames that end before this time (Time.realtimeSinceStartup) are not counted: a test that takes a screenshot stalls the frame it is taken in, which is the test's cost, not the mod's.</summary>
+        public static float IgnoreUntil;
 
         public static void Mark(string label)
         {
@@ -35,7 +37,7 @@ namespace BDNukes
             for (int i = open.Count - 1; i >= 0; i--)
             {
                 var w = open[i];
-                if (now - dt * 0.001f - w.t0 >= Settle) w.ms.Add(dt); // the whole frame must lie after the settle time, so a stall during it is not counted
+                if (now - dt * 0.001f - w.t0 >= Settle && now > IgnoreUntil) w.ms.Add(dt); // the whole frame must lie after the settle time, so a stall during it is not counted
                 if (now - w.t0 >= WindowSeconds + Settle) { Report(w); open.RemoveAt(i); }
             }
         }

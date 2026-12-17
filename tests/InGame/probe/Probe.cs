@@ -4,7 +4,7 @@ string dir;CelestialBody b;Vessel v;bool filming;Vector3d tgt;float camUp=30,loo
 System.Action cineFn;System.Func<KeyValuePair<Vector3,Quaternion>> mapCam;Vector3d? camWorld;double clat,clon,calt;bool camFree;float camE,camU,camLook,camN; // free cam: relative to lat/lon/h target
 public static void Run(){foreach(var p in FindObjectsOfType<MonoBehaviour>())if(p.GetType().Name=="Probe")Destroy(p.gameObject);new GameObject("ClaudeProbe").AddComponent<Probe>();}
 void Log(string s){File.AppendAllText(dir+"run.log",s+"\n");Debug.Log("[ClaudeTest] "+s);}
-void Snap(string s){ScreenCapture.CaptureScreenshot(dir+s+".png");Log("snap "+s+" t="+Planetarium.GetUniversalTime().ToString("F1"));}
+void Snap(string s){try{var fb=A.GetType("BDNukes.NukeFrameBudget");fb?.GetField("IgnoreUntil")?.SetValue(null,Time.realtimeSinceStartup+0.75f);}catch{}ScreenCapture.CaptureScreenshot(dir+s+".png");Log("snap "+s+" t="+Planetarium.GetUniversalTime().ToString("F1"));}
 Assembly A=>AppDomain.CurrentDomain.GetAssemblies().First(x=>x.GetName().Name=="BDNukes");
 Type T(string n)=>A.GetType("BDNukes."+n);
 const BindingFlags SF=BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public;

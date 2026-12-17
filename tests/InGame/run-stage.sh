@@ -17,7 +17,7 @@ LOG="$KSP/ClaudeTest/run.log"; : > "$LOG"
 build() { dotnet build "$HERE/$1/$1.csproj" -c Release -p:KSPDir="$KSP" -p:UseSharedCompilation=false -o "$HERE/obj-out/$1" 9>&- 2>&1 | grep -E "error CS"; }   # no compiler server holding the lock
 for proj in loader probe; do out=$(build $proj); [ -n "$out" ] && { echo "build of $proj failed:"; echo "$out" | head -5; exit 1; }; done
 cp "$HERE/obj-out/loader/ClaudeTest.dll" "$KSP/GameData/ClaudeTest/Plugins/"; cp "$HERE/obj-out/probe/ClaudeProbe.dll" "$KSP/ClaudeTest/probe.dll"
-echo game > "$KSP/ClaudeTest/quality.txt"; [ -n "$WD" ] && echo "$WD" > "$KSP/ClaudeTest/wd.txt"
+echo game > "$KSP/ClaudeTest/quality.txt"; [ -n "$WD" ] && echo "$WD" > "$KSP/ClaudeTest/wd.txt"; [ "$STAGE" = M ] && [ -n "$WD" ] && echo "$WD" > "$KSP/ClaudeTest/matrix.txt"
 cp "${SAVE_SRC:-$HERE/saves/land.sfs}" "$KSP/saves/Claude-Test/persistent.sfs"; [ -n "${ODIN_LIST:-}" ] && printf "%s\n" "$ODIN_LIST" > "$KSP/ClaudeTest/odin.txt"
 before="$(pids)"
 echo "L:Claude-Test:persistent:${LOAD_VESSEL:-Observation probe}" > "$KSP/ClaudeTest/stage.txt"; touch "$KSP/ClaudeTest/run.txt"
