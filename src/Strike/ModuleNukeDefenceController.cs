@@ -39,13 +39,15 @@ namespace BDNukes
         [KSPField(isPersistant = true)] public double nextShotUT;
         [KSPField(isPersistant = true)] public double shotsLeft = -1d;     // -1: a full magazine
         [KSPField(isPersistant = true)] public double budgetUT;
-        [KSPField] public float rechargeTime = 20f;
-        [KSPField] public float magazine = 6f;                              // shots it holds
-        [KSPField] public float shotRefill = 3600f;                         // game seconds to make one more shot
+        // persistent so that an unloaded station is driven by the same values as the part config (a patched magazine or refill time)
+        [KSPField(isPersistant = true)] public float rechargeTime = 20f;
+        [KSPField(isPersistant = true)] public float magazine = 6f;                              // shots it holds
+        [KSPField(isPersistant = true)] public float shotRefill = 3600f;                         // game seconds to make one more shot
 
         [KSPField(guiActive = true, guiName = "Status", groupName = "odin")] public string status = "";
 
         Vessel target;
+        bool targetApproved;          // the go-ahead for the current target (given by the player, or not needed in at-will mode)
         float nextScan;
         ModuleNukeRailgun gun;
 
@@ -75,13 +77,14 @@ namespace BDNukes
         public void FixedUpdate()
         {
             if (!HighLogic.LoadedSceneIsFlight || vessel == null || vessel.packed || !FlightGlobals.ready) return;
-            if (!armed) { status = "Standing down"; return; }
+            if (!armed) { StandDown(); status = "Standing down"; return; }
             if (!NukeSettings.Current.enabled) return;
             double now = Planetarium.GetUniversalTime();
             double left = NukeDefenceBudget.Refilled(shotsLeft, budgetUT, now, magazine, shotRefill);
             if (left < 1d) { status = $"Magazine empty (next shot in {NukeStrikeMath.Duration((1d - left) * shotRefill)})"; return; }
             if (now < nextShotUT) { status = $"Recharging ({nextShotUT - now:0} s)"; return; }
 
+            if (target != null && authorise && !targetApproved) StandDown(false);   // switched to "ask first" while a shot was already lined up
             if (gun == null || gun.vessel != vessel) gun = FindGun();
             if (gun == null) { status = "No ready railgun on this craft"; return; }
 
@@ -92,18 +95,19 @@ namespace BDNukes
                 if (Time.time < nextScan) return;
                 nextScan = Time.time + 1.5f;
                 Vector3d muzzle = gun.MuzzlePos;
+                string pending = null;
                 foreach (var rock in NukeDefence.Scan(muzzle, rangeKm * 1000d))
                 {
                     if (threatsOnly && rock.threatens == null) continue;
                     if (authorise)
                     {
                         var v = NukeDefenceAuth.Ask(vessel, rock, authoriseAuto);
-                        if (v != NukeDefenceAuth.Verdict.Go) { status = v == NukeDefenceAuth.Verdict.Hold ? "Held: " + rock.Name : "Awaiting authorisation: " + rock.Name; continue; }
+                        if (v != NukeDefenceAuth.Verdict.Go) { if (pending == null || v == NukeDefenceAuth.Verdict.Wait) pending = v == NukeDefenceAuth.Verdict.Hold ? "Held: " + rock.Name : "Awaiting authorisation: " + rock.Name; continue; }
                     }
-                    target = rock.vessel;
+                    target = rock.vessel; targetApproved = true;
                     break;
                 }
-                if (target == null) { status = threatsOnly ? "Watching: no threats" : "Watching: nothing in range"; return; }
+                if (target == null) { status = pending ?? (threatsOnly ? "Watching: no threats" : "Watching: nothing in range"); return; }
             }
 
             var t = new StrikeTarget { body = target.mainBody, vessel = target, name = target.vesselName, lat = 0, lon = 0 };
@@ -120,6 +124,16 @@ namespace BDNukes
             shotsLeft = left - 1d; budgetUT = now;
             target = null;
         }
+
+        /// <summary>Stop everything the controller started: the slew, the chosen rock, any open request.</summary>
+        void StandDown(bool forgetRequests = true)
+        {
+            if (target != null) { try { if (gun != null) ((IStrikeAimer)gun).StopAiming(); } catch { } target = null; }
+            targetApproved = false;
+            if (forgetRequests) NukeDefenceAuth.ForgetStation(vessel);
+        }
+
+        void OnDestroy() { try { if (vessel != null && !vessel.loaded) return; NukeDefenceAuth.ForgetStation(vessel); } catch { } }
 
         ModuleNukeRailgun FindGun()
         {

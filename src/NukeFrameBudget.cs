@@ -35,7 +35,7 @@ namespace BDNukes
             for (int i = open.Count - 1; i >= 0; i--)
             {
                 var w = open[i];
-                if (now - w.t0 >= Settle) w.ms.Add(dt);
+                if (now - dt * 0.001f - w.t0 >= Settle) w.ms.Add(dt); // the whole frame must lie after the settle time, so a stall during it is not counted
                 if (now - w.t0 >= WindowSeconds + Settle) { Report(w); open.RemoveAt(i); }
             }
         }

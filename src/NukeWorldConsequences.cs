@@ -26,7 +26,6 @@ namespace BDNukes
         };
 
         readonly Dictionary<string, int> seen = new Dictionary<string, int>();
-        readonly Dictionary<string, int> charged = new Dictionary<string, int>();   // worst stage already paid for, per world
         float nextPoll;
         bool primed;
 
@@ -42,6 +41,7 @@ namespace BDNukes
                 var b = FlightGlobals.Bodies.Find(x => x.bodyName == r.body);
                 if (b == null) continue;
                 int st = NukeWorldDamage.Stage(b);
+                Charge(b, r, st);                            // paid once per stage per world, kept in the save, even if the stage was reached while no flight was loaded
                 seen.TryGetValue(r.body, out int was);
                 if (st == was) continue;
                 seen[r.body] = st;
@@ -55,11 +55,15 @@ namespace BDNukes
         {
             ScreenMessages.PostScreenMessage(string.Format(Reaction[now], b.bodyName), 9f, ScreenMessageStyle.UPPER_CENTER);
             Debug.Log($"[BDNukes]: {b.bodyName} is now {StageName[now]} (was {StageName[was]})");
+        }
+
+        static void Charge(CelestialBody b, NukeWorldRecord rec, int now)
+        {
             if (!NukeSettings.Current.worldConsequences || HighLogic.CurrentGame == null || HighLogic.CurrentGame.Mode != Game.Modes.CAREER || Reputation.Instance == null) return;
-            charged.TryGetValue(b.bodyName, out int paid);
+            if (now <= rec.paidStage) return;
             float cost = 0f;
-            for (int i = paid + 1; i <= now; i++) cost += RepCost[i];
-            if (now > paid) charged[b.bodyName] = now;
+            for (int i = rec.paidStage + 1; i <= now && i < RepCost.Length; i++) cost += RepCost[i];
+            rec.paidStage = now;
             if (cost <= 0f) return;
             Reputation.Instance.AddReputation(-cost, TransactionReasons.None);
             ScreenMessages.PostScreenMessage($"The Kerbals will not forget {b.bodyName}: -{cost:0} reputation.", 7f, ScreenMessageStyle.UPPER_CENTER);
@@ -81,7 +85,7 @@ namespace BDNukes
             int st = NukeWorldDamage.Stage(b);
             if (st < 2) return;
             float alt = (float)v.altitude;
-            float low = 1f - Mathf.SmoothStep(500f, 6000f, alt);
+            float low = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(500f, 6000f, alt));
             if (low <= 0.01f) return;
             float k = st == 2 ? 0.10f : 0.20f;
             // the sunlit ash is grey-brown; the molten surface adds a dull red at the horizon, but the screen veil stays neutral

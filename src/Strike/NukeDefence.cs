@@ -88,7 +88,10 @@ namespace BDNukes
                     if (o.PeR < floor && (i > 0 || o.eccentricity < 1d || o.timeToPe > 0d))
                     {
                         body = rb;
-                        eta = i == 0 ? Math.Max(0d, o.timeToPe) : Math.Max(0d, o.StartUT - now);
+                        double from = i == 0 ? now : o.StartUT;
+                        double fallback = i == 0 ? Math.Max(0d, o.timeToPe) : Math.Max(0d, o.StartUT - now);
+                        double hit = ContactUT(o, floor, from);
+                        eta = double.IsNaN(hit) ? fallback : Math.Max(0d, hit - now);
                         return true;
                     }
                     if (o.patchEndTransition != Orbit.PatchTransitionType.ENCOUNTER) break;
@@ -97,6 +100,34 @@ namespace BDNukes
             catch { }
             return false;
         }
+
+        /// <summary>The UT at which the orbit first comes down to <paramref name="radius"/> (NaN when it does not within the patch).</summary>
+        internal static double ContactUT(Orbit o, double radius, double fromUT, bool useEnd = true)
+        {
+            try
+            {
+                double end = !useEnd || double.IsInfinity(o.EndUT) || double.IsNaN(o.EndUT) ? fromUT + 3d * 86400d : Math.Min(o.EndUT, fromUT + 3d * 86400d);
+                if (end <= fromUT) return double.NaN;
+                const int steps = 600;
+                double dt = (end - fromUT) / steps, a = fromUT;
+                if (o.getRelativePositionAtUT(a).magnitude <= radius) return a;
+                for (int k = 1; k <= steps; k++)
+                {
+                    double b = fromUT + dt * k;
+                    if (o.getRelativePositionAtUT(b).magnitude <= radius)
+                    {
+                        for (int it = 0; it < 30; it++) { double m = 0.5d * (a + b); if (o.getRelativePositionAtUT(m).magnitude <= radius) b = m; else a = m; }
+                        return b;
+                    }
+                    a = b;
+                }
+            }
+            catch { }
+            return double.NaN;
+        }
+
+        /// <summary>Rocks already shot at and waiting for their beam to land: another station must not spend a round on them too.</summary>
+        internal static readonly HashSet<Guid> Reserved = new HashSet<Guid>();
 
         /// <summary>The rocks the muzzle can see (line clear), nearest first; threats are flagged.</summary>
         public static List<Rock> Scan(Vector3d muzzle, double maxRange, bool includeBlocked = false)
@@ -133,13 +164,16 @@ namespace BDNukes
         // ---------------------------------------------------------------------------------------------------
 
         /// <summary>The rock is blown apart: the effect plays where it was, then the vessel is removed.</summary>
-        public static void Obliterate(Vessel rock, float kt = 100f)
+        public static void Obliterate(Vessel rock, float kt = 100f, float effectDelay = 0f)
         {
             if (rock == null || rock.state == Vessel.State.DEAD) return;
             Vector3d pos = PositionOf(rock);
             var body = rock.mainBody;
             string name = rock.vesselName;
-            try { NukeSpaceFx.Burst(body, pos - body.position, kt, MassTonnes(rock)); } catch (Exception e) { Debug.LogWarning("[BDNukes]: Rock burst effect failed: " + e.Message); }
+            double massT = MassTonnes(rock);
+            Vector3d rel = pos - body.position;
+            Action burst = () => { try { NukeSpaceFx.Burst(body, rel, kt, massT); } catch (Exception e) { Debug.LogWarning("[BDNukes]: Rock burst effect failed: " + e.Message); } };
+            if (effectDelay > 0f) NukeSpaceFx.Later(effectDelay, burst); else burst();
             try
             {
                 if (FlightGlobals.fetch != null && FlightGlobals.fetch.VesselTarget != null && ReferenceEquals(FlightGlobals.fetch.VesselTarget.GetVessel(), rock))
@@ -161,6 +195,7 @@ namespace BDNukes
                 }
             }
             catch (Exception e) { Debug.LogWarning("[BDNukes]: Couldn't remove " + name + ": " + e.Message); }
+            Reserved.Remove(rock.id);
             NukeDefenceDrill.Destroyed(rock);
             NukeDefenceAuth.Forget(rock);
             Debug.Log("[BDNukes]: Orbital defence destroyed " + name + " (" + kt.ToString("0.#", CultureInfo.InvariantCulture) + " kt).");
@@ -186,49 +221,116 @@ namespace BDNukes
             double now = Planetarium.GetUniversalTime();
             foreach (var v in new List<Vessel>(FlightGlobals.Vessels))
             {
-                if (v == null || v.loaded || v.protoVessel == null || v.state == Vessel.State.DEAD) continue;
+                if (v == null || v.state == Vessel.State.DEAD) continue;
+                if (v.loaded)
+                {
+                    // a loaded station runs its own module, except while it is packed (on-rails warp): then the live module is driven from here
+                    if (!v.packed) continue;
+                    foreach (var p in v.parts)
+                        foreach (var m in p.Modules.GetModules<ModuleNukeDefenceController>())
+                        {
+                            try { Tick(v, new LiveFields(m), HasLiveGun(v), now); } catch (Exception e) { Debug.LogWarning("[BDNukes]: Background defence failed: " + e.Message); }
+                        }
+                    continue;
+                }
+                if (v.protoVessel == null) continue;
                 foreach (var ps in v.protoVessel.protoPartSnapshots)
                     foreach (var pm in ps.modules)
                     {
                         if (pm.moduleName != "ModuleNukeDefenceController") continue;
-                        try { Tick(v, pm, now); } catch (Exception e) { Debug.LogWarning("[BDNukes]: Background defence failed: " + e.Message); }
+                        try { Tick(v, new ProtoFields(pm.moduleValues), HasSavedGun(v), now); } catch (Exception e) { Debug.LogWarning("[BDNukes]: Background defence failed: " + e.Message); }
                     }
             }
         }
 
-        static void Tick(Vessel station, ProtoPartModuleSnapshot pm, double now)
+        /// <summary>The module values of a station, whether they live in a saved snapshot or in a loaded (packed) part.</summary>
+        interface IFields { string Get(string name); void Set(string name, string value); }
+        sealed class ProtoFields : IFields
         {
-            var n = pm.moduleValues;
-            if (!(bool.TryParse(n.GetValue("armed"), out bool armed) && armed)) return;
+            readonly ConfigNode n; public ProtoFields(ConfigNode node) { n = node; }
+            public string Get(string name) => n.GetValue(name);
+            public void Set(string name, string value) { n.SetValue(name, value, true); }
+        }
+        sealed class LiveFields : IFields
+        {
+            readonly PartModule m; public LiveFields(PartModule module) { m = module; }
+            public string Get(string name) { var f = m.GetType().GetField(name); return f == null ? null : Convert.ToString(f.GetValue(m), CultureInfo.InvariantCulture); }
+            public void Set(string name, string value)
+            {
+                var f = m.GetType().GetField(name); if (f == null) return;
+                f.SetValue(m, Convert.ChangeType(value, f.FieldType, CultureInfo.InvariantCulture));
+            }
+        }
+
+        static bool HasLiveGun(Vessel v)
+        {
+            double now = Planetarium.GetUniversalTime();
+            foreach (var p in v.parts) foreach (var g in p.Modules.GetModules<ModuleNukeRailgun>()) if (now >= g.readyAtUT) return true;
+            return false;
+        }
+
+        static bool HasSavedGun(Vessel v)
+        {
+            double now = Planetarium.GetUniversalTime();
+            foreach (var ps in v.protoVessel.protoPartSnapshots)
+                foreach (var pm in ps.modules)
+                {
+                    if (pm.moduleName != "ModuleNukeRailgun") continue;
+                    double ready = double.TryParse(pm.moduleValues.GetValue("readyAtUT"), NumberStyles.Float, CultureInfo.InvariantCulture, out double r) ? r : -1d;
+                    if (now >= ready) return true;
+                }
+            return false;
+        }
+
+        /// <summary>The gun that fires from the background: its recharge is written back so a loaded gun does not fire twice.</summary>
+        static void SpendGun(Vessel v, double until)
+        {
+            if (v.loaded) { foreach (var p in v.parts) foreach (var g in p.Modules.GetModules<ModuleNukeRailgun>()) if (Planetarium.GetUniversalTime() >= g.readyAtUT) { g.readyAtUT = until; return; } return; }
+            foreach (var ps in v.protoVessel.protoPartSnapshots)
+                foreach (var pm in ps.modules)
+                {
+                    if (pm.moduleName != "ModuleNukeRailgun") continue;
+                    double ready = double.TryParse(pm.moduleValues.GetValue("readyAtUT"), NumberStyles.Float, CultureInfo.InvariantCulture, out double r) ? r : -1d;
+                    if (Planetarium.GetUniversalTime() >= ready) { pm.moduleValues.SetValue("readyAtUT", until.ToString("R", CultureInfo.InvariantCulture), true); return; }
+                }
+        }
+
+        static void Tick(Vessel station, IFields n, bool hasGun, double now)
+        {
+            if (!hasGun) return;                         // no railgun that can fire: nothing to shoot with
+            if (!(bool.TryParse(n.Get("armed"), out bool armed) && armed)) return;
             if (!(station.situation == Vessel.Situations.ORBITING || station.situation == Vessel.Situations.SUB_ORBITAL || station.situation == Vessel.Situations.ESCAPING)) return;
-            double.TryParse(n.GetValue("nextShotUT"), NumberStyles.Float, CultureInfo.InvariantCulture, out double nextShot);
+            double.TryParse(n.Get("nextShotUT"), NumberStyles.Float, CultureInfo.InvariantCulture, out double nextShot);
             if (now < nextShot) return;
-            double cap = double.TryParse(n.GetValue("magazine"), NumberStyles.Float, CultureInfo.InvariantCulture, out double mg) ? mg : 6d;
-            double refill = double.TryParse(n.GetValue("shotRefill"), NumberStyles.Float, CultureInfo.InvariantCulture, out double sr) ? sr : 3600d;
-            double left0 = double.TryParse(n.GetValue("shotsLeft"), NumberStyles.Float, CultureInfo.InvariantCulture, out double sl) ? sl : -1d;
-            double lastBudget = double.TryParse(n.GetValue("budgetUT"), NumberStyles.Float, CultureInfo.InvariantCulture, out double bu0) ? bu0 : 0d;
+            double cap = double.TryParse(n.Get("magazine"), NumberStyles.Float, CultureInfo.InvariantCulture, out double mg) ? mg : 6d;
+            double refill = double.TryParse(n.Get("shotRefill"), NumberStyles.Float, CultureInfo.InvariantCulture, out double sr) ? sr : 3600d;
+            double left0 = double.TryParse(n.Get("shotsLeft"), NumberStyles.Float, CultureInfo.InvariantCulture, out double sl) ? sl : -1d;
+            double lastBudget = double.TryParse(n.Get("budgetUT"), NumberStyles.Float, CultureInfo.InvariantCulture, out double bu0) ? bu0 : 0d;
             double left = NukeDefenceBudget.Refilled(left0, lastBudget, now, cap, refill);
             if (left < 1d) return;
-            bool ask = bool.TryParse(n.GetValue("authorise"), out bool au) && au;
-            double autoSec = double.TryParse(n.GetValue("authoriseAuto"), NumberStyles.Float, CultureInfo.InvariantCulture, out double asx) ? asx : 120d;
-            bool threatsOnly = !bool.TryParse(n.GetValue("threatsOnly"), out bool t) || t;
-            double range = double.TryParse(n.GetValue("rangeKm"), NumberStyles.Float, CultureInfo.InvariantCulture, out double km) ? km * 1000d : 2e9;
-            float yield = float.TryParse(n.GetValue("yieldKt"), NumberStyles.Float, CultureInfo.InvariantCulture, out float y) ? y : 100f;
-            float recharge = float.TryParse(n.GetValue("rechargeTime"), NumberStyles.Float, CultureInfo.InvariantCulture, out float rt) ? rt : 20f;
+            bool ask = bool.TryParse(n.Get("authorise"), out bool au) && au;
+            double autoSec = double.TryParse(n.Get("authoriseAuto"), NumberStyles.Float, CultureInfo.InvariantCulture, out double asx) ? asx : 120d;
+            bool threatsOnly = !bool.TryParse(n.Get("threatsOnly"), out bool t) || t;
+            double range = double.TryParse(n.Get("rangeKm"), NumberStyles.Float, CultureInfo.InvariantCulture, out double km) ? km * 1000d : 2e9;
+            float yield = float.TryParse(n.Get("yieldKt"), NumberStyles.Float, CultureInfo.InvariantCulture, out float y) ? y : 100f;
+            float recharge = float.TryParse(n.Get("rechargeTime"), NumberStyles.Float, CultureInfo.InvariantCulture, out float rt) ? rt : 20f;
             if (station.mainBody == null || station.orbit == null) return;
             Vector3d muzzle = NukeDefence.PositionOf(station);
             foreach (var rock in NukeDefence.Scan(muzzle, range))
             {
                 if (threatsOnly && rock.threatens == null) continue;
                 if (ask && NukeDefenceAuth.Ask(station, rock, autoSec) != NukeDefenceAuth.Verdict.Go) continue;
-                n.SetValue("shotsLeft", (left - 1d).ToString("R", CultureInfo.InvariantCulture), true);
-                n.SetValue("budgetUT", now.ToString("R", CultureInfo.InvariantCulture), true);
-                n.SetValue("nextShotUT", (now + recharge).ToString("R", CultureInfo.InvariantCulture), true);
+                if (NukeDefence.Reserved.Contains(rock.vessel.id)) continue;      // another station's beam is already on its way to it
+                NukeDefence.Reserved.Add(rock.vessel.id);
+                n.Set("shotsLeft", (left - 1d).ToString("R", CultureInfo.InvariantCulture));
+                n.Set("budgetUT", now.ToString("R", CultureInfo.InvariantCulture));
+                n.Set("nextShotUT", (now + recharge).ToString("R", CultureInfo.InvariantCulture));
+                SpendGun(station, now + recharge);
                 NukeSpaceFx.BeamShot(station.mainBody, muzzle - station.mainBody.position, rock.world - station.mainBody.position, 2.5);
                 string msg = $"O.D.I.N. {station.vesselName}: destroyed {rock.Name} ({NukeStrikeMath.Distance(rock.distance)} away)" +
                              (rock.threatens != null ? $", which was heading for {rock.threatens.bodyName}" : "");
                 var victim = rock.vessel;
-                NukeSpaceFx.Later(2.5f, () => NukeDefence.Obliterate(victim, yield));
+                NukeDefence.Obliterate(victim, yield, 2.5f);   // the rock is gone now (a save or scene change cannot lose the kill); only the flash waits for the beam
                 ScreenMessages.PostScreenMessage(msg, 8f, ScreenMessageStyle.UPPER_CENTER);
                 break;
             }

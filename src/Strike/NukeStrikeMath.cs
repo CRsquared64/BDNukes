@@ -14,6 +14,8 @@ namespace BDNukes
         public Vessel vessel;
 
         public bool Valid => body != null;
+        /// <summary>Aimed at something in space (stays true after Unity has destroyed the vessel, where `vessel != null` turns false and the target would read as the ground at 0,0).</summary>
+        public bool IsSpace => !ReferenceEquals(vessel, null);
 
         public double GroundAltitude
         {
@@ -26,7 +28,7 @@ namespace BDNukes
         }
 
         public double Altitude => GroundAltitude + height;
-        public Vector3d World => vessel != null ? (vessel.loaded ? vessel.CoMD : vessel.GetWorldPos3D()) : body.GetWorldSurfacePosition(lat, lon, Altitude);
+        public Vector3d World => IsSpace ? (vessel == null ? body.position : (vessel.loaded ? vessel.CoMD : vessel.GetWorldPos3D())) : body.GetWorldSurfacePosition(lat, lon, Altitude);
         /// <summary>The aim point relative to the body's centre, in world axes.</summary>
         public Vector3d Rel => World - body.position;
 

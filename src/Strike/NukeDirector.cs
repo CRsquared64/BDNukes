@@ -35,7 +35,9 @@ namespace BDNukes
         int rig;                                   // which side the lens sits on (alternates between shots)
         float savedFov = 60f, savedScaledFov = 60f;
         int savedMask = -1;
+        readonly Dictionary<Vessel, OrbitRendererBase.DrawIcons> savedVesselIcons = new Dictionary<Vessel, OrbitRendererBase.DrawIcons>();
         readonly Dictionary<Vessel, OrbitRenderer.DrawMode> savedVesselModes = new Dictionary<Vessel, OrbitRenderer.DrawMode>();
+        float savedDistance; int poseFrame = -1; Vector3 poseP; Quaternion poseR;
         readonly Dictionary<CelestialBody, OrbitRenderer.DrawMode> savedBodyModes = new Dictionary<CelestialBody, OrbitRenderer.DrawMode>();
 
         const float ChargeSeconds = 2.2f, LeaveSeconds = 3.4f, TargetSeconds = 9f, FarTargetSeconds = 15f, WatchSeconds = 6f;
@@ -75,6 +77,7 @@ namespace BDNukes
             var v = gun.vessel;
             if (v == null || v != FlightGlobals.ActiveVessel) return;
             if (!s.cinematicCameraCrewed && (v.isEVA || v.GetCrewCount() > 0)) return;
+            if (t.IsSpace && NukeSpaceFx.Watching) return;   // the strike planner's Watch already owns the camera for this shot
             if (phase != Phase.Idle) End();
             station = v; this.gun = gun; arrivedAt = -1f; target = t; distance = beamDistance; full = s.directorFull;
             muzzle = string.IsNullOrEmpty(gun.muzzleTransform) ? null : gun.part.FindModelTransform(gun.muzzleTransform);
@@ -84,7 +87,7 @@ namespace BDNukes
             if (wasMap) { try { MapView.ExitMapView(); } catch { } }
             var fc = FlightCamera.fetch;
             if (fc == null) return;
-            savedFov = fc.mainCamera.fieldOfView;
+            savedFov = fc.mainCamera.fieldOfView; savedDistance = fc.Distance;
             savedScaledFov = ScaledCamera.Instance != null ? ScaledCamera.Instance.cam.fieldOfView : savedFov;
             rig ^= 1;
             flyDuration = distance > 1e6 ? 20f : 0f;           // an upper limit: the fly-along ends when the beam lands
@@ -116,6 +119,7 @@ namespace BDNukes
                     if (T > LeaveSeconds) Enter(full && flyDuration > 0f && gun != null && gun.BeamProgress01 < 0.97f ? Phase.Fly : Phase.Target);
                     break;
                 case Phase.Fly:
+                    if (!MapView.MapIsEnabled) { enteredMap = false; Enter(Phase.Target); break; }   // the player left the map
                     if (gun == null || gun.BeamProgress01 >= 0.999f) { if (arrivedAt < 0f) arrivedAt = Time.unscaledTime; }
                     if ((arrivedAt >= 0f && Time.unscaledTime - arrivedAt > 1.3f) || T > flyDuration) Enter(Phase.Target);
                     break;
@@ -137,18 +141,28 @@ namespace BDNukes
                     if (PlanetariumCamera.fetch != null && cam == PlanetariumCamera.Camera) { HideMapLines(); MapRig(cam); }
                     return;
                 }
-                if (cam != fc.mainCamera) return;
-                Vector3 pos; Quaternion rot;
-                FlightRig(out pos, out rot);
-                fc.transform.SetPositionAndRotation(pos, rot);
-                fc.mainCamera.transform.SetPositionAndRotation(pos, rot);
-                if (ScaledCamera.Instance != null) ScaledCamera.Instance.transform.rotation = rot;
+                bool isScaled = ScaledCamera.Instance != null && cam == ScaledCamera.Instance.cam;
+                if (cam != fc.mainCamera && !isScaled) return;
+                // KSP culls the scaled-space camera before the main one: both get the same pose in the same frame
+                if (poseFrame != Time.frameCount) { FlightRig(out poseP, out poseR); poseFrame = Time.frameCount; }
+                if (isScaled) { ScaledCamera.Instance.transform.rotation = poseR; return; }
+                fc.transform.SetPositionAndRotation(poseP, poseR);
+                fc.mainCamera.transform.SetPositionAndRotation(poseP, poseR);
+                if (ScaledCamera.Instance != null) ScaledCamera.Instance.transform.rotation = poseR;
             }
             catch (Exception e) { Debug.LogWarning("[BDNukes]: Director camera failed: " + e.Message); End(); }
         }
 
+        Vector3d lastTarget; bool haveLast;
+        /// <summary>The target's world position; a rock destroyed on the way keeps its last position (and stays a rock, not the ground at 0,0).</summary>
+        Vector3d TW()
+        {
+            if (!target.IsSpace || target.vessel != null) { lastTarget = target.World; haveLast = true; }
+            return haveLast ? lastTarget : target.World;
+        }
+
         Vector3 Up() => ((Vector3)station.GetWorldPos3D() - (Vector3)station.mainBody.position).normalized;
-        Vector3 Toward() { Vector3d d = target.World - (Vector3d)muzzle.position; return ((Vector3)d).normalized; }
+        Vector3 Toward() { Vector3d d = TW() - (Vector3d)muzzle.position; return ((Vector3)d).normalized; }
 
         void FlightRig(out Vector3 pos, out Quaternion rot)
         {
@@ -185,18 +199,18 @@ namespace BDNukes
         /// <summary>Direction from the camera to the target; a shattered moon is followed by its breakup centre.</summary>
         Vector3 TargetDirFrom(Vector3 pos)
         {
-            if (target.body != null && target.vessel == null && NukeMoonDebris.TryFocus(target.body, out Vector3 fs))
+            if (target.body != null && !target.IsSpace && NukeMoonDebris.TryFocus(target.body, out Vector3 fs))
             {
                 Vector3 sp = ScaledSpace.LocalToScaledSpace((Vector3d)pos);
                 if ((fs - sp).sqrMagnitude > 1e-12f) return (fs - sp).normalized;
             }
-            return ((Vector3)(target.World - (Vector3d)pos)).normalized;
+            return ((Vector3)(TW() - (Vector3d)pos)).normalized;
         }
 
         float TargetFov()
         {
-            double dist = Math.Max(1000d, (target.World - (Vector3d)muzzle.position).magnitude);
-            double frame = target.vessel != null ? 3000d
+            double dist = Math.Max(1000d, (TW() - (Vector3d)muzzle.position).magnitude);
+            double frame = target.IsSpace ? 3000d
                 : target.body != null && target.body != station.mainBody ? target.body.Radius * 1.7d
                 : 250000d;                                           // a point on the world below: a blast-sized patch of it
             return Mathf.Clamp((float)(2d * Math.Atan(frame / dist) * Mathf.Rad2Deg), 5f, 55f);
@@ -215,7 +229,9 @@ namespace BDNukes
         {
             try
             {
-                MapView.EnterMapView(); enteredMap = true;
+                MapView.EnterMapView();
+                if (!MapView.MapIsEnabled) { phase = Phase.Target; phaseStart = Time.unscaledTime; SetFov(TargetFov()); return; }   // missions can forbid the map
+                enteredMap = true;
                 if (PlanetariumCamera.Camera != null) { savedMask = PlanetariumCamera.Camera.cullingMask; PlanetariumCamera.Camera.cullingMask = 1 << 10; }
             }
             catch (Exception e) { Debug.LogWarning("[BDNukes]: Director couldn't enter map view: " + e.Message); phase = Phase.Target; phaseStart = Time.unscaledTime; }
@@ -228,8 +244,9 @@ namespace BDNukes
             try { if (PlanetariumCamera.Camera != null && savedMask != -1) PlanetariumCamera.Camera.cullingMask = savedMask; } catch { }
             savedMask = -1;
             foreach (var kv in savedVesselModes) try { if (kv.Key != null) kv.Key.orbitRenderer.drawMode = kv.Value; } catch { }
+            foreach (var kv in savedVesselIcons) try { if (kv.Key != null) kv.Key.orbitRenderer.drawIcons = kv.Value; } catch { }
             foreach (var kv in savedBodyModes) try { if (kv.Key != null) kv.Key.orbitDriver.Renderer.drawMode = kv.Value; } catch { }
-            savedVesselModes.Clear(); savedBodyModes.Clear();
+            savedVesselModes.Clear(); savedVesselIcons.Clear(); savedBodyModes.Clear();
             try { if (MapView.MapIsEnabled) MapView.ExitMapView(); } catch { }
         }
 
@@ -238,7 +255,7 @@ namespace BDNukes
             foreach (var v in FlightGlobals.Vessels)
                 try
                 {
-                    if (!savedVesselModes.ContainsKey(v)) savedVesselModes[v] = v.orbitRenderer.drawMode;
+                    if (!savedVesselModes.ContainsKey(v)) { savedVesselModes[v] = v.orbitRenderer.drawMode; savedVesselIcons[v] = v.orbitRenderer.drawIcons; }
                     v.orbitRenderer.drawMode = OrbitRenderer.DrawMode.OFF;
                     v.orbitRenderer.drawIcons = OrbitRendererBase.DrawIcons.NONE;
                 }
@@ -256,10 +273,10 @@ namespace BDNukes
         void MapRig(Camera cam)
         {
             Vector3 m0 = ScaledSpace.LocalToScaledSpace((Vector3d)muzzle.position);
-            Vector3 m1 = ScaledSpace.LocalToScaledSpace(target.World);
+            Vector3 m1 = ScaledSpace.LocalToScaledSpace(TW());
             Vector3 dd = (m1 - m0).normalized;
             float dist = (m1 - m0).magnitude;
-            double bodyR = target.body != null && target.vessel == null ? target.body.Radius : 5000d;
+            double bodyR = target.body != null && !target.IsSpace ? target.body.Radius : 5000d;
             float R = (float)(bodyR * ScaledSpace.InverseScaleFactor);
             float s = gun != null ? gun.BeamProgress01 : Mathf.Clamp01(T / 6f);
             float ss = Mathf.SmoothStep(0f, 1f, s);
@@ -285,7 +302,8 @@ namespace BDNukes
             phase = Phase.Idle;
             try { SetFov(savedFov); if (ScaledCamera.Instance != null) ScaledCamera.Instance.cam.fieldOfView = savedScaledFov; } catch { }
             if (wasMap) { try { if (!MapView.MapIsEnabled) MapView.EnterMapView(); } catch { } wasMap = false; }
-            station = null; muzzle = null; gun = null;
+            try { var fc2 = FlightCamera.fetch; if (fc2 != null && savedDistance > 0f && !MapView.MapIsEnabled) fc2.SetDistance(savedDistance); } catch { }
+            station = null; muzzle = null; gun = null; haveLast = false;
         }
     }
 }

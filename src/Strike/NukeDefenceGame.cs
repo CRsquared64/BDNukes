@@ -28,6 +28,7 @@ namespace BDNukes
         internal sealed class Req
         {
             public string key, station, rockName, world;
+            public Guid stationId;
             public Vessel rock;
             public double impactUT, askedUT, heldUT;
             public Verdict verdict = Verdict.Wait;
@@ -47,7 +48,7 @@ namespace BDNukes
             {
                 r = new Req
                 {
-                    key = key, station = station.vesselName, rock = rock.vessel, rockName = rock.Name,
+                    key = key, station = station.vesselName, stationId = station.id, rock = rock.vessel, rockName = rock.Name,
                     world = rock.threatens != null ? rock.threatens.bodyName : null,
                     impactUT = double.IsNaN(rock.impactIn) ? 0d : now + rock.impactIn, askedUT = now,
                 };
@@ -57,11 +58,17 @@ namespace BDNukes
                 Debug.Log($"[BDNukes]: O.D.I.N. {station.vesselName} requests authority to fire at {rock.Name}");
                 return Verdict.Wait;
             }
+            r.impactUT = double.IsNaN(rock.impactIn) ? 0d : now + rock.impactIn;   // a rock that only became dangerous later gets its real deadline
+            r.world = rock.threatens != null ? rock.threatens.bodyName : null;
             if (r.verdict == Verdict.Go) { Open.Remove(key); return Verdict.Go; }
             if (r.verdict == Verdict.Hold)
             {
                 if (now - r.heldUT < 600d) return Verdict.Hold;
+                // the hold has run out: ask again, properly, and give the player this scan to answer
                 r.verdict = Verdict.Wait; r.askedUT = now;
+                try { if (TimeWarp.fetch != null && TimeWarp.CurrentRateIndex > 0) TimeWarp.SetRate(0, true); } catch { }
+                ScreenMessages.PostScreenMessage($"O.D.I.N. {station.vesselName} asks again for authority to fire at {rock.Name}.", 8f, ScreenMessageStyle.UPPER_CENTER);
+                return Verdict.Wait;
             }
             // deadman: out of time, the station fires on its own authority
             if (autoSeconds > 0d && r.impactUT > 0d && r.impactUT - now <= autoSeconds)
@@ -71,6 +78,15 @@ namespace BDNukes
                 return Verdict.Go;
             }
             return Verdict.Wait;
+        }
+
+        /// <summary>Drop every open request of a station (it stood down, was destroyed or lost its gun).</summary>
+        public static void ForgetStation(Vessel station)
+        {
+            if (station == null) return;
+            var gone = new List<string>();
+            foreach (var kv in Open) if (kv.Value.stationId == station.id) gone.Add(kv.Key);
+            foreach (var k in gone) Open.Remove(k);
         }
 
         public static void Forget(Vessel rockVessel)
@@ -98,14 +114,28 @@ namespace BDNukes
             foreach (var kv in NukeDefenceAuth.Open)
             {
                 var v = kv.Value.rock;
-                if (v == null || v.state == Vessel.State.DEAD || !NukeDefence.IsRock(v)) dead.Add(kv.Key);
+                if (v == null || v.state == Vessel.State.DEAD || !NukeDefence.IsRock(v) || !StationAlive(kv.Value.stationId)) dead.Add(kv.Key);
             }
             foreach (var k in dead) NukeDefenceAuth.Open.Remove(k);
         }
 
+        static bool StationAlive(Guid id)
+        {
+            if (FlightGlobals.Vessels == null) return false;
+            foreach (var v in FlightGlobals.Vessels) if (v != null && v.id == id) return v.state != Vessel.State.DEAD;
+            return false;
+        }
+
+        bool AnyVisible()
+        {
+            double now = Planetarium.GetUniversalTime();
+            foreach (var r in NukeDefenceAuth.Open.Values) if (!(r.verdict == NukeDefenceAuth.Verdict.Hold && now - r.heldUT < 600d)) return true;
+            return false;
+        }
+
         void OnGUI()
         {
-            if (NukeDefenceAuth.Open.Count == 0) return;
+            if (NukeDefenceAuth.Open.Count == 0 || !AnyVisible()) return;
             if (!placed) { rect.x = (Screen.width - rect.width) * 0.5f; placed = true; }
             if (head == null)
             {
@@ -146,6 +176,7 @@ namespace BDNukes
         {
             public Guid rock; public string rockName, body; public double impactUT; public float damageFraction;
             public int size; public bool resolved;
+            public bool hasImpact; public double lat, lon;      // where it lands, worked out when it was made (the rock can be gone from the game before that)
         }
 
         public static readonly List<Drill> Active = new List<Drill>();
@@ -163,23 +194,41 @@ namespace BDNukes
                 double now = Planetarium.GetUniversalTime();
                 double R = body.Radius;
                 double vinf = 4000d;
-                // the speed at the start point, from energy: v^2 = vinf^2 + 2 mu / r. Distance = what it covers in `seconds`
-                double r0 = Math.Max(R * 4d, Math.Min(body.sphereOfInfluence * 0.9d, seconds * (vinf + Math.Sqrt(2d * body.gravParameter / (R * 4d))) * 0.5d));
-                double v0 = Math.Sqrt(vinf * vinf + 2d * body.gravParameter / r0);
                 var rng = new System.Random((int)(now * 13d) ^ body.flightGlobalsIndex);
                 double lon = rng.NextDouble() * Math.PI * 2d, lat = (rng.NextDouble() - 0.5d) * 1.2d;
                 Vector3d u = new Vector3d(Math.Cos(lat) * Math.Cos(lon), Math.Sin(lat), Math.Cos(lat) * Math.Sin(lon));
                 Vector3d side = Vector3d.Cross(u, Vector3d.up); if (side.sqrMagnitude < 1e-6) side = Vector3d.right; side.Normalize();
-                Vector3d pos = u * r0;
-                Vector3d dir = (-u + side * (0.25d * R / r0)).normalized;       // aimed a quarter radius off the centre: it lands, it does not plunge radially
-                Vector3d vel = dir * v0;
+                // the start distance that makes the rock reach the surface in `seconds` (bisection on the real orbit, not an estimate)
+                double lo = R * 1.5d, hi = Math.Max(lo * 2d, body.sphereOfInfluence * 0.9d);
+                Func<double, Orbit> make = r0 =>
+                {
+                    double v0 = Math.Sqrt(vinf * vinf + 2d * body.gravParameter / r0);
+                    Vector3d dir0 = (-u + side * (0.25d * R / r0)).normalized;       // aimed a quarter radius off the centre: it lands, it does not plunge radially
+                    var o = new Orbit(); o.UpdateFromStateVectors((u * r0).xzy, (dir0 * v0).xzy, body, now); return o;
+                };
+                double r0m = hi;
+                for (int it = 0; it < 40; it++)
+                {
+                    double mid = 0.5d * (lo + hi);
+                    double hit = NukeDefence.ContactUT(make(mid), R, now, false);
+                    if (double.IsNaN(hit) || hit - now > seconds) hi = mid; else lo = mid;
+                    r0m = mid;
+                }
+                Orbit orb = make(r0m);
+                double contact = NukeDefence.ContactUT(orb, R, now, false);
+                if (double.IsNaN(contact)) { Debug.LogWarning("[BDNukes]: Drill orbit never reaches the surface."); return null; }
+                Vector3d vel0 = Vector3d.zero, pos0 = Vector3d.zero;
+                pos0 = orb.getRelativePositionAtUT(now).xzy; vel0 = orb.getOrbitalVelocityAtUT(now).xzy;
+                // where it lands: the surface point under the contact position, turned back by the planet's spin until then
+                Vector3d hitRel = orb.getRelativePositionAtUT(contact).xzy;
+                double impLat = body.GetLatitude(body.position + hitRel), impLon = body.GetLongitude(body.position + hitRel);
+                if (body.rotates && body.rotationPeriod > 0d) impLon -= 360d * (contact - now) / body.rotationPeriod;
+                impLon = ((impLon + 540d) % 360d) - 180d;
                 string name = $"Drill rock {SizeName[size]} {rng.Next(100, 999)}";
-                Vessel rock = SpawnRock(name, body, pos.xzy, vel.xzy, now, size);
+                Vessel rock = SpawnRock(name, body, pos0, vel0, now, size);
                 if (rock == null) return null;
-                double eta = double.NaN;
-                if (NukeDefence.Threat(rock, out var hit, out double e)) eta = e;
-                double impact = now + (double.IsNaN(eta) ? seconds : eta);
-                Active.Add(new Drill { rock = rock.id, rockName = name, body = body.bodyName, impactUT = impact, damageFraction = DamageShare[size], size = size });
+                double impact = contact;
+                Active.Add(new Drill { rock = rock.id, rockName = name, body = body.bodyName, impactUT = impact, damageFraction = DamageShare[size], size = size, hasImpact = true, lat = impLat, lon = impLon });
                 ScreenMessages.PostScreenMessage($"Defence drill: {name} is on course for {body.bodyName}, impact in {NukeStrikeMath.Duration(impact - now)}.", 10f, ScreenMessageStyle.UPPER_CENTER);
                 Debug.Log($"[BDNukes]: Drill rock {name} on course for {body.bodyName}, impact in {impact - now:0} s");
                 return rock;
@@ -228,28 +277,34 @@ namespace BDNukes
                 var d = Active[i];
                 Vessel v = FlightGlobals.Vessels.Find(x => x.id == d.rock);
                 if (d.resolved) { if (now > d.impactUT + 3600d) Active.RemoveAt(i); continue; }
-                if (v == null || v.state == Vessel.State.DEAD)
+                bool gone = v == null || v.state == Vessel.State.DEAD;
+                if (gone && d.impactUT - now > 90d)
                 {
-                    // gone by some other means (a shot from another mod, the player ramming it): counts as stopped
+                    // gone well before it arrived, by some other means (a shot from another mod, the player ramming it): counts as stopped
                     d.resolved = true;
                     ScreenMessages.PostScreenMessage($"Drill over: {d.rockName} is gone.", 6f, ScreenMessageStyle.UPPER_CENTER);
                     continue;
                 }
-                if (now < d.impactUT) continue;
+                // a rock still on its way, or one that vanished in the last moments (the game removes a packed rock when it meets the air)
+                if (!gone && now < d.impactUT) continue;
                 d.resolved = true;
                 var body = FlightGlobals.Bodies.Find(b => b.bodyName == d.body);
                 if (body != null)
                 {
                     double th = NukeWorldDamage.Threshold(body);
                     double kt = th > 0d ? th * d.damageFraction : 1000d;
-                    var rel = v.orbit.getRelativePositionAtUT(d.impactUT);
-                    double lat = body.GetLatitude(body.position + rel.xzy), lon = body.GetLongitude(body.position + rel.xzy);
-                    try { NukeSpaceFx.Burst(body, rel.xzy, (float)Math.Min(kt, 1e7), NukeDefence.MassTonnes(v)); } catch { }
+                    double lat, lon; Vector3d relWorld;
+                    if (d.hasImpact) { lat = d.lat; lon = d.lon; relWorld = body.GetWorldSurfacePosition(lat, lon, 0d) - body.position; }
+                    else
+                    {
+                        var rel = v.orbit.getRelativePositionAtUT(d.impactUT).xzy; relWorld = rel;
+                        lat = body.GetLatitude(body.position + rel); lon = body.GetLongitude(body.position + rel);
+                    }
+                    try { NukeSpaceFx.Burst(body, relWorld, (float)Math.Min(kt, 1e7), v != null ? NukeDefence.MassTonnes(v) : 50d); } catch { }
                     NukeWorldDamage.Add(body, lat, lon, (float)kt, true);
                     ScreenMessages.PostScreenMessage($"IMPACT: {d.rockName} hit {body.bodyName}. The drill failed, and the world paid for it.", 12f, ScreenMessageStyle.UPPER_CENTER);
                 }
-                NukeDefenceAuth.Forget(v);
-                try { v.Die(); } catch { }
+                if (v != null) { NukeDefenceAuth.Forget(v); try { v.Die(); } catch { } }
             }
         }
     }
@@ -279,6 +334,7 @@ namespace BDNukes
                 n.AddValue("rock", d.rock.ToString()); n.AddValue("name", d.rockName); n.AddValue("body", d.body);
                 n.AddValue("impactUT", d.impactUT.ToString("R", CultureInfo.InvariantCulture));
                 n.AddValue("size", d.size);
+                if (d.hasImpact) { n.AddValue("lat", d.lat.ToString("R", CultureInfo.InvariantCulture)); n.AddValue("lon", d.lon.ToString("R", CultureInfo.InvariantCulture)); }
             }
         }
 
@@ -291,8 +347,10 @@ namespace BDNukes
                 {
                     int size = 0; int.TryParse(n.GetValue("size"), out size);
                     size = Mathf.Clamp(size, 0, 2);
+                    bool hasLL = double.TryParse(n.GetValue("lat"), NumberStyles.Float, CultureInfo.InvariantCulture, out double dlat) & double.TryParse(n.GetValue("lon"), NumberStyles.Float, CultureInfo.InvariantCulture, out double dlon);
                     NukeDefenceDrill.Active.Add(new NukeDefenceDrill.Drill
                     {
+                        hasImpact = hasLL, lat = dlat, lon = hasLL ? dlon : 0d,
                         rock = new Guid(n.GetValue("rock")), rockName = n.GetValue("name"), body = n.GetValue("body"), size = size,
                         impactUT = double.Parse(n.GetValue("impactUT"), CultureInfo.InvariantCulture),
                         damageFraction = new[] { 0.05f, 0.2f, 0.6f }[size],

@@ -21,6 +21,7 @@ namespace BDNukes
         public bool shattered;
         public float stripped;            // 0..1 of the atmosphere gone
         public int seed;
+        public int paidStage;             // worst stage already charged against the player's reputation (career consequences)
         public readonly List<NukeScar> scars = new List<NukeScar>();
     }
 
@@ -393,6 +394,7 @@ namespace BDNukes
                 n.AddValue("shattered", r.shattered);
                 n.AddValue("stripped", r.stripped.ToString("R", CultureInfo.InvariantCulture));
                 n.AddValue("seed", r.seed);
+                if (r.paidStage > 0) n.AddValue("paidStage", r.paidStage);
                 foreach (var sc in r.scars)
                     n.AddValue("scar", sc.lat.ToString("R", CultureInfo.InvariantCulture) + "," + sc.lon.ToString("R", CultureInfo.InvariantCulture) + "," + sc.kt.ToString("R", CultureInfo.InvariantCulture));
             }
@@ -414,6 +416,7 @@ namespace BDNukes
                 bool.TryParse(n.GetValue("shattered"), out r.shattered);
                 float.TryParse(n.GetValue("stripped"), NumberStyles.Float, CultureInfo.InvariantCulture, out r.stripped);
                 int.TryParse(n.GetValue("seed"), out r.seed);
+                int.TryParse(n.GetValue("paidStage"), out r.paidStage);
                 foreach (string sv in n.GetValues("scar"))
                 {
                     var p = sv.Split(',');
