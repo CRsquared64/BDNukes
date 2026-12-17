@@ -1,4 +1,4 @@
-BDNukes 2.0.0 — Aftermath
+BDNukes 2.1.0 — O.D.I.N.
 Kerbal Space Program 1.12.x
 
 Installation
@@ -11,6 +11,7 @@ Installation
    game's GameData folder. Replace the previous mod files. Restore your
    PluginData folder if necessary. Check that the plugin is located at
    GameData/BDNukes/Plugins/BDNukes.dll.
+   Also copy the Ships folder (the O.D.I.N. Trainer craft) into the game folder.
 4. Open a save and choose Enable Aftermath or Keep original effects.
    Change the selection later from the BDNukes flight toolbar.
 

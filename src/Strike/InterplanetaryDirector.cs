@@ -705,6 +705,8 @@ namespace BDNukes
                 }
             }
             catch (Exception e) { Debug.LogWarning("[BDNukes]: Starlance remote crater failed: " + e.Message); }
+            try { if (!overOcean) NukeWorldDamage.Add(body, lat, lon, W, hb < 3f * R); }
+            catch (Exception e) { Debug.LogWarning("[BDNukes]: World damage failed: " + e.Message); }
             try
             {
                 if (s.enabled && s.persistentClouds)

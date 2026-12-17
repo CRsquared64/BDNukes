@@ -47,7 +47,7 @@ namespace BDNukes
             var rb = go.AddComponent<RailgunBeam>();
             rb.body = body;
             rb.muzzleRel = rb.tipRel = muzzleRel;
-            rb.flickerSeed = Random.value * 100f;
+            rb.flickerSeed = Time.captureFramerate > 0 ? -Time.time * 40f : Random.value * 100f;
 
             rb.core = MakeLine(go, "core", BeamMaterial());
             rb.halo = MakeLine(go, "halo", BeamMaterial());
@@ -193,16 +193,22 @@ namespace BDNukes
             core.enabled = halo.enabled = true;
             Vector3 b = (Vector3)(body.position + tipRel);
             length = (b - a).magnitude;
+            // a line hundreds of megametres long runs past the camera's far plane and floats' precision, and renders as a
+            // huge flat wedge; draw only the first 120 km here (the scaled-space beam carries the rest of it)
+            const float localMax = 120000f;
+            if (length > localMax) b = a + (b - a) * (float)(localMax / length);
             core.SetPosition(0, a); core.SetPosition(1, b);
             halo.SetPosition(0, a); halo.SetPosition(1, b);
 
             // the core is a thin bright thread; the halo is several times wider and fainter. Both thicken
             // with length so the beam still reads from orbit, and both flicker.
             float baseW = (float)Mathf.Min(60f, Mathf.Max(1.5f, (float)length * 0.0004f));
-            core.startWidth = baseW * 0.6f * flick * k;
-            core.endWidth = core.startWidth * 0.8f;
-            halo.startWidth = baseW * 2.6f * flick * k;
-            halo.endWidth = halo.startWidth * 0.9f;
+            // thin at the muzzle (the camera sits tens of metres away, so a wide start fills the screen with a slab) and
+            // widening with distance so the far end still reads from orbit
+            core.startWidth = Mathf.Min(0.35f, baseW * 0.6f) * flick * k;
+            core.endWidth = baseW * 0.5f * flick * k;
+            halo.startWidth = Mathf.Min(1.4f, baseW * 2.6f) * flick * k;
+            halo.endWidth = baseW * 2.2f * flick * k;
 
             var cc = core.startColor; cc.a = k * (0.75f + 0.25f * flick); core.startColor = core.endColor = cc;
             var hc = halo.startColor; hc.a = 0.4f * k * flick; halo.startColor = halo.endColor = hc;

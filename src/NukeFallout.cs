@@ -119,6 +119,14 @@ namespace BDNukes
                 plume = new NukeCinematic.Layer(transform, "FalloutPlume", NukeAssets.Smoke, n, seed, false);
                 streaks = new NukeCinematic.Layer(transform, "FalloutStreaks", NukeAssets.Mist,
                     Mathf.Max(8, Mathf.RoundToInt(160 * p.particleScale)), seed + 1, false, 7f);
+                // Keep the physical deposition footprint. Limit only projected
+                // particle size so one late puff cannot eclipse the view.
+                float extreme = NukeExtreme.Weight(p.W);
+                if (extreme > 0f)
+                {
+                    plume.rend.maxParticleSize = Mathf.Lerp(1f, .18f, extreme);
+                    streaks.rend.maxParticleSize = Mathf.Lerp(1f, .04f, extreme);
+                }
                 plumePos = new Vector3[n];
                 plumeA = new float[n];
                 plumeSize = new float[n];
@@ -232,7 +240,10 @@ namespace BDNukes
         // Visuals
         // ----------------------------------------------------------------------------------------
 
-        void LateUpdate()
+        void LateUpdate() { long pf = NukePerf.Begin(); LateUpdateCore(); NukePerf.End("Fallout.LateUpdate", pf); }
+
+
+        void LateUpdateCore()
         {
             if (p.body == null || FlightGlobals.currentMainBody != p.body)
             {

@@ -1,0 +1,5634 @@
+GAME
+{
+	version = 1.12.1
+	Title = default (SANDBOX)
+	Description = No description available.
+	linkURL = 
+	linkCaption = 
+	Mode = SANDBOX
+	Status = 1
+	Seed = 348511792
+	scene = 5
+	editor = None
+	flag = Squad/FlagsAgency/uk_space_agency
+	launchID = 2
+	defaultVABLaunchSite = LaunchPad
+	defaultSPHLaunchSite = Runway
+	modded = True
+	envInfo =  - Environment Info - Win32NT 7FFFFFFFFFFFFFFF  Args: KSP_x64.exe  - 
+	versionFull = 1.12.1.3142 (WindowsPlayer x64)
+	versionCreated = 1.12.1.3142 (WindowsPlayer x64)
+	persistentTimestamp = 2026-12-14T23:49:50.5958282Z
+	CometNames
+	{
+	}
+	PARAMETERS
+	{
+		preset = Normal
+		FLIGHT
+		{
+			CanQuickSave = True
+			CanQuickLoad = True
+			CanAutoSave = True
+			CanUseMap = True
+			CanSwitchVesselsNear = True
+			CanSwitchVesselsFar = True
+			CanTimeWarpHigh = True
+			CanTimeWarpLow = True
+			CanEVA = True
+			CanIVA = True
+			CanBoard = True
+			CanRestart = True
+			CanLeaveToEditor = True
+			CanLeaveToTrackingStation = True
+			CanLeaveToSpaceCenter = True
+			CanLeaveToMainMenu = True
+		}
+		EDITOR
+		{
+			CanSave = True
+			CanLoad = True
+			CanStartNew = True
+			CanLaunch = True
+			CanLeaveToSpaceCenter = True
+			CanLeaveToMainMenu = False
+			startUpMode = 0
+			craftFileToLoad = 
+		}
+		TRACKINGSTATION
+		{
+			CanFlyVessel = True
+			CanAbortVessel = True
+			CanLeaveToSpaceCenter = True
+			CanLeaveToMainMenu = False
+		}
+		SPACECENTER
+		{
+			CanGoInVAB = True
+			CanGoInSPH = True
+			CanGoInTrackingStation = True
+			CanLaunchAtPad = True
+			CanLaunchAtRunway = True
+			CanGoToAdmin = True
+			CanGoToAstronautC = True
+			CanGoToMissionControl = True
+			CanGoToRnD = True
+			CanSelectFlag = True
+			CanLeaveToMainMenu = True
+		}
+		DIFFICULTY
+		{
+			AutoHireCrews = False
+			MissingCrewsRespawn = True
+			RespawnTimer = 7200
+			BypassEntryPurchaseAfterResearch = True
+			AllowStockVessels = True
+			IndestructibleFacilities = False
+			ResourceAbundance = 1
+			ReentryHeatScale = 1
+			EnableCommNet = True
+			AllowOtherLaunchSites = True
+			persistKerbalInventories = False
+		}
+		CAREER
+		{
+			TechTreeUrl = GameData\ModuleManager.TechTree
+			StartingFunds = 25000
+			StartingScience = 0
+			StartingReputation = 0
+			FundsGainMultiplier = 1
+			RepGainMultiplier = 1
+			ScienceGainMultiplier = 1
+			FundsLossMultiplier = 1
+			RepLossMultiplier = 1
+			RepLossDeclined = 1
+		}
+		TUFXGameSettings
+		{
+			FlightSceneProfile = Trailer Rask Rusk
+			IVAProfile = Default-Internal
+			MapSceneProfile = Default-Tracking
+			EditorSceneProfile = Default-Editor
+			SpaceCenterSceneProfile = Default-KSC
+			TrackingStationProfile = Default-Tracking
+		}
+		TUGameSettings
+		{
+			customEditorReflections = True
+			reflectionResolution = 4
+			recolorGUIWidth = 400
+			recolorGUIHeight = 540
+			recolorGUITopSectionHeight = 100
+			debug = False
+		}
+		KKCustomParameters1
+		{
+			blank1 = 
+			maxEditorVisRange = 25000
+			enableInflightHighlight = False
+			blank11 = 
+			blank01 = 
+			spawnPreviewModels = True
+			useLegacyCamera = False
+			useCamUnderdroudColors = False
+			newInstanceEnum = INTERNAL
+			newInstancePath = KerbalKonstructs/NewInstances
+			blank02 = 
+			blank2 = 
+			DebugMode = False
+		}
+		KSPWheelScaleSettings
+		{
+			partMassScalingPower = 3
+			partCostScalingPower = 3
+			wheelMassScalingPower = 3
+			wheelMaxSpeedScalingPower = 1
+			wheelMaxLoadScalingPower = 3
+			rollingResistanceScalingPower = 1
+			motorTorqueScalingPower = 3
+			motorPowerScalingPower = 3
+			motorMaxRPMScalingPower = 0
+		}
+		WPDebug
+		{
+			logCAV = False
+			logUpdate = False
+			logUpdateGeometry = False
+			logUpdateMaterials = False
+			logMeshReferences = False
+			logCheckMeshFilter = False
+			logPropertyWindow = False
+			logFlightSetup = False
+			logFieldSetup = False
+			logFuel = False
+			logLimits = False
+			logEvents = False
+		}
+		TTE
+		{
+			forceEVA = False
+			showSightAngle = True
+			forceIVABeforeLaunch = False
+			forceIVA = False
+			disableMapView = False
+		}
+		HangerExtender
+		{
+			scalingFactor = 5
+			changeHotkey = False
+			newHotKey = KeypadMultiply
+			hideHangars = True
+			BuildingStartMaxSize = False
+			advancedDebug = False
+			startInExternalView = False
+		}
+		KKCustomParameters0
+		{
+			blank0 = 
+			enableRT = False
+			enableCommNet = False
+			blank01 = 
+			blank1 = 
+			disableRemoteBaseOpening = False
+			facilityUseRange = 300
+			disableRemoteRecovery = False
+			blank03 = 
+			blank3 = 
+			blank04 = 
+			toggleIconsWithBB = False
+			soundMasterVolume = 1
+			focusLastLaunchSite = False
+		}
+		KPBSSettings
+		{
+			functionFilter = False
+		}
+		KSPWheelWearSettings
+		{
+			stressDamageMultiplier = 1
+			speedDamageMultiplier = 1
+			slipDamageMultiplier = 1
+			motorDamageMultiplier = 1
+			motorHeatMultiplier = 1
+		}
+		WPSensitivity
+		{
+			mouseSensitivity = 4
+		}
+		CommNetParams
+		{
+			requireSignalForControl = False
+			plasmaBlackout = False
+			rangeModifier = 1
+			DSNModifier = 1
+			occlusionMultiplierVac = 0.9
+			occlusionMultiplierAtm = 0.75
+			enableGroundStations = True
+		}
+		CTB
+		{
+			showPopup = False
+			focusFollowsclick = False
+			global = True
+			cleanupDelay = 0.5
+		}
+		KKCustomParameters2
+		{
+			launchFromAnySite = False
+			disableCareerStrategyLayer = False
+			discoverAllBases = False
+			dontRemoveStockCommNet = True
+		}
+		KSPWheelSettings
+		{
+			manualGearing = True
+			wheelDustEffects = True
+			wheelDustPower = 1
+			wearType = SIMPLE
+			debugMode = False
+			enableFrictionControl = False
+			globalFrictionAdjustment = 1
+		}
+		AdvancedParams
+		{
+			EnableKerbalExperience = False
+			ImmediateLevelUp = False
+			AllowNegativeCurrency = False
+			PressurePartLimits = False
+			GPartLimits = False
+			GKerbalLimits = False
+			KerbalGToleranceMult = 1
+			ResourceTransferObeyCrossfeed = False
+			ActionGroupsAlways = False
+			BuildingImpactDamageMult = 0.05
+			PartUpgradesInSandbox = False
+			PartUpgradesInCareer = True
+			PartUpgradesInMission = False
+			EnableFullSASInSandbox = False
+			EnableFullSASInMissions = False
+		}
+		MissionParamsGeneral
+		{
+			enableFunding = False
+			startingFunds = 100000
+			spacer = 
+			enableKerbalLevels = False
+			kerbalLevelPilot = 4
+			kerbalLevelScientist = 4
+			kerbalLevelEngineer = 4
+			spacer2 = 
+			preventVesselRecovery = False
+		}
+		MissionParamsExtras
+		{
+			facilityOpenAC = False
+			astronautHiresAreFree = True
+			spacer = 
+			facilityOpenEditor = False
+			launchSitesOpen = True
+			spacer2 = 
+			cheatsEnabled = False
+		}
+		MissionParamsFacilities
+		{
+			facilityLevelAdmin = 3
+			facilityLevelAC = 3
+			facilityLevelLaunchpad = 3
+			facilityLevelMC = 3
+			facilityLevelRD = 3
+			facilityLevelRunway = 3
+			facilityLevelSPH = 3
+			facilityLevelTS = 3
+			facilityLevelVAB = 3
+		}
+		PM
+		{
+			EnabledForSave = True
+		}
+		TC
+		{
+			showStockTooltips = True
+			hoverTimeout = 0.5
+			allowAllToolbarButtonsHidden = False
+			debugMode = False
+			oldDebugMode = False
+		}
+		BM
+		{
+			debugMode = False
+		}
+	}
+	SCENARIO
+	{
+		name = ROCScenario
+		scene = 7
+	}
+	SCENARIO
+	{
+		name = AlarmClockScenario
+		scene = 5, 6, 7, 8
+		UIUpdatePeriod = 0.10000000000000001
+		warpChangeTimeSafteyMultiplier = 1.20000005
+		warpChangeIndicatorDuration = 3
+		ALARMS
+		{
+		}
+		SETTINGS
+		{
+			defaultRawTime = 300
+			defaultManeuverMargin = 60
+			soundName = Classic
+			soundRepeats = 3
+		}
+	}
+	SCENARIO
+	{
+		name = PartUpgradeManager
+		scene = 6, 5, 7
+		UPGRADES
+		{
+			Unlocks
+			{
+			}
+			Enableds
+			{
+			}
+		}
+	}
+	SCENARIO
+	{
+		name = ResourceScenario
+		scene = 7, 8, 5, 6, 21
+		RESOURCE_SETTINGS
+		{
+			GameSeed = 1167403650
+			ROCMissionSeed = 1167403650
+			MaxDeltaTime = 21600
+		}
+	}
+	SCENARIO
+	{
+		name = ScenarioNewGameIntro
+		scene = 5, 6, 8
+		kscComplete = True
+		editorComplete = True
+		tsComplete = False
+	}
+	SCENARIO
+	{
+		name = ProgressTracking
+		scene = 6, 7, 8, 5
+		Progress
+		{
+			RecordsAltitude
+			{
+				completed = 217.34000000003738
+				record = 70000
+			}
+			RecordsSpeed
+			{
+				reached = 221.78000000003965
+				record = 2267.732305138275
+			}
+			RecordsDistance
+			{
+				completed = 217.34000000003738
+				record = 100000
+			}
+			Kerbin
+			{
+				reached = 217.34000000003738
+				Orbit
+				{
+					completedManned = 217.34000000003738
+					vessel
+					{
+						name = RAILGUN
+						flag = Squad/FlagsAgency/uk_space_agency
+					}
+					crew
+					{
+						crews = Jebediah Kerman, Bill Kerman, Bob Kerman
+					}
+				}
+			}
+		}
+	}
+	SCENARIO
+	{
+		name = VesselRecovery
+		scene = 5, 7, 8, 6
+	}
+	SCENARIO
+	{
+		name = KerbalInventoryScenario
+		scene = 7, 8, 5, 21, 6
+	}
+	SCENARIO
+	{
+		name = ScenarioAchievements
+		scene = 7, 8, 5, 6
+	}
+	SCENARIO
+	{
+		name = ScenarioCustomWaypoints
+		scene = 7, 8, 21
+	}
+	SCENARIO
+	{
+		name = ScenarioDestructibles
+		scene = 5, 7, 6, 8
+		SpaceCenter/Administration/Facility/mainBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/AstronautComplex/Facility/building
+		{
+			intact = True
+		}
+		SpaceCenter/LaunchPad/Facility/LaunchPadMedium/ksp_pad_cylTank
+		{
+			intact = True
+		}
+		SpaceCenter/LaunchPad/Facility/LaunchPadMedium/ksp_pad_launchPad
+		{
+			intact = True
+		}
+		SpaceCenter/LaunchPad/Facility/LaunchPadMedium/ksp_pad_sphereTank
+		{
+			intact = True
+		}
+		SpaceCenter/LaunchPad/Facility/LaunchPadMedium/ksp_pad_waterTower
+		{
+			intact = True
+		}
+		SpaceCenter/LaunchPad/Facility/LaunchPadMedium/KSCFlagPoleLaunchPad
+		{
+			intact = True
+		}
+		SpaceCenter/MissionControl/Facility/building
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/ksp_pad_cylTank
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/SmallLab
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/CentralBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/MainBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/CornerLab
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/WindTunnel
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/Observatory
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/SideLab
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/model_runway_new_v43/runway_light_SE
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/model_runway_new_v43/runway_light_NE
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/model_runway_new_v43/runway_light_NW
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/model_runway_new_v43/runway_light_SW
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/End09
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/End27
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/Section1
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/Section2
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/Section3
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/Section4
+		{
+			intact = True
+		}
+		SpaceCenter/SpaceplaneHangar/Facility/Tank
+		{
+			intact = True
+		}
+		SpaceCenter/SpaceplaneHangar/Facility/ksp_pad_cylTank
+		{
+			intact = True
+		}
+		SpaceCenter/SpaceplaneHangar/Facility/ksp_pad_waterTower
+		{
+			intact = True
+		}
+		SpaceCenter/SpaceplaneHangar/Facility/mainBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/TrackingStation/Facility/dish_array/dish_south
+		{
+			intact = True
+		}
+		SpaceCenter/TrackingStation/Facility/dish_array/dish_north
+		{
+			intact = True
+		}
+		SpaceCenter/TrackingStation/Facility/dish_array/dish_east
+		{
+			intact = True
+		}
+		SpaceCenter/TrackingStation/Facility/MainBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/VehicleAssemblyBuilding/Facility/ksp_pad_cylTank
+		{
+			intact = True
+		}
+		SpaceCenter/VehicleAssemblyBuilding/Facility/Tank
+		{
+			intact = True
+		}
+		SpaceCenter/VehicleAssemblyBuilding/Facility/mainBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/VehicleAssemblyBuilding/Facility/PodMemorial
+		{
+			intact = True
+		}
+		SpaceCenter/Mesh/Facility
+		{
+			intact = True
+		}
+		77ed3f0c-6aa5-4dd1-874b-ccd2e1ec1c49
+		{
+			intact = True
+		}
+		09127fd5-e748-4bf8-8098-780d7f5a532d
+		{
+			intact = True
+		}
+		d562a67a-4586-4dcd-a48c-e5a7494a2a1c
+		{
+			intact = True
+		}
+		05d38c81-3133-4f7a-999b-ba0982adc93f
+		{
+			intact = True
+		}
+		21ba6760-4570-4f91-9bd4-1b85c7dad98c
+		{
+			intact = True
+		}
+		d7f97d54-900d-4a9e-8db2-2116115fd872
+		{
+			intact = True
+		}
+		e4422f53-fa7f-43f3-8a0a-e01942a4b8ba
+		{
+			intact = True
+		}
+		6d0072a4-913e-4cae-8a1f-962a44eb2fde
+		{
+			intact = True
+		}
+		7205c116-6a09-4100-89ef-5c84e0f3b4fe
+		{
+			intact = True
+		}
+		167daf09-b730-446c-8b8c-f1ffe980260a
+		{
+			intact = True
+		}
+		c78ba282-b037-44f2-bfe3-b5f400ee582c
+		{
+			intact = True
+		}
+		2d5d398b-7037-4455-af7a-2112b247982d
+		{
+			intact = True
+		}
+		5eb3800c-9042-4c03-8c59-9d3fb91ca2db
+		{
+			intact = True
+		}
+		eafa019d-f362-4147-aa78-4b509b02db02
+		{
+			intact = True
+		}
+		57e12d89-76d3-4265-af80-40d178e38a6b
+		{
+			intact = True
+		}
+		454adb83-fa3b-45c2-b7b1-7b4674b43608
+		{
+			intact = True
+		}
+		a2f15b89-9527-4e83-a072-343801395af6
+		{
+			intact = True
+		}
+		d197e207-4b6b-4535-8aba-13a8106aa4e2
+		{
+			intact = True
+		}
+		37438c31-0ae9-4c4e-b43c-e5cde3b51c74
+		{
+			intact = True
+		}
+		c90ca7b7-7488-4e58-8133-52782d365ff1
+		{
+			intact = True
+		}
+		7b90adbc-078f-474d-9025-7cb1a64c51a5
+		{
+			intact = True
+		}
+		e5b0ff08-cc4c-4a96-ba36-754eb12c6b2b
+		{
+			intact = True
+		}
+		2d51f72d-1dca-4069-a2b8-c3abae540eb0
+		{
+			intact = True
+		}
+		98a18b2f-ca51-404c-ba2e-9c5e57569cf7
+		{
+			intact = True
+		}
+		337b43a8-655c-4f9a-8448-2d5d9d557117
+		{
+			intact = True
+		}
+		4fa611c1-b444-4923-ba80-4ff3c892d905_3
+		{
+			intact = True
+		}
+		4fa611c1-b444-4923-ba80-4ff3c892d905_2
+		{
+			intact = True
+		}
+		4fa611c1-b444-4923-ba80-4ff3c892d905_1
+		{
+			intact = True
+		}
+		4fa611c1-b444-4923-ba80-4ff3c892d905_0
+		{
+			intact = True
+		}
+		0de00c01-c508-4241-8a4b-936ff8f80db2
+		{
+			intact = True
+		}
+		98523c92-9ea3-48e0-82ce-18672e0b6883
+		{
+			intact = True
+		}
+		2e3e4729-0a38-4edb-8eb6-2a53fb05ed72_3
+		{
+			intact = True
+		}
+		2e3e4729-0a38-4edb-8eb6-2a53fb05ed72_2
+		{
+			intact = True
+		}
+		2e3e4729-0a38-4edb-8eb6-2a53fb05ed72_1
+		{
+			intact = True
+		}
+		2e3e4729-0a38-4edb-8eb6-2a53fb05ed72_0
+		{
+			intact = True
+		}
+		1e6c499f-c5f5-4160-9b4c-a54a20972028
+		{
+			intact = True
+		}
+		43d6b5a6-d23a-46ff-8d3e-5a78fbb375a8_3
+		{
+			intact = True
+		}
+		43d6b5a6-d23a-46ff-8d3e-5a78fbb375a8_2
+		{
+			intact = True
+		}
+		43d6b5a6-d23a-46ff-8d3e-5a78fbb375a8_1
+		{
+			intact = True
+		}
+		43d6b5a6-d23a-46ff-8d3e-5a78fbb375a8_0
+		{
+			intact = True
+		}
+		21fa6fb1-3b43-4d31-8ed5-f52a4168e3e8
+		{
+			intact = True
+		}
+		a79ee71f-1111-4531-ba5c-872fce5f2c37
+		{
+			intact = True
+		}
+		15637e7c-911c-450c-9dbf-9692d48b2cce
+		{
+			intact = True
+		}
+		e05e0418-530b-40e7-a776-d20bdbe000bb
+		{
+			intact = True
+		}
+		77ec8179-9cb3-4cd8-85b7-e7bbe52db31c
+		{
+			intact = True
+		}
+		26763d2f-c12b-4210-a961-ce6104b021e2
+		{
+			intact = True
+		}
+		b70c0223-ebda-49b0-8c77-e013b56bbb5e_4
+		{
+			intact = True
+		}
+		b70c0223-ebda-49b0-8c77-e013b56bbb5e_3
+		{
+			intact = True
+		}
+		b70c0223-ebda-49b0-8c77-e013b56bbb5e_2
+		{
+			intact = True
+		}
+		b70c0223-ebda-49b0-8c77-e013b56bbb5e_1
+		{
+			intact = True
+		}
+		b70c0223-ebda-49b0-8c77-e013b56bbb5e_0
+		{
+			intact = True
+		}
+		3aff5185-aaa1-4e82-95c0-11a244019343
+		{
+			intact = True
+		}
+		52ea16a3-78a5-4c15-bc1e-01540e5f5879
+		{
+			intact = True
+		}
+		265e38ab-8463-434e-a912-774a3a13bd01
+		{
+			intact = True
+		}
+		74c28bd1-06fd-4dbc-b36a-3810063c2bf0
+		{
+			intact = True
+		}
+		4a0ff90e-515d-413e-94af-cc765667069e
+		{
+			intact = True
+		}
+		68ff6a24-c134-4eb2-a184-6ee2f3480588
+		{
+			intact = True
+		}
+		2e64c342-acb9-4abf-ae99-7b76f8fc97ea
+		{
+			intact = True
+		}
+		03bef6bf-945b-434c-9fbb-6e45d8b0eb1d
+		{
+			intact = True
+		}
+		d73b26cb-6ae1-4a1a-9da0-6291c6870f79
+		{
+			intact = True
+		}
+		50af3b46-a21d-46d1-b931-a2324c643ef8
+		{
+			intact = True
+		}
+		acaa8629-3893-4010-b8d7-ce17ebfb749e
+		{
+			intact = True
+		}
+		1a5b4e01-6824-48d3-b742-1be62b598295
+		{
+			intact = True
+		}
+		af0714fc-e96a-41dd-9a40-732266bd9857
+		{
+			intact = True
+		}
+		6f7333ae-0079-4109-bed5-b1428ec5a65c
+		{
+			intact = True
+		}
+		bd3729a7-9b96-4fd3-a235-9ebff2237230
+		{
+			intact = True
+		}
+		e0a379fa-b243-448c-b65b-2c92df9e9dcc
+		{
+			intact = True
+		}
+		83765525-fbb9-4d16-8421-fa8d81951d4f
+		{
+			intact = True
+		}
+		67ddf374-5606-48a0-99ed-82f86899490d
+		{
+			intact = True
+		}
+		4732c90c-e3cc-4e16-88db-6678b3d7dfc7
+		{
+			intact = True
+		}
+		4561a40f-1952-43f6-8405-f35a2f17d8a9
+		{
+			intact = True
+		}
+		58384105-6fed-4d6b-b1af-acb7f7d88d42
+		{
+			intact = True
+		}
+		a60eb2bc-a706-40f9-aba1-f37c546c5282
+		{
+			intact = True
+		}
+		98ef3325-150a-4188-8a43-a2a866b97ca8
+		{
+			intact = True
+		}
+		ac7782dc-1891-4eae-8ec0-7f1ccbea3738
+		{
+			intact = True
+		}
+		d5a6f716-c2af-4bbd-93e4-78f66ecfb2df
+		{
+			intact = True
+		}
+		77e412dc-2500-4bd6-ace5-de162d62bf8c
+		{
+			intact = True
+		}
+		c4ece56a-1203-4e16-a535-4afe5bc635f1
+		{
+			intact = True
+		}
+		277712ec-1051-46d9-aa7e-36324117b97d
+		{
+			intact = True
+		}
+		5c2ffd72-511f-47c0-810e-540d04a8fffe
+		{
+			intact = True
+		}
+		cf28188e-7c49-4f5f-9fdb-951c0d0cc38a
+		{
+			intact = True
+		}
+		d3b1fe46-1271-4b3f-a045-9b59d2509796_0
+		{
+			intact = True
+		}
+		8f6eea02-ed9d-433c-9273-fa49c0887b23_0
+		{
+			intact = True
+		}
+		68658072-ad83-4d49-80d2-715853a039b1_0
+		{
+			intact = True
+		}
+		1f56bf58-adad-4035-b7b0-a071c9a43a7a
+		{
+			intact = True
+		}
+		7d79289c-c6e0-49cd-9072-de9ef37d8aaf
+		{
+			intact = True
+		}
+		e8913505-eee8-49d2-8cf3-efa15aeff459
+		{
+			intact = True
+		}
+		13d05c8d-c2d3-49fb-881f-fdd8bbe67cec
+		{
+			intact = True
+		}
+		95f28355-e766-4296-8417-1d8ddaed146c
+		{
+			intact = True
+		}
+		e3467e98-fb2e-4617-af97-715319f76c99
+		{
+			intact = True
+		}
+		809514e1-45ec-431d-90ec-3458bc0d565c
+		{
+			intact = True
+		}
+		70d4ffb4-2155-4918-8172-9a9aa3eede6c
+		{
+			intact = True
+		}
+		59edbf5b-944e-4bf4-a7ad-96517c89ad94
+		{
+			intact = True
+		}
+		59cde696-9231-4d1d-b367-c3b2244b5c7a
+		{
+			intact = True
+		}
+		5b376dbe-da25-4537-9113-ecc9e280e976
+		{
+			intact = True
+		}
+	}
+	SCENARIO
+	{
+		name = SentinelScenario
+		scene = 7, 8, 5
+		NextSpawnTime = 49353.32985773043
+	}
+	SCENARIO
+	{
+		name = CommNetScenario
+		scene = 7, 8, 5, 6
+	}
+	SCENARIO
+	{
+		name = DiscoverableObjects
+		scene = 7, 8, 5
+	}
+	SCENARIO
+	{
+		name = NukeAlertScenario
+		scene = 7, 5, 8
+		BURST
+		{
+			body = Kerbin
+			lat = -0.24759999730115942
+			lon = -74.354201098619654
+			alt = 31.338953826343641
+			offset = -486935.82594692771,-2592.9884368822914,350605.74089291686
+			ut = 253.30000000005577
+			W = 100
+			space = False
+			agl = 31.338953826343641
+		}
+		BURST
+		{
+			body = Kerbin
+			lat = 6.90310002883359
+			lon = -77.74870106834679
+			alt = 698.35154031775892
+			offset = -462466.5881397184,72198.265918597404,376497.77528693416
+			ut = 346.15999999997513
+			W = 100
+			space = False
+			agl = 50.341757702408358
+		}
+		BURST
+		{
+			body = Mun
+			lat = 38.3951656769775
+			lon = 84.0458085855829
+			alt = 3589.9855356988846
+			offset = 34712.035988440737,126446.0037156727,155741.33976661228
+			ut = 369.09999999995426
+			W = 100
+			space = True
+			agl = 0.15100406861165538
+		}
+		BURST
+		{
+			body = Mun
+			lat = 38.395236364876219
+			lon = 84.04583034104283
+			alt = 3589.6618705388973
+			offset = 36231.148164538667,126445.99955124488,155394.54147661105
+			ut = 408.73999999991821
+			W = 1000000
+			space = True
+			agl = 0
+		}
+		BURST
+		{
+			body = Kerbin
+			lat = -0.0485999998813634
+			lon = -74.724501037188816
+			alt = 64.779321958194487
+			offset = -484691.08568150748,-508.99288942677015,353768.33064850583
+			ut = 466.31999999986584
+			W = 1000000
+			space = False
+			agl = 0
+		}
+	}
+	SCENARIO
+	{
+		name = NukeCraterScenario
+		scene = 7, 5, 8
+		CRATER
+		{
+			body = Kerbin
+			lat = -0.2476
+			lon = -74.354199999999992
+			radius = 201.37
+			depth = 50.34
+			rim = 12.59
+			yield = 100
+			seed = 487334720
+		}
+		CRATER
+		{
+			body = Kerbin
+			lat = 6.9031
+			lon = -77.748699999999985
+			radius = 201.37
+			depth = 50.34
+			rim = 12.59
+			yield = 100
+			seed = 277177873
+		}
+		CRATER
+		{
+			body = Kerbin
+			lat = -0.0486
+			lon = -74.724500000000035
+			radius = 3019.98
+			depth = 302
+			rim = 75.5
+			yield = 1000000
+			seed = 50505183
+		}
+		CRATER
+		{
+			body = Mun
+			lat = 38.3952
+			lon = 84.045799999999986
+			radius = 263.63
+			depth = 65.91
+			rim = 16.48
+			yield = 100
+			seed = 1794330507
+		}
+		CRATER
+		{
+			body = Mun
+			lat = 38.3952
+			lon = 84.045799999999986
+			radius = 3953.55
+			depth = 395.35
+			rim = 98.84
+			yield = 1000000
+			seed = 1877809061
+		}
+	}
+	SCENARIO
+	{
+		name = NukeDoseScenario
+		scene = 7, 5, 8, 6
+		KERBAL
+		{
+			name = Bob Kerman
+			dose = 7.452319
+			warned = True
+		}
+		KERBAL
+		{
+			name = Bill Kerman
+			dose = 7.452319
+			warned = True
+		}
+		KERBAL
+		{
+			name = Jebediah Kerman
+			dose = 7.452319
+			warned = True
+		}
+	}
+	SCENARIO
+	{
+		name = NukeBeltScenario
+		scene = 7, 5, 8
+	}
+	SCENARIO
+	{
+		name = NukeWaveScenario
+		scene = 7, 5, 8
+		WAVE
+		{
+			body = Mun
+			offset = 34712.035988440737,126446.0037156727,155741.33976661228
+			ut0 = 369.09999999995426
+			W = 100
+			speed = 20000000
+			pulse = 60
+			maxRadius = 150000000000
+		}
+		WAVE
+		{
+			body = Mun
+			offset = 36231.148164538667,126445.99955124488,155394.54147661105
+			ut0 = 408.73999999991821
+			W = 1000000
+			speed = 20000000
+			pulse = 60
+			maxRadius = 150000000000
+		}
+	}
+	SCENARIO
+	{
+		name = NukeWorldScenario
+		scene = 7, 5, 8
+	}
+	SCENARIO
+	{
+		name = InterplanetaryDirector
+		scene = 7, 8, 5
+	}
+	SCENARIO
+	{
+		name = FARSettingsScenarioModule
+		scene = 5, 6, 7
+		newGame = False
+		fractionTransonicDrag = 1
+		gaussianVehicleLengthFractionForSmoothing = 0.014999999999999999
+		numAreaSmoothingPasses = 2
+		numDerivSmoothingPasses = 1
+		numVoxelsControllableVessel = 250000
+		numVoxelsDebrisVessel = 20000
+		minPhysTicksPerUpdate = 80
+		useHigherResVoxelPoints = True
+		use32BitIndices = False
+		index = 4
+		allowStructuralFailures = True
+		showMomentArrows = False
+		useBlizzyToolbar = False
+		aeroFailureExplosions = True
+		FlightGUISettings
+		{
+			AirSpeedSettings
+			{
+				unitTypeIndex = 0
+				velTypeIndex = 0
+			}
+			StabilityAugmentationSettings
+			{
+				aoALowLim = -10
+				aoAHighLim = 20
+				scalingDynPres = 20
+				ControlSys0
+				{
+					active = False
+					zeroPoint = 0
+					kP = 0.5
+					kD = 1
+					kI = 0.5
+				}
+				ControlSys1
+				{
+					active = False
+					zeroPoint = 0
+					kP = 0
+					kD = 1
+					kI = 0
+				}
+				ControlSys2
+				{
+					active = False
+					zeroPoint = 0
+					kP = 0
+					kD = 1
+					kI = 0
+				}
+				ControlSys3
+				{
+					active = False
+					zeroPoint = 0
+					kP = 0.25
+					kD = 0
+					kI = 0
+				}
+				ControlSys4
+				{
+					active = False
+					zeroPoint = 0
+					kP = 0
+					kD = 0
+					kI = 0
+				}
+			}
+			FlightDataSettings
+			{
+				section0active = True
+				section1active = True
+				section2active = True
+				section3active = True
+				section4active = True
+				section5active = True
+				section6active = True
+				section7active = True
+				section8active = True
+			}
+			AeroVizSettings
+			{
+				fullySaturatedCl = 0.5
+				fullySaturatedCd = 0.10000000000000001
+				fullySaturatedClBody = 0.050000000000000003
+				fullySaturatedCdBody = 0.01
+				fullySaturatedStall = 10
+			}
+		}
+	}
+	SCENARIO
+	{
+		name = KerbalKonstructsSettings
+		scene = 5, 6, 7, 8
+		initialized = False
+		savetime = 3091.5039892573495
+		useUUID = True
+		KKSettings
+		{
+			mapShowOpen = True
+			mapShowClosed = True
+			mapShowGroundStation = False
+			mapShowHelipads = True
+			mapShowRunways = True
+			mapShowRocketbases = True
+			mapShowWaterLaunch = True
+			mapShowOther = False
+			mapShowRecovery = False
+			defaultVABlaunchsite = LaunchPad
+			defaultSPHlaunchsite = Runway
+			lastLaunchSiteUsed = Runway
+		}
+		Facilities
+		{
+			68aa6494-63d1-4d50-a059-27c21a139b72
+			{
+				FacilityName = TOPSECRET_KSC_FuelTanks_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			decd16b8-7fba-4366-b6cd-8eee2b0d5890
+			{
+				FacilityName = SaveGame_UniversalSpawnPoint_0
+				FacilityType = Hangar
+				Hangar
+				{
+					Index = 0
+					FacilityType = Hangar
+					FacilityMassCapacity = 80
+					FacilityCraftCapacity = 3
+					OpenCost = 0
+					CloseValue = 0
+					FacilityName = Hangar 2
+					OpenCloseState = Closed
+				}
+			}
+			9f7c573e-9289-4dd3-bb1d-37f5630fce70
+			{
+				FacilityName = SaveGame_UniversalSpawnPoint_1
+				FacilityType = Hangar
+				Hangar
+				{
+					Index = 0
+					FacilityType = Hangar
+					FacilityMassCapacity = 80
+					FacilityCraftCapacity = 3
+					OpenCost = 0
+					CloseValue = 0
+					FacilityName = Hangar 1
+					OpenCloseState = Closed
+				}
+			}
+			a32a4bfd-132b-41f4-86d8-14dd53317b46
+			{
+				FacilityName = SaveGame_UniversalSpawnPoint_2
+				FacilityType = Hangar
+				Hangar
+				{
+					Index = 0
+					FacilityType = Hangar
+					FacilityMassCapacity = 80
+					FacilityCraftCapacity = 3
+					OpenCost = 0
+					CloseValue = 0
+					FacilityName = Hangar 3a
+					OpenCloseState = Closed
+				}
+			}
+			f9e992bd-255c-40cd-b345-d216246a20fa
+			{
+				FacilityName = SaveGame_UniversalSpawnPoint_3
+				FacilityType = Hangar
+				Hangar
+				{
+					Index = 0
+					FacilityType = Hangar
+					FacilityMassCapacity = 80
+					FacilityCraftCapacity = 3
+					OpenCost = 0
+					CloseValue = 0
+					FacilityName = Hangar 3b
+					OpenCloseState = Closed
+				}
+			}
+			569794ee-3ccd-4f7a-8022-9a699745f760
+			{
+				FacilityName = SaveGame_UniversalSpawnPoint_4
+				FacilityType = Hangar
+				Hangar
+				{
+					Index = 0
+					FacilityType = Hangar
+					FacilityMassCapacity = 80
+					FacilityCraftCapacity = 3
+					OpenCost = 0
+					CloseValue = 0
+					FacilityName = Hangar 3c
+					OpenCloseState = Closed
+				}
+			}
+			27037f23-1ee9-42c0-87b5-421d7da643ab
+			{
+				FacilityName = SaveGame_UniversalSpawnPoint_5
+				FacilityType = Hangar
+				Hangar
+				{
+					Index = 0
+					FacilityType = Hangar
+					FacilityMassCapacity = 80
+					FacilityCraftCapacity = 3
+					OpenCost = 0
+					CloseValue = 0
+					FacilityName = Hangar 3d
+					OpenCloseState = Closed
+				}
+			}
+			1872a754-b6c9-41f5-9e73-20a77de71d0b
+			{
+				FacilityName = Cape Kerman_KSC_FuelTanks_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			377d64db-87b4-4fd4-9380-9f825202a83e
+			{
+				FacilityName = Cape Kerman_KSC_TrackingStation_level_3_0
+				FacilityType = GroundStation
+				GroundStation
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			668b04f4-c595-411a-b123-e425623cdf96
+			{
+				FacilityName = Dununda_KSC_Administration_level_3_0
+				FacilityType = Business
+				Business
+				{
+					Index = 0
+					LastCheck = 0
+					FundsOCurrent = 0
+					StaffCurrent = 0
+					ProductionRateCurrent = 0
+					isOpen = True
+				}
+			}
+			a05d756c-86cf-4b23-a67e-1644db4d858c
+			{
+				FacilityName = Dununda_KSC_AstronautComplex_level_3_0
+				FacilityType = Barracks
+				Barracks
+				{
+					Index = 0
+					StaffCurrent = 0
+					ProductionRateCurrent = 0
+					isOpen = True
+				}
+			}
+			08608938-1fa8-4150-8407-2eb7ee172913
+			{
+				FacilityName = Dununda_KSC_FuelTanks_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			96b496a7-073c-4beb-a7a4-2767955ce9be
+			{
+				FacilityName = Dununda_KSC_ResearchAndDevelopment_level_3_0
+				FacilityType = Research
+				Research
+				{
+					Index = 0
+					LastCheck = 0
+					ScienceOCurrent = 0
+					StaffCurrent = 0
+					ProductionRateCurrent = 0
+					isOpen = True
+				}
+			}
+			8b34c2f8-bbd3-4eb3-bad1-03b3c49c3b80
+			{
+				FacilityName = DustyIsland_KSC_FuelTanks_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			7d3b5ab6-ec41-4dd9-b362-476f805b2586
+			{
+				FacilityName = Harvester_EHIFuelTanks_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			8b4338db-a21c-4c4e-88cb-49760877ac39
+			{
+				FacilityName = Harvester_KS_observatory1_0
+				FacilityType = Research
+				Research
+				{
+					Index = 0
+					LastCheck = 0
+					ScienceOCurrent = 0
+					StaffCurrent = 0
+					ProductionRateCurrent = 0
+					isOpen = True
+				}
+			}
+			b542437d-e2a5-498d-b9e4-d666de62f27b
+			{
+				FacilityName = HazardShallows_KSC_FuelTanks_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			77e412dc-2500-4bd6-ace5-de162d62bf8c
+			{
+				FacilityName = JebBarn_KSR_fueltruck_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			1a825f3a-010b-41d5-b0b8-0593e499834b
+			{
+				FacilityName = KamberwickGreen_EHIFuelTanks_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			eea0aac1-e188-4c68-a649-590b37db5ff9
+			{
+				FacilityName = KamberwickGreen_ILS_Localizer_0
+				FacilityType = LandingGuide
+				LandingGuide
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			3e839176-9cf0-413a-b59f-242396f6fd91
+			{
+				FacilityName = KamberwickGreen_KS_ILS_L_0
+				FacilityType = TouchdownGuideL
+				TouchdownGuideL
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			ba20c72d-79e5-410a-8f27-76e6925a3e3f
+			{
+				FacilityName = KamberwickGreen_KS_ILS_R_0
+				FacilityType = TouchdownGuideR
+				TouchdownGuideR
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			f43d4bad-5a57-4a89-ad9e-7960434558e6
+			{
+				FacilityName = KermanAtoll_0_EHIFuelTanks_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			2521454d-5264-4c10-8726-489393bc3a73
+			{
+				FacilityName = KojaveSands_EHIFuelTanks_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			c16b4218-ac84-407a-b8f8-3b0871566d69
+			{
+				FacilityName = KojaveSands_EHIFuelTanks_1
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			e8a49d37-c6f7-4fd6-955f-83a53c99103b
+			{
+				FacilityName = KojaveSands_ILS_Localizer_0
+				FacilityType = LandingGuide
+				LandingGuide
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			92a7d254-bde4-4f8d-ac36-81693826978d
+			{
+				FacilityName = KojaveSands_KSR_main_hangar_mk2_0
+				FacilityType = Hangar
+				Hangar
+				{
+					Index = 0
+					FacilityType = Hangar
+					FacilityMassCapacity = 0
+					FacilityCraftCapacity = 3
+					OpenCost = 20000
+					CloseValue = 5000
+					FacilityName = Hangar@KSR_main_hangar_mk2
+					OpenCloseState = Closed
+				}
+			}
+			62d91485-8f8b-4c85-a44b-ff695583ef4f
+			{
+				FacilityName = KojaveSands_KS_1_Dish_Array_0
+				FacilityType = GroundStation
+				GroundStation
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			f7716697-4233-4888-b45c-9ae074672ac6
+			{
+				FacilityName = KojaveSands_KS_ILS_L_0
+				FacilityType = TouchdownGuideL
+				TouchdownGuideL
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			4a34b597-47db-4007-a687-88d3ddff2346
+			{
+				FacilityName = KojaveSands_KS_ILS_R_0
+				FacilityType = TouchdownGuideR
+				TouchdownGuideR
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			e9d640f8-a5b6-450f-a2b8-83884ac77261
+			{
+				FacilityName = KojaveSands_KS_smallhangarblockH_0
+				FacilityType = Hangar
+				Hangar
+				{
+					Index = 0
+					FacilityType = Hangar
+					FacilityMassCapacity = 60
+					FacilityCraftCapacity = 3
+					OpenCost = 10000
+					CloseValue = 2500
+					FacilityName = Hangar@KS_smallhangarblockH
+					OpenCloseState = Closed
+				}
+			}
+			a8c0a9fa-b7a9-45f3-9784-e8fb36e6a381
+			{
+				FacilityName = KojaveSands_KS_smallhangarblockH_1
+				FacilityType = Hangar
+				Hangar
+				{
+					Index = 0
+					FacilityType = Hangar
+					FacilityMassCapacity = 30
+					FacilityCraftCapacity = 3
+					OpenCost = 10000
+					CloseValue = 2500
+					FacilityName = Hangar@KS_smallhangarblockH
+					OpenCloseState = Closed
+				}
+			}
+			590fe7ac-b88e-493d-af50-1627cfb81419
+			{
+				FacilityName = KSC2_EHIFuelTanks_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			09127fd5-e748-4bf8-8098-780d7f5a532d
+			{
+				FacilityName = KSCUpgrades_EHIFuelTanks_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			d562a67a-4586-4dcd-a48c-e5a7494a2a1c
+			{
+				FacilityName = KSCUpgrades_ILS_Localizer_0
+				FacilityType = LandingGuide
+				LandingGuide
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			d7f97d54-900d-4a9e-8db2-2116115fd872
+			{
+				FacilityName = KSCUpgrades_KS_ILS_L_0
+				FacilityType = TouchdownGuideL
+				TouchdownGuideL
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			e4422f53-fa7f-43f3-8a0a-e01942a4b8ba
+			{
+				FacilityName = KSCUpgrades_KS_ILS_R_0
+				FacilityType = TouchdownGuideR
+				TouchdownGuideR
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			6fda6bb5-a5ea-4e28-afc8-0fb0bc2fe76c
+			{
+				FacilityName = NyeIsland_EHIFuelTanks_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			64b6ce1c-13be-4f57-9173-532eb2f46adb
+			{
+				FacilityName = NyeIsland_KS_observatory1_0
+				FacilityType = Research
+				Research
+				{
+					Index = 0
+					LastCheck = 0
+					ScienceOCurrent = 0
+					StaffCurrent = 0
+					ProductionRateCurrent = 0
+					isOpen = True
+				}
+			}
+			1044a076-4563-4833-8d4b-bf336ddf01dd
+			{
+				FacilityName = Research_Alpha_EHIFuelTanks_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			fff1e43c-c876-4b23-89e7-7c30680f1c32
+			{
+				FacilityName = Research_Alpha_KS_observatory1_0
+				FacilityType = Research
+				Research
+				{
+					Index = 0
+					LastCheck = 0
+					ScienceOCurrent = 0
+					StaffCurrent = 0
+					ProductionRateCurrent = 0
+					isOpen = True
+				}
+			}
+			a59c5a98-83ca-457e-9aac-152ddf4caa49
+			{
+				FacilityName = Research_Alpha_KS_smallhangarblockH_0
+				FacilityType = Hangar
+				Hangar
+				{
+					Index = 0
+					FacilityType = Hangar
+					FacilityMassCapacity = 30
+					FacilityCraftCapacity = 3
+					OpenCost = 10000
+					CloseValue = 2500
+					FacilityName = Hangar@KS_smallhangarblockH
+					OpenCloseState = Closed
+				}
+			}
+			e8c3f521-3ef3-4abc-a7b9-15cfd944b6c5
+			{
+				FacilityName = RoundRange_EHIFuelTanks_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			6ab26d7f-b172-4a2a-ab08-fb4366f4e7c6
+			{
+				FacilityName = RoundRange_KS_3_Dish_Array_0
+				FacilityType = GroundStation
+				GroundStation
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			bcd133cc-4fac-4aa3-b1d1-ee0df4561168
+			{
+				FacilityName = RoundRange_KS_ILS_L_0
+				FacilityType = TouchdownGuideL
+				TouchdownGuideL
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			f295d375-fde7-4f2f-a684-1187c7dc3572
+			{
+				FacilityName = RoundRange_KS_ILS_R_0
+				FacilityType = TouchdownGuideR
+				TouchdownGuideR
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			8f6eea02-ed9d-433c-9273-fa49c0887b23
+			{
+				FacilityName = SandyIsland_KSC_FuelTanks_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			8a0e4929-38cc-4212-b8ab-0cc8e398f3bd
+			{
+				FacilityName = SouthField_EHIFuelTanks_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			fce36cee-c64a-43cb-be6a-fa1023926503
+			{
+				FacilityName = SouthLake_EHIFuelTanks_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			201b0e98-0631-47dc-87bb-07921993e2fd
+			{
+				FacilityName = SouthReserch_KSC_FuelTanks_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			9efe4d7d-95c2-470e-bc5f-40476052588c
+			{
+				FacilityName = MeedaBase_KSC_FuelTanks_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			d1be6a4b-e0aa-406e-8063-56ba2efb35f2
+			{
+				FacilityName = SouthReserch_KSC_TrackingStation_level_1_0
+				FacilityType = GroundStation
+				GroundStation
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			e6859a0d-7736-40e7-a50f-6a2e4e2c21ec
+			{
+				FacilityName = UberDam_KSC_FuelTanks_0
+				FacilityType = Merchant
+				Merchant
+				{
+					Index = 0
+					isOpen = True
+				}
+			}
+			e6fef35a-7898-4ba7-be6d-fe42a335406c
+			{
+				FacilityName = UberDam_KSR_main_hangar_mk2_0
+				FacilityType = Hangar
+				Hangar
+				{
+					Index = 0
+					FacilityType = Hangar
+					FacilityMassCapacity = 100
+					FacilityCraftCapacity = 3
+					OpenCost = 10000
+					CloseValue = 2500
+					FacilityName = Hangar@KSR_main_hangar_mk2
+					OpenCloseState = Closed
+				}
+			}
+			1c4851c6-3615-47d9-9cbc-2ac7058a84bf
+			{
+				FacilityName = UberDam_KSR_main_hangar_mk2_1
+				FacilityType = Hangar
+				Hangar
+				{
+					Index = 0
+					FacilityType = Hangar
+					FacilityMassCapacity = 100
+					FacilityCraftCapacity = 3
+					OpenCost = 10000
+					CloseValue = 2500
+					FacilityName = Hangar@KSR_main_hangar_mk2
+					OpenCloseState = Closed
+				}
+			}
+		}
+		LaunchSites
+		{
+			CAPE_KERMAN
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			CAPE_KERMAN_KSC_LAUNCHPAD_LEVEL_3_0
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			DUNUNDA
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			DUSTY_ISLAND_HELIPAD
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			HARVESTER_AIRFIELD
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			HAZARD_SHALLOWS
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			JEB'S_JUNKYARD_AND_SPACESHIP_PARTS
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			KAMBERWICK_GREEN
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			KERMAN_ATOLL
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			KERMAN_ATOLL_LAUNCH_PAD
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			KOJAVE_SANDS
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			KOJAVE_SANDS_LAUNCH_PAD
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			KOLA_ISLAND
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			BAIKERBANUR_LAUNCH_PAD
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			BAIKERBANUR_RUNWAY
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			MEEDA_NAVAL_AIR_STATION
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			NYE_ISLAND
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = True
+			}
+			POLAR_RESEARCH_ALPHA
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			ROUND_RANGE
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			SANDY_ISLAND
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			SANDY_ISLAND_HELIPAD
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			SOUTH_FIELD
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			SOUTH_LAKE
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			KERMUNDSEN_RESEARCH_STATION
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			TOP_SECRET_AREA_15
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			UBERDAM_AIRFIELD
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			KSC2
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = False
+			}
+			LAUNCHPAD
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = True
+			}
+			RUNWAY
+			{
+				favouriteSite = No
+				MissionCount = 0
+				MissionLog = No Log
+				isOpen = True
+			}
+		}
+		KKMapDecals
+		{
+		}
+		KKGroups
+		{
+		}
+		KKBuildings
+		{
+		}
+	}
+	SCENARIO
+	{
+		name = KPBSScenario
+		scene = 5
+	}
+	SCENARIO
+	{
+		name = Trajectories
+		scene = 7
+	}
+	FLIGHTSTATE
+	{
+		version = 1.12.1
+		UT = 4605.2530036360849
+		mapViewFiltering = -17410
+		commNetUIModeTracking = Network
+		commNetUIModeFlight = Path
+		VESSEL
+		{
+			skipGroundPositioning = False
+			skipGroundPositioningForDroppedPart = False
+			vesselSpawning = False
+			prst = False
+			PQSMin = 2
+			PQSMax = 10
+			GroupOverride = 0
+			OverrideDefault = False,False,False,False
+			OverrideActionControl = 0,0,0,0
+			OverrideAxisControl = 0,0,0,0
+			OverrideGroupNames = ,,,
+			altDispState = ASL
+			pid = 5d506df6f9224f4bb669843f5b10d00d
+			persistentId = 90000000
+			name = Observation probe
+			type = Probe
+			sit = SPLASHED
+			landed = False
+			splashed = True
+			launchedFrom = 
+			landedAt = 
+			displaylandedAt = 
+			met = 0
+			lct = 4605.253003636085
+			lastUT = 4605.253003636085
+			distanceTraveled = 0
+			root = 0
+			lat = -6.5
+			lon = -129.7
+			alt = 0.5
+			hgt = 2.0
+			nrm = 0,0,1
+			rot = 0.70710678,0,0,-0.70710678
+			CoM = 0,0,0
+			stg = 0
+			ref = 0
+			ctrl = True
+			cPch = 0.2
+			cHdg = 0
+			cMod = 0
+			ORBIT
+			{
+				SMA = 600000.5
+				ECC = 0
+				INC = 0
+				LPE = 0
+				LAN = 10
+				MNA = 0
+				EPH = 4605.253003636085
+				REF = 1
+				IDENT = Squad/Kerbin
+			}
+			PART
+			{
+				name = probeStackLarge
+				cid = 4293581178
+				launchID = 2
+				mirror = 1,1,1
+				symMethod = Mirror
+				resPri = 0
+				sqor = -1
+				sepI = -1
+				sidx = -1
+				attm = 0
+				sameVesselCollision = False
+				mass = 0.5
+				shielded = False
+				temp = 212.74628460327546
+				tempExt = 213.53834795438479
+				tempExtUnexp = 4
+				staticPressureAtm = 0
+				expt = 0
+				state = 1
+				autostrutMode = Off
+				rigidAttachment = False
+				flag = Squad/FlagsAgency/esa_dark_blue
+				rTrf = _default
+				modCost = 0
+				modMass = 0
+				moduleVariantName = 
+				moduleCargoStackableQuantity = 1
+				EVENTS
+				{
+				}
+				ACTIONS
+				{
+					ToggleSameVesselInteraction
+					{
+						actionGroup = None
+					}
+					SetSameVesselInteraction
+					{
+						actionGroup = None
+					}
+					RemoveSameVesselInteraction
+					{
+						actionGroup = None
+					}
+					AutostrutOff
+					{
+						actionGroup = None
+					}
+					AutostrutRoot
+					{
+						actionGroup = None
+					}
+					AutostrutHeaviest
+					{
+						actionGroup = None
+					}
+					AutostrutGrandparent
+					{
+						actionGroup = None
+					}
+					ResourcesEnableFlow
+					{
+						actionGroup = None
+					}
+					ResourcesDisableFlow
+					{
+						actionGroup = None
+					}
+				}
+				PARTDATA
+				{
+				}
+				MODULE
+				{
+					name = ModuleProbeControlPoint
+					isEnabled = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleCommand
+					isEnabled = True
+					hibernation = False
+					hibernateOnWarp = False
+					activeControlPointName = _default
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+						MakeReferenceToggle
+						{
+							actionGroup = None
+						}
+						HibernateToggle
+						{
+							actionGroup = None
+						}
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleReactionWheel
+					isEnabled = True
+					actuatorModeCycle = 0
+					authorityLimiter = 100
+					stateString = Running
+					stagingEnabled = True
+					WheelState = Active
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+						CycleAction
+						{
+							actionGroup = None
+						}
+						Activate
+						{
+							actionGroup = None
+						}
+						Deactivate
+						{
+							actionGroup = None
+						}
+						Toggle
+						{
+							actionGroup = None
+						}
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleSAS
+					isEnabled = True
+					standaloneToggle = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleKerbNetAccess
+					isEnabled = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+						OpenKerbNetAction
+						{
+							actionGroup = None
+						}
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleDataTransmitter
+					isEnabled = True
+					xmitIncomplete = False
+					stagingEnabled = True
+					canComm = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+						StartTransmissionAction
+						{
+							actionGroup = None
+							active = False
+						}
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleScienceContainer
+					isEnabled = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+						CollectAllAction
+						{
+							actionGroup = None
+						}
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleCargoPart
+					isEnabled = True
+					packedVolume = -1
+					beingAttached = False
+					beingSettled = False
+					reinitResourcesOnStoreInVessel = False
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = HitpointTracker
+					isEnabled = True
+					Hitpoints = 225
+					Armor = 10
+					ArmorRemaining = 100
+					ArmorTypeNum = 1
+					HullTypeNum = 2
+					hullType = Aluminium
+					SelectedArmorType = None
+					maxHitPoints = -1
+					ArmorThickness = 10
+					ArmorSet = True
+					ExplodeMode = Never
+					FireFX = True
+					FireFXLifeTimeInSeconds = 5
+					Density = 2700
+					Diffusivity = 237
+					Ductility = 0.600000024
+					Hardness = 300
+					Strength = 200
+					SafeUseTemp = 993
+					radarReflectivity = 1
+					Cost = 0
+					vFactor = 1.82712211E-06
+					muParam1 = 1.37732458
+					muParam2 = 2.04939008
+					muParam3 = 4.5333333
+					muParam1S = 1.92650819
+					muParam2S = 2.65274119
+					muParam3S = 7.37037039
+					HEEquiv = 0.210114747
+					HEATEquiv = 0.55794096
+					maxForce = 22
+					maxTorque = 22
+					maxG = 50
+					maxSupportedArmor = 20
+					armorVolume = 13.6734333
+					ignitionTemp = -1
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleNukeBeltDose
+					isEnabled = True
+					beltDose = 0
+					radiationFailed = False
+					panelBaseEfficiency = -1
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = GeometryPartModule
+					isEnabled = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = FARAeroPartModule
+					isEnabled = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = FARPartModule
+					isEnabled = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleFreeIva
+					isEnabled = False
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ShipEffectsCollisions
+					isEnabled = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = TrajectoriesVesselSettings
+					isEnabled = True
+					Initialized = True
+					EntryAngle = 3.1415926535897931
+					EntryHorizon = False
+					HighAngle = 3.1415926535897931
+					HighHorizon = False
+					LowAngle = 3.1415926535897931
+					LowHorizon = False
+					GroundAngle = 3.1415926535897931
+					GroundHorizon = False
+					RetrogradeEntry = True
+					TargetBody = 
+					TargetPosition_x = 0
+					TargetPosition_y = 0
+					TargetPosition_z = 0
+					ManualTargetTxt = 
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleTripLogger
+					isEnabled = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					Log
+					{
+						flight = 0
+						0 = Land,Kerbin
+						0 = Flight,Kerbin
+						0 = Suborbit,Kerbin
+						0 = Orbit,Kerbin
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				RESOURCE
+				{
+					name = ElectricCharge
+					amount = 30
+					maxAmount = 30
+					flowState = True
+					isTweakable = True
+					hideFlow = False
+					isVisible = True
+					flowMode = Both
+				}
+				uid = 900000
+				persistentId = 910000
+				mid = 990000
+				parent = 0
+				position = 0,0,0
+				rotation = 0,0,0,1
+				istg = -1
+				dstg = 0
+				attached = True
+				attN = bottom, -1
+				attN = top, -1
+				srfN = , -1
+			}
+		}
+		VESSEL
+		{
+			skipGroundPositioning = False
+			skipGroundPositioningForDroppedPart = False
+			vesselSpawning = False
+			prst = False
+			PQSMin = 2
+			PQSMax = 10
+			GroupOverride = 0
+			OverrideDefault = False,False,False,False
+			OverrideActionControl = 0,0,0,0
+			OverrideAxisControl = 0,0,0,0
+			OverrideGroupNames = ,,,
+			altDispState = ASL
+			pid = 9be70f077cbe44b1b8ff3ff5f9a0fce9
+			persistentId = 90000001
+			name = Armed test article
+			type = Probe
+			sit = LANDED
+			landed = True
+			splashed = False
+			launchedFrom = 
+			landedAt = 
+			displaylandedAt = 
+			met = 0
+			lct = 4605.253003636085
+			lastUT = 4605.253003636085
+			distanceTraveled = 0
+			root = 0
+			lat = -6.5
+			lon = -143.4
+			alt = 946
+			hgt = 2.0
+			nrm = 0,0,1
+			rot = 0.70710678,0,0,-0.70710678
+			CoM = 0,0,0
+			stg = 0
+			ref = 0
+			ctrl = True
+			cPch = 0.2
+			cHdg = 0
+			cMod = 0
+			ORBIT
+			{
+				SMA = 600946
+				ECC = 0
+				INC = 0
+				LPE = 0
+				LAN = 10
+				MNA = 0
+				EPH = 4605.253003636085
+				REF = 1
+				IDENT = Squad/Kerbin
+			}
+			PART
+			{
+				name = probeStackLarge
+				cid = 4293581178
+				launchID = 2
+				mirror = 1,1,1
+				symMethod = Mirror
+				resPri = 0
+				sqor = -1
+				sepI = -1
+				sidx = -1
+				attm = 0
+				sameVesselCollision = False
+				mass = 0.5
+				shielded = False
+				temp = 212.74628460327546
+				tempExt = 213.53834795438479
+				tempExtUnexp = 4
+				staticPressureAtm = 0
+				expt = 0
+				state = 1
+				autostrutMode = Off
+				rigidAttachment = False
+				flag = Squad/FlagsAgency/esa_dark_blue
+				rTrf = _default
+				modCost = 0
+				modMass = 0
+				moduleVariantName = 
+				moduleCargoStackableQuantity = 1
+				EVENTS
+				{
+				}
+				ACTIONS
+				{
+					ToggleSameVesselInteraction
+					{
+						actionGroup = None
+					}
+					SetSameVesselInteraction
+					{
+						actionGroup = None
+					}
+					RemoveSameVesselInteraction
+					{
+						actionGroup = None
+					}
+					AutostrutOff
+					{
+						actionGroup = None
+					}
+					AutostrutRoot
+					{
+						actionGroup = None
+					}
+					AutostrutHeaviest
+					{
+						actionGroup = None
+					}
+					AutostrutGrandparent
+					{
+						actionGroup = None
+					}
+					ResourcesEnableFlow
+					{
+						actionGroup = None
+					}
+					ResourcesDisableFlow
+					{
+						actionGroup = None
+					}
+				}
+				PARTDATA
+				{
+				}
+				MODULE
+				{
+					name = ModuleProbeControlPoint
+					isEnabled = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleCommand
+					isEnabled = True
+					hibernation = False
+					hibernateOnWarp = False
+					activeControlPointName = _default
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+						MakeReferenceToggle
+						{
+							actionGroup = None
+						}
+						HibernateToggle
+						{
+							actionGroup = None
+						}
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleReactionWheel
+					isEnabled = True
+					actuatorModeCycle = 0
+					authorityLimiter = 100
+					stateString = Running
+					stagingEnabled = True
+					WheelState = Active
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+						CycleAction
+						{
+							actionGroup = None
+						}
+						Activate
+						{
+							actionGroup = None
+						}
+						Deactivate
+						{
+							actionGroup = None
+						}
+						Toggle
+						{
+							actionGroup = None
+						}
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleSAS
+					isEnabled = True
+					standaloneToggle = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleKerbNetAccess
+					isEnabled = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+						OpenKerbNetAction
+						{
+							actionGroup = None
+						}
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleDataTransmitter
+					isEnabled = True
+					xmitIncomplete = False
+					stagingEnabled = True
+					canComm = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+						StartTransmissionAction
+						{
+							actionGroup = None
+							active = False
+						}
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleScienceContainer
+					isEnabled = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+						CollectAllAction
+						{
+							actionGroup = None
+						}
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleCargoPart
+					isEnabled = True
+					packedVolume = -1
+					beingAttached = False
+					beingSettled = False
+					reinitResourcesOnStoreInVessel = False
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = HitpointTracker
+					isEnabled = True
+					Hitpoints = 225
+					Armor = 10
+					ArmorRemaining = 100
+					ArmorTypeNum = 1
+					HullTypeNum = 2
+					hullType = Aluminium
+					SelectedArmorType = None
+					maxHitPoints = -1
+					ArmorThickness = 10
+					ArmorSet = True
+					ExplodeMode = Never
+					FireFX = True
+					FireFXLifeTimeInSeconds = 5
+					Density = 2700
+					Diffusivity = 237
+					Ductility = 0.600000024
+					Hardness = 300
+					Strength = 200
+					SafeUseTemp = 993
+					radarReflectivity = 1
+					Cost = 0
+					vFactor = 1.82712211E-06
+					muParam1 = 1.37732458
+					muParam2 = 2.04939008
+					muParam3 = 4.5333333
+					muParam1S = 1.92650819
+					muParam2S = 2.65274119
+					muParam3S = 7.37037039
+					HEEquiv = 0.210114747
+					HEATEquiv = 0.55794096
+					maxForce = 22
+					maxTorque = 22
+					maxG = 50
+					maxSupportedArmor = 20
+					armorVolume = 13.6734333
+					ignitionTemp = -1
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleNukeBeltDose
+					isEnabled = True
+					beltDose = 0
+					radiationFailed = False
+					panelBaseEfficiency = -1
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = GeometryPartModule
+					isEnabled = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = FARAeroPartModule
+					isEnabled = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = FARPartModule
+					isEnabled = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleFreeIva
+					isEnabled = False
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ShipEffectsCollisions
+					isEnabled = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = TrajectoriesVesselSettings
+					isEnabled = True
+					Initialized = True
+					EntryAngle = 3.1415926535897931
+					EntryHorizon = False
+					HighAngle = 3.1415926535897931
+					HighHorizon = False
+					LowAngle = 3.1415926535897931
+					LowHorizon = False
+					GroundAngle = 3.1415926535897931
+					GroundHorizon = False
+					RetrogradeEntry = True
+					TargetBody = 
+					TargetPosition_x = 0
+					TargetPosition_y = 0
+					TargetPosition_z = 0
+					ManualTargetTxt = 
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleTripLogger
+					isEnabled = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					Log
+					{
+						flight = 0
+						0 = Land,Kerbin
+						0 = Flight,Kerbin
+						0 = Suborbit,Kerbin
+						0 = Orbit,Kerbin
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				RESOURCE
+				{
+					name = ElectricCharge
+					amount = 30
+					maxAmount = 30
+					flowState = True
+					isTweakable = True
+					hideFlow = False
+					isVisible = True
+					flowMode = Both
+				}
+				uid = 900001
+				persistentId = 910001
+				mid = 990001
+				parent = 0
+				position = 0,0,0
+				rotation = 0,0,0,1
+				istg = -1
+				dstg = 0
+				attached = True
+				attN = bottom, 1
+				attN = top, -1
+				srfN = , -1
+			}
+			PART
+			{
+				cid = 4293570880
+				launchID = 2
+				mirror = 1,1,1
+				symMethod = Mirror
+				resPri = 0
+				sqor = -1
+				sepI = -1
+				sidx = -1
+				sameVesselCollision = False
+				shielded = False
+				temp = 212.896001414842
+				tempExt = 212.81569279479066
+				tempExtUnexp = 4
+				staticPressureAtm = 0
+				expt = 1
+				state = 1
+				autostrutMode = Off
+				rigidAttachment = False
+				flag = Squad/FlagsAgency/esa_dark_blue
+				modCost = 0
+				modMass = 0
+				moduleVariantName = 
+				moduleCargoStackableQuantity = 1
+				EVENTS
+				{
+				}
+				ACTIONS
+				{
+					ToggleSameVesselInteraction
+					{
+						actionGroup = None
+					}
+					SetSameVesselInteraction
+					{
+						actionGroup = None
+					}
+					RemoveSameVesselInteraction
+					{
+						actionGroup = None
+					}
+					AutostrutOff
+					{
+						actionGroup = None
+					}
+					AutostrutRoot
+					{
+						actionGroup = None
+					}
+					AutostrutHeaviest
+					{
+						actionGroup = None
+					}
+					AutostrutGrandparent
+					{
+						actionGroup = None
+					}
+					ResourcesEnableFlow
+					{
+						actionGroup = None
+						active = False
+					}
+					ResourcesDisableFlow
+					{
+						actionGroup = None
+						active = False
+					}
+				}
+				PARTDATA
+				{
+				}
+				name = bdnukesShowcaseFatMan
+				uid = 901001
+				persistentId = 911001
+				mid = 990001
+				parent = 0
+				position = 0,1.8,0
+				rotation = 0,0,0,1
+				srfN = srfAttach, 0,COLLIDER
+				rTrf = bdnukesShowcaseFatMan
+				istg = -1
+				dstg = 0
+				mass = 4.656
+				attN = bottom, -1
+				attm = 1
+				attached = True
+				MODULE
+				{
+					name = ModuleNukeFuze
+					isEnabled = True
+					laydownRemaining = -1
+					laydownEndUT = -1
+					detonationRange = 500
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+						ArmAG
+						{
+							actionGroup = None
+						}
+						DetonateAG
+						{
+							actionGroup = Custom01
+						}
+					}
+					UPGRADESAPPLIED
+					{
+					}
+					Armed = True
+					impactFuze = False
+					airburstAltitude = 0
+					depthFuze = 0
+					laydownDelay = 0
+					fuzeReleased = False
+					detonateAtMinimumDistance = False
+					IFF_On = True
+					manualOverride = False
+				}
+			}
+		}
+		activeVessel = 1
+	}
+	LoaderInfo
+	{
+		Scale_Redist v1.0.0.0 / v2.4.8.9 = True
+		ModuleManager v4.2.3.0 = True
+		ClickThroughBlocker v2.1.10.22 = True
+		0Harmony v2.2.1.0 = True
+		HarmonyInstallChecker v2.2.1.0 = True
+		Unity.Burst.Unsafe v4.0.5.0 / v1.0.0.0 = True
+		Unity.Mathematics v1.0.0.0 = True
+		Microsoft.Extensions.FileSystemGlobbing v6.0.0.0 / v6.0.0-preview.2.21154.6+3eaf1f316b8b1da73fdb98e9cca43c0ddaa12f45 / v6.0.21.15406 = True
+		System.IO.Compression v4.0.0.0 / v4.6.57.0 = True
+		System.Runtime.CompilerServices.Unsafe v4.0.6.0 / v3.1.3+8a3ffed558ddf943c1efa87d693227722d6af094 / v4.700.20.12001 = True
+		System.Runtime v4.1.0.0 / v4.0.0.0 = True
+		Unity.Burst v1.7.4.0 = True
+		System.IO.Compression.FileSystem v4.0.0.0 / v4.6.57.0 = True
+		Unity.Collections v0.8.0.0 = True
+		Unity.Jobs v0.2.9.0 = True
+		KSPBurst v1.7.4.10 = True
+		Kopernicus.Parser v1.0.0.0 / v1.0.0.0+7532baa1a5725051247447376c062c1ef7438098 = True
+		ModularFlightIntegrator v1.0.0.0 / v1.2.10.0 = True
+		SharpDX v4.2.0.0 / v4.2.0+8e5df9f17b1d328c595a9df5851dbb2537b55621 / v4.2.0 = True
+		SharpDX.DXGI v4.2.0.0 / v4.2.0+8e5df9f17b1d328c595a9df5851dbb2537b55621 / v4.2.0 = True
+		SharpDX.Direct3D11 v4.2.0.0 / v4.2.0+8e5df9f17b1d328c595a9df5851dbb2537b55621 / v4.2.0 = True
+		KSPTextureLoader v1.0.33.0 / v1.0.33+edceebe2f5ddc16e66470dd09167979ecf981423 = True
+		Kopernicus v1.0.242.0 / v1.0.242+7532baa1a5725051247447376c062c1ef7438098 / v1.12.242.0 = True
+		VertexMitchellNetravaliHeightMap v0.3.0.0 = True
+		BlendshapeModelLoader v1.6.4.30 = True
+		TexturesUnlimited v1.6.4.30 = True
+		VertexColorMapEmissive v1.0.0.0 = True
+		VertexHeightOblateAdvanced v1.0.0.0 = True
+		ToolbarControl v0.1.9.14 = True
+		B9PartSwitch v2.21.0.4 = True
+		B9-PWings-Fork v0.46.1.0 / v0.46.1 = True
+		BackgroundThrust v0.6.10.0 / v0.6.10+bc3bf81bf4d9001d386bb44f849aad1282df46d9 = True
+		BDArmory v1.12.0.0 = True
+		BDNukes v1.3.4.0 / v1.3.4+617edeceee8c363a977963f0541b39be7f151b78 = True
+		CCK v5.1.0.0 / v5.1.0.0 for KSP v1 = True
+		CustomPreLaunchChecks v1.0.0.0 / v1.8.1.0 = True
+		DistantObject v0.0.0.0 = True
+		KSPe.Light.DOE v2.5.5.2 = True
+		Atmosphere v2.2.1.0 = True
+		CelestialShadows v2.2.1.0 = True
+		CityLights v2.2.1.0 = True
+		EVEManager v2.2.1.0 = True
+		PartFX v2.2.1.0 = True
+		PQSManager v2.2.1.0 = True
+		ShaderLoader v2.2.1.0 = True
+		Terrain v2.2.1.0 = True
+		TextureConfig v2.2.1.0 = True
+		Utils v2.2.1.0 = True
+		_BuildManager v2.2.1.0 = True
+		FerramAerospaceResearch.Base v0.16.1.2 = True
+		FerramAerospaceResearch v0.16.1.2 = True
+		ferramGraph v1.3.0.0 = True
+		FireflyAPI v1.0.0.0 / v1.0.0+329dbaa96a227c74fcec9d880058e72b53e4d710 = True
+		Firefly v1.0.6.0 / v1.0.6+6ed0f3e49ea946999801ce1f57fa8711e0207cae = True
+		FireflyInstallChecker v1.0.0.0 / v1.0.0+6ed0f3e49ea946999801ce1f57fa8711e0207cae = True
+		Firespitter v7.3.7660.26532 = True
+		FreeIva v0.2.20.2 / v0.2.20.2+c013cb43ae19a8e0486cf472a68287d18f2f85f4 = True
+		HangerExtenderExtended v3.6.1.0 / v3.6.1 = True
+		HUDReplacer v1.4.2.0 / v1.4.2+4ab67a18484a263597eefb6629454dd9dcafe4f9 = True
+		RasterPropMonitor v1.1.0.0 / v1.1.0.0+b02d4703d0fb7f839e19c064fd1b631aa354b959 = True
+		KerbalKonstructs v2.0.0.0 / v1.12.2.0 = True
+		KEX-Common v1.0.0.0 = True
+		KEX-EmissiveFX v1.0.0.0 = True
+		KEX-EVAFootprints v1.0.0.0 = True
+		KEX-RegionalPQSMods v1.0.0.0 = True
+		KEX-VertexHeightDeformity v1.0.0.0 = True
+		KEX-VertexHeightMap16 v1.0.0.0 = True
+		KEX-Wormholes v1.0.0.0 = True
+		RunSharp v1.0.0.19 = True
+		0_MultipleModuleInPartAPI v1.0.0.0 = True
+		KSPCommunityFixes v1.40.0.0 / v1.40.1.0 = True
+		KSPWheel v0.0.0.0 = True
+		NFPropUtils v1.0.0.0 = True
+		NearFutureUtils v0.0.0.0 = True
+		ParallaxContinued v1.0.0.0 / v1.0.0+529966d19bf4b0d3b8b6eb00a10f30522ad9afa7 = True
+		PatchManager v0.0.17.7 = True
+		PhysicsRangeExtender v1.21.0.0 = True
+		PlanetarySurfaceStructures v1.6.16.0 = True
+		PlanetShine v0.2.6.6 = True
+		PromisedWorlds v1.0.0.0 / v1.0.0 = True
+		Restock v1.0.0.0 / v1.0.0+7f266364f4d5f763ed815d920b99e1b449d29ef2 = True
+		Reviva v1.0.2.0 / v1.0.2+8db371091b34056ad2a781bbc933fd16255ef73f = True
+		RocketSoundEnhancement.Unity v0.9.13.0 / v0.9.13+2054525a2d361b2b4439f4fcfb554be1a8f9fc72 = True
+		RocketSoundEnhancement v0.9.13.0 / v0.9.13+2054525a2d361b2b4439f4fcfb554be1a8f9fc72 = True
+		ScaledDecorator v1.0.0.0 / v1.0.0+af52f072f9b4d4c5f2dfdbe3086c8efab39fd11b = True
+		scatterer v0.861.0.0 = True
+		Shabby v0.0.0.0 / v0.4.2 / v0.4.2.0 = True
+		Sigma88LoadingScreens v0.5.0.0 = True
+		Singularity v0.991.7804.33947 = True
+		KSP_Log v1.2.0.1 = True
+		ButtonManager v1.0.2.0 / v1.0.2 = True
+		KSP_ColorPicker v1.1.1.0 / v1.1.1 = True
+		KSP_PartHighlighter v1.1.1.0 / v1.1.1 = True
+		SpaceTuxUtility v1.0.2.0 / v1.0.2 = True
+		VesselModuleSave v1.0.2.0 / v1.0.2 = True
+		ThroughTheEyes v2.0.4.5 = True
+		Trajectories v2.4.5.4 = True
+		TUFX v1.1.1.0 / v1.1.1+a5d61676496ecbe8816c28c50b3dfd2e094803d5 = True
+		WarpEngine v1.0.0.0 = True
+		VaporCones v1.0.0.0 = True
+		VolumetricExplosions v0.0.0.0 = True
+		Waterfall v0.10.2.0 / v0.10.2 = True
+		Deferred v1.3.4.0 = True
+		CinematicTrailer v1.0.0.0 / v1.0.0 = True
+		DogfightCapture v1.0.0.0 / v1.0.0 = True
+		ShowcaseCapture v1.0.0.0 / v1.0.0 = True
+		000_ClickThroughBlocker = True
+		000_Harmony = True
+		000_KSPBurst = True
+		000_NiakoUtils = True
+		000_TexturesUnlimited = True
+		001_DuckweedUtils = True
+		001_ToolbarControl = True
+		B9PartSwitch = True
+		B9_Aerospace_ProceduralWings = True
+		BackgroundThrust = True
+		BDArmory = True
+		BDArmoryExtended = True
+		BDNukes = True
+		BDNukesShowcase = True
+		BetterDres = True
+		BilikermanIndustry = True
+		CommunityCategoryKit = True
+		CommunityResourcePack = True
+		Custom = True
+		CustomPreLaunchChecks = True
+		DistantObject = True
+		EnvironmentalVisualEnhancements = True
+		FerramAerospaceResearch = True
+		Firefly = True
+		FireflyAPI = True
+		Firespitter = True
+		FreeIva = True
+		FShangarExtender = True
+		GeoWar = True
+		HUDReplacer = True
+		JSI = True
+		KerbalField = True
+		KerbalKonstructs = True
+		KerbinSideRemastered = True
+		Kopernicus = True
+		KopernicusExpansion = True
+		KSPCommunityFixes = True
+		KSPTextureLoader = True
+		KSPWheel = True
+		ModularFlightIntegrator = True
+		NearFutureProps = True
+		NearFutureSpacecraft = True
+		OSSNTR = True
+		ParallaxContinued = True
+		Parallax_StockPlanetTextures = True
+		Parallax_StockScatterTextures = True
+		Parallax_StockTerrainTextures = True
+		PatchManager = True
+		PhysicsRangeExtender = True
+		PlanetaryBaseInc = True
+		PlanetShine = True
+		PromisedWorlds = True
+		ReStock = True
+		RetroFuture = True
+		Reviva = True
+		RocketSoundEnhancement = True
+		RocketSoundEnhancementDefault = True
+		ScaledDecorator = True
+		Scatterer = True
+		ScattererAtmosphereCache = True
+		Shabby = True
+		Shaddy = True
+		Sigma = True
+		Singularity = True
+		SpaceTuxLibrary = True
+		SpaceY = True
+		StockVolumetricClouds = True
+		StockWaterfallEffects = True
+		ThroughTheEyes = True
+		Trajectories = True
+		TUFX = True
+		TUFX-Profiles-Fox = True
+		TUFX-Profiles-JSIA = True
+		UmbraSpaceIndustries = True
+		VaporCones = True
+		VolumetricExplosions = True
+		Waterfall = True
+		WaterfallRestock = True
+		ZTheme = True
+		zzz_Deferred = True
+		ZZ_CinematicTrailer = True
+		ZZ_DogfightCapture = True
+		ZZ_ShowcaseCapture = True
+		999_Scale_Redist.dll = True
+		Custom_FARAeroData.cfg = True
+		ModuleManager.4.2.3.dll = True
+		ModuleManager.ConfigCache = True
+		ModuleManager.ConfigSHA = True
+		ModuleManager.Physics = True
+		ModuleManager.TechTree = True
+	}
+	ROSTER
+	{
+		KERBAL
+		{
+			name = Jebediah Kerman
+			gender = Male
+			type = Crew
+			trait = Pilot
+			brave = 0.5
+			dumb = 0.5
+			badS = True
+			veteran = True
+			tour = False
+			state = Dead
+			inactive = False
+			inactiveTimeEnd = 0
+			gExperienced = 0
+			outDueToG = False
+			ToD = 0
+			idx = -1
+			extraXP = 0
+			hasHelmetOn = False
+			hasNeckRingOn = False
+			hasVisorDown = False
+			lightR = 1
+			lightG = 0.5176
+			lightB = 0
+			completedFirstEVA = False
+			suit = Default
+			hero = True
+			INVENTORY
+			{
+				name = ModuleInventoryPart
+				isEnabled = True
+				stagingEnabled = True
+				inventory = evaChute,evaJetpack
+				EVENTS
+				{
+				}
+				ACTIONS
+				{
+				}
+				STOREDPARTS
+				{
+					STOREDPART
+					{
+						slotIndex = 0
+						partName = evaChute
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaChute
+							cid = 4294475990
+							uid = 0
+							mid = 0
+							persistentId = 660243009
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 0
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.00400000019
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaChute
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								AutostrutOff
+								{
+									actionGroup = None
+								}
+								AutostrutRoot
+								{
+									actionGroup = None
+								}
+								AutostrutHeaviest
+								{
+									actionGroup = None
+								}
+								AutostrutGrandparent
+								{
+									actionGroup = None
+								}
+								ResourcesEnableFlow
+								{
+									actionGroup = None
+									active = False
+								}
+								ResourcesDisableFlow
+								{
+									actionGroup = None
+									active = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								packedVolume = 10
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = False
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = HitpointTracker
+								isEnabled = True
+								Hitpoints = 0
+								Armor = -1
+								ArmorRemaining = 100
+								ArmorTypeNum = 1
+								HullTypeNum = 2
+								hullType = Aluminium
+								SelectedArmorType = None
+								maxHitPoints = -1
+								ArmorThickness = -1
+								ArmorSet = False
+								ExplodeMode = Never
+								FireFX = True
+								FireFXLifeTimeInSeconds = 5
+								Density = 0
+								Diffusivity = 0
+								Ductility = 0
+								Hardness = 0
+								Strength = 0
+								SafeUseTemp = 0
+								radarReflectivity = 0
+								Cost = 0
+								vFactor = 0
+								muParam1 = 0
+								muParam2 = 0
+								muParam3 = 0
+								muParam1S = 0
+								muParam2S = 0
+								muParam3S = 0
+								HEEquiv = 0
+								HEATEquiv = 0
+								maxForce = 0
+								maxTorque = 0
+								maxG = 0
+								maxSupportedArmor = -1
+								armorVolume = -1
+								ignitionTemp = -1
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = GeometryPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = FARAeroPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = FARPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = ShipEffectsCollisions
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+						}
+					}
+					STOREDPART
+					{
+						slotIndex = 1
+						partName = evaJetpack
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaJetpack
+							cid = 4294476074
+							uid = 0
+							mid = 0
+							persistentId = 806391160
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 2
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.0199999996
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaJetpack
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								AutostrutOff
+								{
+									actionGroup = None
+								}
+								AutostrutRoot
+								{
+									actionGroup = None
+								}
+								AutostrutHeaviest
+								{
+									actionGroup = None
+								}
+								AutostrutGrandparent
+								{
+									actionGroup = None
+								}
+								ResourcesEnableFlow
+								{
+									actionGroup = None
+									active = False
+								}
+								ResourcesDisableFlow
+								{
+									actionGroup = None
+									active = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								packedVolume = 17
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = HitpointTracker
+								isEnabled = True
+								Hitpoints = 0
+								Armor = -1
+								ArmorRemaining = 100
+								ArmorTypeNum = 1
+								HullTypeNum = 2
+								hullType = Aluminium
+								SelectedArmorType = None
+								maxHitPoints = -1
+								ArmorThickness = -1
+								ArmorSet = False
+								ExplodeMode = Never
+								FireFX = True
+								FireFXLifeTimeInSeconds = 5
+								Density = 0
+								Diffusivity = 0
+								Ductility = 0
+								Hardness = 0
+								Strength = 0
+								SafeUseTemp = 0
+								radarReflectivity = 0
+								Cost = 0
+								vFactor = 0
+								muParam1 = 0
+								muParam2 = 0
+								muParam3 = 0
+								muParam1S = 0
+								muParam2S = 0
+								muParam3S = 0
+								HEEquiv = 0
+								HEATEquiv = 0
+								maxForce = 0
+								maxTorque = 0
+								maxG = 0
+								maxSupportedArmor = -1
+								armorVolume = -1
+								ignitionTemp = -1
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = GeometryPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = FARAeroPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = FARPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = ShipEffectsCollisions
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							RESOURCE
+							{
+								name = EVA Propellant
+								amount = 5
+								maxAmount = 5
+								flowState = True
+								isTweakable = False
+								hideFlow = False
+								isVisible = True
+								flowMode = Both
+							}
+						}
+					}
+				}
+				UPGRADESAPPLIED
+				{
+				}
+			}
+			CAREER_LOG
+			{
+				flight = 1
+				0 = Orbit,Kerbin
+				0 = Die
+			}
+			FLIGHT_LOG
+			{
+				flight = 1
+			}
+		}
+		KERBAL
+		{
+			name = Bill Kerman
+			gender = Male
+			type = Crew
+			trait = Engineer
+			brave = 0.5
+			dumb = 0.800000012
+			badS = False
+			veteran = True
+			tour = False
+			state = Dead
+			inactive = False
+			inactiveTimeEnd = 0
+			gExperienced = 0
+			outDueToG = False
+			ToD = 0
+			idx = -1
+			extraXP = 0
+			hasHelmetOn = False
+			hasNeckRingOn = False
+			hasVisorDown = False
+			lightR = 1
+			lightG = 0.5176
+			lightB = 0
+			completedFirstEVA = False
+			suit = Default
+			hero = True
+			INVENTORY
+			{
+				name = ModuleInventoryPart
+				isEnabled = True
+				stagingEnabled = True
+				inventory = evaChute,evaJetpack
+				EVENTS
+				{
+				}
+				ACTIONS
+				{
+				}
+				STOREDPARTS
+				{
+					STOREDPART
+					{
+						slotIndex = 0
+						partName = evaChute
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaChute
+							cid = 4294475990
+							uid = 0
+							mid = 0
+							persistentId = 4183464920
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 0
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.00400000019
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaChute
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								AutostrutOff
+								{
+									actionGroup = None
+								}
+								AutostrutRoot
+								{
+									actionGroup = None
+								}
+								AutostrutHeaviest
+								{
+									actionGroup = None
+								}
+								AutostrutGrandparent
+								{
+									actionGroup = None
+								}
+								ResourcesEnableFlow
+								{
+									actionGroup = None
+									active = False
+								}
+								ResourcesDisableFlow
+								{
+									actionGroup = None
+									active = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								packedVolume = 10
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = False
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = HitpointTracker
+								isEnabled = True
+								Hitpoints = 0
+								Armor = -1
+								ArmorRemaining = 100
+								ArmorTypeNum = 1
+								HullTypeNum = 2
+								hullType = Aluminium
+								SelectedArmorType = None
+								maxHitPoints = -1
+								ArmorThickness = -1
+								ArmorSet = False
+								ExplodeMode = Never
+								FireFX = True
+								FireFXLifeTimeInSeconds = 5
+								Density = 0
+								Diffusivity = 0
+								Ductility = 0
+								Hardness = 0
+								Strength = 0
+								SafeUseTemp = 0
+								radarReflectivity = 0
+								Cost = 0
+								vFactor = 0
+								muParam1 = 0
+								muParam2 = 0
+								muParam3 = 0
+								muParam1S = 0
+								muParam2S = 0
+								muParam3S = 0
+								HEEquiv = 0
+								HEATEquiv = 0
+								maxForce = 0
+								maxTorque = 0
+								maxG = 0
+								maxSupportedArmor = -1
+								armorVolume = -1
+								ignitionTemp = -1
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = GeometryPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = FARAeroPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = FARPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = ShipEffectsCollisions
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+						}
+					}
+					STOREDPART
+					{
+						slotIndex = 1
+						partName = evaJetpack
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaJetpack
+							cid = 4294476074
+							uid = 0
+							mid = 0
+							persistentId = 813100076
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 2
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.0199999996
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaJetpack
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								AutostrutOff
+								{
+									actionGroup = None
+								}
+								AutostrutRoot
+								{
+									actionGroup = None
+								}
+								AutostrutHeaviest
+								{
+									actionGroup = None
+								}
+								AutostrutGrandparent
+								{
+									actionGroup = None
+								}
+								ResourcesEnableFlow
+								{
+									actionGroup = None
+									active = False
+								}
+								ResourcesDisableFlow
+								{
+									actionGroup = None
+									active = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								packedVolume = 17
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = HitpointTracker
+								isEnabled = True
+								Hitpoints = 0
+								Armor = -1
+								ArmorRemaining = 100
+								ArmorTypeNum = 1
+								HullTypeNum = 2
+								hullType = Aluminium
+								SelectedArmorType = None
+								maxHitPoints = -1
+								ArmorThickness = -1
+								ArmorSet = False
+								ExplodeMode = Never
+								FireFX = True
+								FireFXLifeTimeInSeconds = 5
+								Density = 0
+								Diffusivity = 0
+								Ductility = 0
+								Hardness = 0
+								Strength = 0
+								SafeUseTemp = 0
+								radarReflectivity = 0
+								Cost = 0
+								vFactor = 0
+								muParam1 = 0
+								muParam2 = 0
+								muParam3 = 0
+								muParam1S = 0
+								muParam2S = 0
+								muParam3S = 0
+								HEEquiv = 0
+								HEATEquiv = 0
+								maxForce = 0
+								maxTorque = 0
+								maxG = 0
+								maxSupportedArmor = -1
+								armorVolume = -1
+								ignitionTemp = -1
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = GeometryPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = FARAeroPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = FARPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = ShipEffectsCollisions
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							RESOURCE
+							{
+								name = EVA Propellant
+								amount = 5
+								maxAmount = 5
+								flowState = True
+								isTweakable = False
+								hideFlow = False
+								isVisible = True
+								flowMode = Both
+							}
+						}
+					}
+				}
+				UPGRADESAPPLIED
+				{
+				}
+			}
+			CAREER_LOG
+			{
+				flight = 1
+				0 = Orbit,Kerbin
+				0 = Die
+			}
+			FLIGHT_LOG
+			{
+				flight = 1
+			}
+		}
+		KERBAL
+		{
+			name = Bob Kerman
+			gender = Male
+			type = Crew
+			trait = Scientist
+			brave = 0.300000012
+			dumb = 0.100000001
+			badS = False
+			veteran = True
+			tour = False
+			state = Dead
+			inactive = False
+			inactiveTimeEnd = 0
+			gExperienced = 0
+			outDueToG = False
+			ToD = 0
+			idx = -1
+			extraXP = 0
+			hasHelmetOn = False
+			hasNeckRingOn = False
+			hasVisorDown = False
+			lightR = 1
+			lightG = 0.5176
+			lightB = 0
+			completedFirstEVA = False
+			suit = Default
+			hero = True
+			INVENTORY
+			{
+				name = ModuleInventoryPart
+				isEnabled = True
+				stagingEnabled = True
+				inventory = evaChute,evaJetpack
+				EVENTS
+				{
+				}
+				ACTIONS
+				{
+				}
+				STOREDPARTS
+				{
+					STOREDPART
+					{
+						slotIndex = 0
+						partName = evaChute
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaChute
+							cid = 4294475990
+							uid = 0
+							mid = 0
+							persistentId = 2336056094
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 0
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.00400000019
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaChute
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								AutostrutOff
+								{
+									actionGroup = None
+								}
+								AutostrutRoot
+								{
+									actionGroup = None
+								}
+								AutostrutHeaviest
+								{
+									actionGroup = None
+								}
+								AutostrutGrandparent
+								{
+									actionGroup = None
+								}
+								ResourcesEnableFlow
+								{
+									actionGroup = None
+									active = False
+								}
+								ResourcesDisableFlow
+								{
+									actionGroup = None
+									active = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								packedVolume = 10
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = False
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = HitpointTracker
+								isEnabled = True
+								Hitpoints = 0
+								Armor = -1
+								ArmorRemaining = 100
+								ArmorTypeNum = 1
+								HullTypeNum = 2
+								hullType = Aluminium
+								SelectedArmorType = None
+								maxHitPoints = -1
+								ArmorThickness = -1
+								ArmorSet = False
+								ExplodeMode = Never
+								FireFX = True
+								FireFXLifeTimeInSeconds = 5
+								Density = 0
+								Diffusivity = 0
+								Ductility = 0
+								Hardness = 0
+								Strength = 0
+								SafeUseTemp = 0
+								radarReflectivity = 0
+								Cost = 0
+								vFactor = 0
+								muParam1 = 0
+								muParam2 = 0
+								muParam3 = 0
+								muParam1S = 0
+								muParam2S = 0
+								muParam3S = 0
+								HEEquiv = 0
+								HEATEquiv = 0
+								maxForce = 0
+								maxTorque = 0
+								maxG = 0
+								maxSupportedArmor = -1
+								armorVolume = -1
+								ignitionTemp = -1
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = GeometryPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = FARAeroPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = FARPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = ShipEffectsCollisions
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+						}
+					}
+					STOREDPART
+					{
+						slotIndex = 1
+						partName = evaJetpack
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaJetpack
+							cid = 4294476074
+							uid = 0
+							mid = 0
+							persistentId = 1646631099
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 2
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.0199999996
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaJetpack
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								AutostrutOff
+								{
+									actionGroup = None
+								}
+								AutostrutRoot
+								{
+									actionGroup = None
+								}
+								AutostrutHeaviest
+								{
+									actionGroup = None
+								}
+								AutostrutGrandparent
+								{
+									actionGroup = None
+								}
+								ResourcesEnableFlow
+								{
+									actionGroup = None
+									active = False
+								}
+								ResourcesDisableFlow
+								{
+									actionGroup = None
+									active = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								packedVolume = 17
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = HitpointTracker
+								isEnabled = True
+								Hitpoints = 0
+								Armor = -1
+								ArmorRemaining = 100
+								ArmorTypeNum = 1
+								HullTypeNum = 2
+								hullType = Aluminium
+								SelectedArmorType = None
+								maxHitPoints = -1
+								ArmorThickness = -1
+								ArmorSet = False
+								ExplodeMode = Never
+								FireFX = True
+								FireFXLifeTimeInSeconds = 5
+								Density = 0
+								Diffusivity = 0
+								Ductility = 0
+								Hardness = 0
+								Strength = 0
+								SafeUseTemp = 0
+								radarReflectivity = 0
+								Cost = 0
+								vFactor = 0
+								muParam1 = 0
+								muParam2 = 0
+								muParam3 = 0
+								muParam1S = 0
+								muParam2S = 0
+								muParam3S = 0
+								HEEquiv = 0
+								HEATEquiv = 0
+								maxForce = 0
+								maxTorque = 0
+								maxG = 0
+								maxSupportedArmor = -1
+								armorVolume = -1
+								ignitionTemp = -1
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = GeometryPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = FARAeroPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = FARPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = ShipEffectsCollisions
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							RESOURCE
+							{
+								name = EVA Propellant
+								amount = 5
+								maxAmount = 5
+								flowState = True
+								isTweakable = False
+								hideFlow = False
+								isVisible = True
+								flowMode = Both
+							}
+						}
+					}
+				}
+				UPGRADESAPPLIED
+				{
+				}
+			}
+			CAREER_LOG
+			{
+				flight = 1
+				0 = Orbit,Kerbin
+				0 = Die
+			}
+			FLIGHT_LOG
+			{
+				flight = 1
+			}
+		}
+		KERBAL
+		{
+			name = Valentina Kerman
+			gender = Female
+			type = Crew
+			trait = Pilot
+			brave = 0.550000012
+			dumb = 0.400000006
+			badS = True
+			veteran = True
+			tour = False
+			state = Available
+			inactive = False
+			inactiveTimeEnd = 0
+			gExperienced = 0
+			outDueToG = False
+			ToD = 0
+			idx = -1
+			extraXP = 0
+			hasHelmetOn = False
+			hasNeckRingOn = False
+			hasVisorDown = False
+			lightR = 1
+			lightG = 0.5176
+			lightB = 0
+			completedFirstEVA = False
+			suit = Default
+			hero = True
+			INVENTORY
+			{
+				inventory = evaChute,evaJetpack
+				STOREDPARTS
+				{
+					STOREDPART
+					{
+						slotIndex = 0
+						partName = evaChute
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaChute
+							cid = 4294475990
+							uid = 0
+							mid = 0
+							persistentId = 0
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 0
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.00400000019
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaChute
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								AutostrutOff
+								{
+									actionGroup = None
+								}
+								AutostrutRoot
+								{
+									actionGroup = None
+								}
+								AutostrutHeaviest
+								{
+									actionGroup = None
+								}
+								AutostrutGrandparent
+								{
+									actionGroup = None
+								}
+								ResourcesEnableFlow
+								{
+									actionGroup = None
+									active = False
+								}
+								ResourcesDisableFlow
+								{
+									actionGroup = None
+									active = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								packedVolume = 10
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = False
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = HitpointTracker
+								isEnabled = True
+								Hitpoints = 0
+								Armor = -1
+								ArmorRemaining = 100
+								ArmorTypeNum = 1
+								HullTypeNum = 2
+								hullType = Aluminium
+								SelectedArmorType = None
+								maxHitPoints = -1
+								ArmorThickness = -1
+								ArmorSet = False
+								ExplodeMode = Never
+								FireFX = True
+								FireFXLifeTimeInSeconds = 5
+								Density = 0
+								Diffusivity = 0
+								Ductility = 0
+								Hardness = 0
+								Strength = 0
+								SafeUseTemp = 0
+								radarReflectivity = 0
+								Cost = 0
+								vFactor = 0
+								muParam1 = 0
+								muParam2 = 0
+								muParam3 = 0
+								muParam1S = 0
+								muParam2S = 0
+								muParam3S = 0
+								HEEquiv = 0
+								HEATEquiv = 0
+								maxForce = 0
+								maxTorque = 0
+								maxG = 0
+								maxSupportedArmor = -1
+								armorVolume = -1
+								ignitionTemp = -1
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = GeometryPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = FARAeroPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = FARPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = ShipEffectsCollisions
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+						}
+					}
+					STOREDPART
+					{
+						slotIndex = 1
+						partName = evaJetpack
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaJetpack
+							cid = 4294476074
+							uid = 0
+							mid = 0
+							persistentId = 0
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 2
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.0199999996
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaJetpack
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+								}
+								AutostrutOff
+								{
+									actionGroup = None
+								}
+								AutostrutRoot
+								{
+									actionGroup = None
+								}
+								AutostrutHeaviest
+								{
+									actionGroup = None
+								}
+								AutostrutGrandparent
+								{
+									actionGroup = None
+								}
+								ResourcesEnableFlow
+								{
+									actionGroup = None
+									active = False
+								}
+								ResourcesDisableFlow
+								{
+									actionGroup = None
+									active = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								packedVolume = 17
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = HitpointTracker
+								isEnabled = True
+								Hitpoints = 0
+								Armor = -1
+								ArmorRemaining = 100
+								ArmorTypeNum = 1
+								HullTypeNum = 2
+								hullType = Aluminium
+								SelectedArmorType = None
+								maxHitPoints = -1
+								ArmorThickness = -1
+								ArmorSet = False
+								ExplodeMode = Never
+								FireFX = True
+								FireFXLifeTimeInSeconds = 5
+								Density = 0
+								Diffusivity = 0
+								Ductility = 0
+								Hardness = 0
+								Strength = 0
+								SafeUseTemp = 0
+								radarReflectivity = 0
+								Cost = 0
+								vFactor = 0
+								muParam1 = 0
+								muParam2 = 0
+								muParam3 = 0
+								muParam1S = 0
+								muParam2S = 0
+								muParam3S = 0
+								HEEquiv = 0
+								HEATEquiv = 0
+								maxForce = 0
+								maxTorque = 0
+								maxG = 0
+								maxSupportedArmor = -1
+								armorVolume = -1
+								ignitionTemp = -1
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = GeometryPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = FARAeroPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = FARPartModule
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = ShipEffectsCollisions
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							RESOURCE
+							{
+								name = EVA Propellant
+								amount = 5
+								maxAmount = 5
+								flowState = True
+								isTweakable = False
+								hideFlow = False
+								isVisible = True
+								flowMode = Both
+							}
+						}
+					}
+				}
+			}
+			CAREER_LOG
+			{
+				flight = 0
+			}
+			FLIGHT_LOG
+			{
+				flight = 0
+			}
+		}
+	}
+	MESSAGESYSTEM
+	{
+		flash = False
+	}
+	VMSNode
+	{
+		VesselModuleSaveFrameworkVesselModuleSave
+		{
+			c460a0aa-d4c1-478d-96b6-a2e1e40a9cc1
+			{
+			}
+			1788a421-b5bb-4a51-9ffc-d5f4edd053cd
+			{
+			}
+			1affca31-1683-4c03-8821-20be4f198eab
+			{
+			}
+			b771b2b3-bf8f-4ce3-a962-51ee5aa865c7
+			{
+			}
+			730c623c-f5a5-4c9f-b2ed-842be1e7240b
+			{
+			}
+		}
+	}
+}

@@ -138,7 +138,10 @@ namespace BDNukes
         /// <summary>Effects speed: 1 normally, photoModeSlowRate in slow motion, 0 when frozen.</summary>
         public static float FxRate =>
             photoMode == PhotoMode.Frozen ? 0f :
-            photoMode == PhotoMode.Slow ? NukeSettings.Current.photoModeSlowRate : 1f;
+            photoMode == PhotoMode.Slow ? NukeSettings.Current.photoModeSlowRate : CinematicRate;
+
+        /// <summary>Set by the cinematic camera: a slow-motion start to a framed blast, easing back to 1.</summary>
+        public static float CinematicRate = 1f;
 
         public void Register(NukeCinematic c) { if (!active.Contains(c)) active.Add(c); }
 
@@ -196,6 +199,21 @@ namespace BDNukes
             return true;
         }
 
+        struct Quake { public float amplitude, duration, start; }
+        readonly List<Quake> quakes = new List<Quake>();
+        Vector3 shakePos;
+        readonly Dictionary<Camera, Vector3> savedPosition = new Dictionary<Camera, Vector3>();
+
+        /// <summary>
+        /// A real earthquake: a sharp, high-frequency P-wave jolt, then the S-wave arriving about 1.6 s later as a heavy rolling
+        /// sway that builds over a second or so, then a long, slow surface-wave tail. Shakes the camera in position as well as angle.
+        /// </summary>
+        public void AddQuake(float amplitude, float seconds)
+        {
+            if (amplitude <= 0.01f || seconds <= 0f) return;
+            quakes.Add(new Quake { amplitude = Mathf.Min(1.5f, amplitude), duration = Mathf.Max(4f, seconds), start = Time.time });
+        }
+
         public void AddShake(float amplitude, float duration)
         {
             if (amplitude <= 0.001f || duration <= 0f) return;
@@ -214,12 +232,14 @@ namespace BDNukes
         void OnEnable()
         {
             Camera.onPreCull += ShakeCamera;
+            Camera.onPreCull += DrawFronts;
             Camera.onPostRender += UnshakeCamera;
         }
 
         void OnDisable()
         {
             Camera.onPreCull -= ShakeCamera;
+            Camera.onPreCull -= DrawFronts;
             Camera.onPostRender -= UnshakeCamera;
             RestoreAllCameras();
         }
@@ -241,12 +261,29 @@ namespace BDNukes
             return ScaledCamera.Instance != null && ScaledCamera.Instance.cam == cam;
         }
 
+        void DrawFronts(Camera cam)
+        {
+            if (active.Count == 0 || !NukeSurfaceFront.FlightView(cam)) return;
+            for (int i = 0; i < active.Count; i++)
+            {
+                var burst = active[i];
+                if (burst == null) continue;
+                burst.DrawShockFoot(cam);
+                if (cam == FlightCamera.fetch.mainCamera) burst.CheckArrival(cam);
+            }
+        }
+
         void ShakeCamera(Camera cam)
         {
-            if (shake == Quaternion.identity || savedRotation.ContainsKey(cam) || !IsShakeable(cam)) return;
+            if ((shake == Quaternion.identity && shakePos == Vector3.zero) || savedRotation.ContainsKey(cam) || !IsShakeable(cam)) return;
             var tr = cam.transform;
             savedRotation[cam] = tr.rotation;
             tr.rotation = tr.rotation * shake;
+            if (shakePos != Vector3.zero && (ScaledCamera.Instance == null || ScaledCamera.Instance.cam != cam))
+            {
+                savedPosition[cam] = tr.position;
+                tr.position += tr.right * shakePos.x + tr.up * shakePos.y + tr.forward * shakePos.z;
+            }
         }
 
         void UnshakeCamera(Camera cam)
@@ -254,12 +291,16 @@ namespace BDNukes
             if (cam == null || !savedRotation.TryGetValue(cam, out var rot)) return;
             cam.transform.rotation = rot;
             savedRotation.Remove(cam);
+            if (savedPosition.TryGetValue(cam, out var pos)) { cam.transform.position = pos; savedPosition.Remove(cam); }
         }
 
         void RestoreAllCameras()
         {
             foreach (var kv in savedRotation) if (kv.Key != null) kv.Key.transform.rotation = kv.Value;
             savedRotation.Clear();
+            foreach (var kv in savedPosition) if (kv.Key != null) kv.Key.transform.position = kv.Value;
+            savedPosition.Clear();
+            shakePos = Vector3.zero;
             shake = Quaternion.identity;
         }
 
@@ -268,6 +309,16 @@ namespace BDNukes
             if (Input.GetKeyDown(KeyCode.F7) && (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt)))
                 CyclePhotoMode();
             FxTime += GameDeltaTime() * FxRate;
+            veil *= Mathf.Exp(-Time.unscaledDeltaTime / 1.8f);
+        }
+
+        // the shock front reaching the camera kicks up a wave of dust: a brown veil that clears over a couple of seconds
+        static float veil;
+        static Color veilCol = new Color(0.55f, 0.46f, 0.36f);
+        public static void AddDustVeil(float strength, Color col)
+        {
+            veil = Mathf.Min(0.6f, Mathf.Max(veil, strength));
+            veilCol = col;
         }
 
         static double lastUT = -1d;
@@ -312,10 +363,15 @@ namespace BDNukes
 
         void LateUpdate()
         {
+            long pf = NukePerf.Begin();
             NukeCloudClearing.Update();
+            NukePerf.End("Mgr.CloudClearing", pf); pf = NukePerf.Begin();
             UpdateAdaptive(NukeVolumetric.QueuedClouds > 0);
-            NukeVolumetric.UpdateCompositor();
+            if (!NukePerf.SkipCompositor) NukeVolumetric.UpdateCompositor();
+            else NukeVolumetric.DiscardQueued();
+            NukePerf.End("Mgr.Compositor", pf); pf = NukePerf.Begin();
             NukeLightBudget.Apply();   // after every effect has set its lights this frame
+            NukePerf.End("Mgr.LightBudget", pf);
             float amp = 0f;
             for (int i = shakes.Count - 1; i >= 0; i--)
             {
@@ -325,9 +381,31 @@ namespace BDNukes
                 amp += shakes[i].amplitude * k * k;
             }
             amp = Mathf.Min(amp, 1.5f) * NukeSettings.Current.cameraShake;
-            if (amp < 0.002f || FlightCamera.fetch == null)
+            Vector3 qEuler = Vector3.zero, qPos = Vector3.zero;
+            bool quaking = false;
+            for (int i = quakes.Count - 1; i >= 0; i--)
+            {
+                var q = quakes[i];
+                float tq = Time.time - q.start;
+                if (tq > q.duration + 3f) { quakes.RemoveAt(i); continue; }
+                quaking = true;
+                float p = tq < 1.5f ? Mathf.Sin(Mathf.PI * tq / 1.5f) * 0.35f : 0f;                          // P wave
+                float u = tq - 1.6f;
+                float rise = Mathf.SmoothStep(0f, 1f, u / 1.3f);
+                float s = u > 0f ? rise * Mathf.Exp(-Mathf.Max(0f, u - 1.5f) / (q.duration / 3.2f)) : 0f;     // S wave
+                float tail = tq > 2.5f ? 0.45f * Mathf.Exp(-(tq - 2.5f) / (q.duration / 2f)) * Mathf.Clamp01((tq - 2.5f) / 1.5f) : 0f;   // surface waves
+                float a = q.amplitude * NukeSettings.Current.cameraShake;
+                float hf = Mathf.Sin(tq * 98f) * p + Mathf.Sin(tq * 61f + 1.3f) * s * 0.35f;                // sharp
+                float roll = Mathf.Sin(tq * 19f + 0.4f) * s * 0.6f + Mathf.Sin(tq * 7.3f) * s * 0.5f;       // heavy
+                float wallow = Mathf.Sin(tq * 5.4f + 2f) * tail;
+                qEuler += new Vector3(hf * 1.2f + wallow * 1.4f, roll * 1.6f, (roll * 0.8f + wallow) * 2.2f) * (a * 1.8f);
+                qPos += new Vector3(roll * 0.55f + wallow * 0.5f, hf * 0.45f + wallow * 0.3f, roll * 0.2f) * (a * 0.55f);
+            }
+            shakePos = qPos;
+            if ((amp < 0.002f && !quaking) || FlightCamera.fetch == null)
             {
                 shake = Quaternion.identity;
+                shakePos = Vector3.zero;
                 return;
             }
 
@@ -337,7 +415,23 @@ namespace BDNukes
                 (Mathf.PerlinNoise(t, noiseSeed) - 0.5f) * 2f * deg,
                 (Mathf.PerlinNoise(noiseSeed, t) - 0.5f) * 2f * deg,
                 (Mathf.PerlinNoise(t * 0.7f, noiseSeed + 7f) - 0.5f) * deg);
-            shake = Quaternion.Euler(euler);
+            shake = Quaternion.Euler(euler + qEuler);
+        }
+
+        Texture2D skyGrad;
+        // opaque at the top of the screen, fading out toward the horizon so the ground keeps its colour
+        static Texture2D MakeSkyGradient()
+        {
+            const int n = 64;
+            var t = new Texture2D(1, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            for (int y = 0; y < n; y++)
+            {
+                float v = 1f - (float)y / (n - 1);   // texture row 0 is the bottom of the screen
+                float a = Mathf.Clamp01((v - 0.12f) / 0.55f);
+                t.SetPixel(0, y, new Color(1f, 1f, 1f, a * a * (3f - 2f * a)));
+            }
+            t.Apply();
+            return t;
         }
 
         void OnGUI()
@@ -345,22 +439,64 @@ namespace BDNukes
             if (Event.current.type != EventType.Repaint || active.Count == 0) return;
             // Overlapping flashes combine like stacked translucent layers (1 - product of (1 - f)), and the
             // total is capped so a salvo can't white the screen out for seconds on end.
-            float clear = 1f, tint = 0f;
+            float clear = 1f, tint = 0f, skyRed = 0f;
+            float extreme = 0f, ashFade = 1f;
             for (int i = 0; i < active.Count; i++)
             {
                 if (active[i] == null) continue;
                 active[i].GetScreenContribution(out float f, out float w);
+                float k = active[i].ExtremeWeight;
+                extreme = Mathf.Max(extreme, k);
+                if (k > 0f) ashFade = Mathf.Min(ashFade, NukeExtreme.Aftermath(k, active[i].Age));
                 clear *= 1f - Mathf.Clamp01(f);
                 tint = Mathf.Max(tint, w);
+                skyRed = Mathf.Max(skyRed, active[i].lastSkyRed);
             }
             var s = NukeSettings.Current;
+            // The configured ceiling applies even when looking directly into the flash.
             float flash = Mathf.Min(Mathf.Clamp01((1f - clear) * s.screenFlash), s.maxScreenFlash);
+            skyRed = Mathf.Clamp01(skyRed * s.screenTint);
             tint = Mathf.Clamp01(tint * s.screenTint);
-            if (flash < 0.003f && tint < 0.003f) return;
+            // Ash is a property of the low sky. Feeding it into the transient
+            // impact veil every frame kept that full-screen layer alive indefinitely.
+            float ash = 0f;
+            var vessel = FlightGlobals.ActiveVessel;
+            if (extreme <= 0f && vessel != null)
+            {
+                float lowAsh = NukeWorldConsequences.AshSky(s, vessel.mainBody, (float)vessel.altitude);
+                if (lowAsh > .001f) AddDustVeil(lowAsh, new Color(.30f, .26f, .23f));
+            }
+            else if (extreme > 0f && !MapView.MapIsEnabled && FlightCamera.fetch != null)
+            {
+                var cam = FlightCamera.fetch.mainCamera;
+                var body = FlightGlobals.currentMainBody;
+                if (cam != null && body != null)
+                    ash = NukeWorldConsequences.AshSky(s, body, (float)body.GetAltitude(cam.transform.position))
+                        * ashFade * (1f - .7f * extreme);
+            }
+            float dust = veil * (1f - extreme);
+            if (flash < 0.003f && tint < 0.003f && dust < 0.003f && skyRed < 0.003f && ash < .003f) return;
 
             GUI.depth = 1000;
             var rect = new Rect(0, 0, Screen.width, Screen.height);
             var old = GUI.color;
+            if (ash > .003f)
+            {
+                if (skyGrad == null) skyGrad = MakeSkyGradient();
+                GUI.color = new Color(.30f, .26f, .23f, ash);
+                GUI.DrawTexture(rect, skyGrad);
+            }
+            if (dust > 0.003f)
+            {
+                GUI.color = new Color(veilCol.r, veilCol.g, veilCol.b, dust);
+                GUI.DrawTexture(rect, white);
+            }
+            if (skyRed > 0.003f)
+            {
+                if (skyGrad == null) skyGrad = MakeSkyGradient();
+                GUI.color = new Color(0.9f, 0.14f, 0.06f, skyRed);
+                GUI.DrawTexture(rect, skyGrad);
+            }
             if (tint > 0.003f)
             {
                 GUI.color = new Color(1f, 0.52f, 0.18f, tint);

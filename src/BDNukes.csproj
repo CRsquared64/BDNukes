@@ -14,7 +14,7 @@
     <RootNamespace>BDNukes</RootNamespace>
     <LangVersion>8.0</LangVersion>
     <Nullable>disable</Nullable>
-    <Version>2.0.0</Version>
+    <Version>2.1.0</Version>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <KSPDir Condition="'$(KSPDir)' == '' and '$(KSPDIR)' != ''">$(KSPDIR)</KSPDir>
@@ -40,6 +40,7 @@
     <!-- shared with the Unity shader project, so its test renders use exactly the uniforms the plugin sends -->
     <Compile Include="..\unity\Assets\Shared\NukeVolumeShader.cs" Link="Shared\NukeVolumeShader.cs" />
     <Compile Include="..\unity\Assets\Shared\NukeSimPlayer.cs" Link="Shared\NukeSimPlayer.cs" />
+    <Compile Include="..\unity\Assets\Shared\NukeVolumeStyle2.cs" Link="Shared\NukeVolumeStyle2.cs" />
   </ItemGroup>
 
   <Target Name="StageAndInstall" AfterTargets="Build">

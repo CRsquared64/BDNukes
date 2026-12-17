@@ -10,8 +10,13 @@ namespace BDNukes
         const int MaxTiles = 96;
         readonly List<PQ> nearby = new List<PQ>();
         readonly Stack<PQ> stack = new Stack<PQ>();
-        readonly Dictionary<PQ,Mesh> tiles = new Dictionary<PQ,Mesh>();
+        sealed class Tile { public Mesh mesh; public string stamp; }
+        readonly Dictionary<PQ,Tile> tiles = new Dictionary<PQ,Tile>();
         readonly List<PQ> stale = new List<PQ>();
+        readonly HashSet<PQ> keep = new HashSet<PQ>();
+        // test hooks: the old behaviour (drop every tile on any terrain rebuild, hard edge at the tile limit, no depth lift)
+        internal static bool Legacy;
+        internal static int StatDrawn, StatBuilt, StatDropped;
         readonly List<Vector3> verts = new List<Vector3>();
         readonly List<int> indices = new List<int>();
         readonly List<Color> colors = new List<Color>();
@@ -25,7 +30,7 @@ namespace BDNukes
 
         void OnDestroy()
         {
-            foreach (var m in tiles.Values) Destroy(m);
+            foreach (var t in tiles.Values) Destroy(t.mesh);
             if (material != null) Destroy(material);
         }
 
@@ -57,11 +62,15 @@ namespace BDNukes
                 else if (Visible(q) && Distance(q) < 18000f*18000) nearby.Add(q);
             }
             nearby.Sort((a,b) => Distance(a).CompareTo(Distance(b)));
+            // Tiles that fall just outside the limit stay until they are well outside it, so the edge of the blanket does not
+            // flicker as the ranking changes while the camera moves.
+            keep.Clear();
+            for (int i = 0; i < nearby.Count && i < (Legacy ? MaxTiles : MaxTiles + MaxTiles / 2); i++) keep.Add(nearby[i]);
             if (nearby.Count > MaxTiles) nearby.RemoveRange(MaxTiles, nearby.Count-MaxTiles);
             stale.Clear();
             foreach (var item in tiles)
-                if (terrain != NukeCraters.lastRebuild || !nearby.Contains(item.Key)) stale.Add(item.Key);
-            foreach (var q in stale) { Destroy(tiles[q]); tiles.Remove(q); }
+                if (item.Key == null || (Legacy && terrain != NukeCraters.lastRebuild) || !keep.Contains(item.Key)) stale.Add(item.Key);
+            foreach (var q in stale) { if (tiles.TryGetValue(q, out var t)) { Destroy(t.mesh); StatDropped++; } tiles.Remove(q); }
             terrain = NukeCraters.lastRebuild;
         }
 
@@ -111,8 +120,14 @@ namespace BDNukes
             int budget = 4;
             foreach (var q in nearby)
             {
-                if (!Visible(q) || tiles.ContainsKey(q)) continue;
-                tiles.Add(q, Blanket(q));
+                if (!Visible(q)) continue;
+                if (tiles.TryGetValue(q, out var have))
+                {
+                    // a changed terrain rebuilds the tile in place: the old blanket keeps showing until the new one is ready
+                    if (Legacy || have.stamp == terrain) continue;
+                    Destroy(have.mesh); have.mesh = Blanket(q); have.stamp = terrain; StatBuilt++;
+                }
+                else { tiles.Add(q, new Tile { mesh = Blanket(q), stamp = terrain }); StatBuilt++; }
                 if (--budget == 0) break;
             }
             material.SetColor("_TintColor", new Color(light*.67f,light*.67f,light*.67f,.7f*snow));
@@ -120,12 +135,24 @@ namespace BDNukes
 
         void LateUpdate()
         {
+            StatDrawn = 0;
             if (!active) return;
             foreach (var item in tiles)
             {
                 var q = item.Key;
-                if (Visible(q)) Graphics.DrawMesh(item.Value, q.gameObject.transform.localToWorldMatrix,
-                    material, 15, null, 0, null, false, false);
+                if (!Visible(q)) continue;
+                var m = q.gameObject.transform.localToWorldMatrix;
+                if (!Legacy && body != null)
+                {
+                    // Depth precision falls with the square of the distance, so a fixed 5 cm blanket z-fights with the ground
+                    // (a flashing pattern) from a few hundred metres. Lift each tile in proportion to that.
+                    Vector3 centre = q.gameObject.transform.TransformPoint(q.mesh.bounds.center);
+                    float d2 = (centre - eye).sqrMagnitude;
+                    float extra = Mathf.Clamp(d2 * 5e-8f - .04f, 0f, 2.5f);
+                    if (extra > 0f) m = Matrix4x4.Translate(((Vector3d)centre - body.position).normalized * extra) * m;
+                }
+                Graphics.DrawMesh(item.Value.mesh, m, material, 15, null, 0, null, false, false);
+                StatDrawn++;
             }
         }
     }

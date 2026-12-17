@@ -13,6 +13,7 @@ namespace BDNukes
         internal float Life => life;
         internal float RiseTime => riseTime;
         internal float FireballRadius => R;
+        internal bool OverWater => waterFx;
 
         /// <summary>The burst point now (safe across floating-origin shifts: worked out from lat/lon/alt).</summary>
         internal Vector3 BurstWorld => body.GetWorldSurfacePosition(lat, lon, alt);
@@ -87,7 +88,7 @@ namespace BDNukes
         Transform savedTarget;
         Vessel savedVessel;
         Part savedPart;
-        float savedDist, savedPitch, savedHdg, savedMaxDist;
+        float savedDist, savedPitch, savedHdg, savedMaxDist, slowStart;
 
         public static bool Active => instance != null && instance.active;
 
@@ -107,19 +108,27 @@ namespace BDNukes
         {
             instance = this;
             GameEvents.onVesselChange.Add(OnVesselChange);
+            GameEvents.onVesselWillDestroy.Add(OnVesselWillDestroy);
             GameEvents.onGameSceneLoadRequested.Add(OnSceneLoad);
         }
 
         void OnDestroy()
         {
             GameEvents.onVesselChange.Remove(OnVesselChange);
+            GameEvents.onVesselWillDestroy.Remove(OnVesselWillDestroy);
             GameEvents.onGameSceneLoadRequested.Remove(OnSceneLoad);
             End(true);
             if (instance == this) instance = null;
         }
 
+        // A vessel that is being destroyed (the aircraft the blast just killed) must never be handed the camera: the game drops it on the
+        // next frames and the view was left hanging on a transform that vanished (it flew off into space).
+        readonly System.Collections.Generic.HashSet<Vessel> dying = new System.Collections.Generic.HashSet<Vessel>();
+        bool Alive(Vessel v) => v != null && !dying.Contains(v);
+        void OnVesselWillDestroy(Vessel v) { if (v != null) dying.Add(v); }
+
         void OnVesselChange(Vessel v) { End(false); }   // the game targets the new vessel itself
-        void OnSceneLoad(GameScenes s) { End(true); }
+        void OnSceneLoad(GameScenes s) { End(true); dying.Clear(); }
 
         static bool CameraIsFlight()
         {
@@ -135,6 +144,7 @@ namespace BDNukes
             var fc = FlightCamera.fetch;
             var v = FlightGlobals.ActiveVessel;
             if (fc == null || v == null || !CameraIsFlight() || c.Body != v.mainBody) return;
+            if (!s.cinematicCameraCrewed && (v.isEVA || v.GetCrewCount() > 0)) return;      // a manned vehicle keeps its own camera (#7)
             float size = c.CameraFrameSize;
             float range = Mathf.Max(s.cinematicCameraRange, 25f * size);
             if ((c.BurstWorld - v.CoM).magnitude > range) return;
@@ -155,6 +165,7 @@ namespace BDNukes
             savedMaxDist = fc.maxDistance;
 
             target = c;
+            slowStart = Time.unscaledTime;
             pivot = new GameObject("BDNukes_CinematicCameraPivot");
             pivot.transform.position = c.CameraFocus();
             // a safe distance that frames the whole risen cloud; never inside a few fireball radii
@@ -167,6 +178,7 @@ namespace BDNukes
             startDist = easeFrom = Mathf.Max(fc.Distance, fc.minDistance);
             easeT = 0f;
             active = true;
+            Debug.Log("[BDNukes]: Cinematic camera on: cloud size " + size.ToString("F0") + " m, from " + startDist.ToString("F0") + " m out to " + desiredDist.ToString("F0") + " m (max " + fc.maxDistance.ToString("F0") + "), vessel " + (FlightGlobals.ActiveVessel != null ? FlightGlobals.ActiveVessel.vesselName : "none"));
             graceUntil = Time.unscaledTime + 0.4f;
             // follow the rise and a while after; never longer than the cloud
             endTime = Time.unscaledTime + Mathf.Max(0f, -c.Age) + Mathf.Min(c.Life, c.RiseTime * 1.3f + 45f);
@@ -178,6 +190,8 @@ namespace BDNukes
         {
             if (!active) return;
             active = false;
+            Debug.Log("[BDNukes]: Cinematic camera off (restore target " + restoreTarget + "), active vessel " + (FlightGlobals.ActiveVessel != null ? FlightGlobals.ActiveVessel.vesselName : "none") + ", distance " + (FlightCamera.fetch != null ? FlightCamera.fetch.Distance.ToString("F0") : "?") + " m, saved " + savedDist.ToString("F0") + " m");
+            NukeFXManager.CinematicRate = 1f;
             var fc = FlightCamera.fetch;
             if (fc != null)
             {
@@ -186,11 +200,12 @@ namespace BDNukes
                     fc.maxDistance = savedMaxDist;
                     if (restoreTarget)
                     {
-                        var av = FlightGlobals.ActiveVessel;
+                        var av = Alive(FlightGlobals.ActiveVessel) ? FlightGlobals.ActiveVessel : null;
                         if (savedTargetMode == FlightCamera.TargetMode.Part && savedPart != null && savedPart.vessel == av) fc.SetTargetPart(savedPart);
                         else if (savedTargetMode == FlightCamera.TargetMode.Vessel && savedVessel != null && savedVessel == av) fc.SetTargetVessel(savedVessel);
                         else if (savedTargetMode == FlightCamera.TargetMode.Transform && savedTarget != null) fc.SetTargetTransform(savedTarget);
                         else if (av != null) fc.SetTargetVessel(av);
+                        else keepPivot = true;   // no active vessel right now (the one we were filming died): keep the pivot alive
                         fc.SetDistance(Mathf.Clamp(savedDist, fc.minDistance, fc.maxDistance));
                         fc.camPitch = savedPitch;
                         fc.camHdg = savedHdg;
@@ -198,8 +213,15 @@ namespace BDNukes
                     else if (fc.Target == (pivot != null ? pivot.transform : null))
                     {
                         // nothing retargeted it: don't leave the camera on a transform that's about to go
-                        var av = FlightGlobals.ActiveVessel;
+                        var av = Alive(FlightGlobals.ActiveVessel) ? FlightGlobals.ActiveVessel : null;
                         if (av != null) fc.SetTargetVessel(av);
+                        else keepPivot = true;   // the active vessel is gone (it died in the blast): hold the view until the game picks one
+                    }
+                    if (!restoreTarget)
+                    {
+                        // the framing distance of a big cloud is tens of km: never leave it on whatever vessel comes next
+                        fc.SetDistance(Mathf.Clamp(savedDist, fc.minDistance, fc.maxDistance));
+                        fc.camPitch = savedPitch;
                     }
                     // the orbit runs in free mode: hand back the player's camera mode either way (also when the
                     // vessel it was following has died and the camera fell back to the active one)
@@ -208,8 +230,50 @@ namespace BDNukes
                 catch (System.Exception e) { Debug.LogWarning("[BDNukes]: Cinematic camera couldn't restore the camera: " + e.Message); }
             }
             target = null;
+            if (keepPivot && pivot != null && fc != null && fc.Target == pivot.transform)
+            {
+                // the camera still hangs on this transform and there is no vessel to hand it to yet: destroying it would
+                // leave the view on nothing (it flew off into the distance). Held until a vessel exists.
+                orphanPivot = pivot;
+                orphanBody = target != null ? target.Body : FlightGlobals.currentMainBody;
+                if (orphanBody != null) { orphanLat = orphanBody.GetLatitude(pivot.transform.position); orphanLon = orphanBody.GetLongitude(pivot.transform.position); orphanAlt = orphanBody.GetAltitude(pivot.transform.position); }
+                pivot = null;
+                keepPivot = false;
+                return;
+            }
+            keepPivot = false;
             if (pivot != null) Destroy(pivot);
             pivot = null;
+        }
+
+        GameObject orphanPivot;
+        CelestialBody orphanBody;
+        double orphanLat, orphanLon, orphanAlt;
+        bool keepPivot;
+
+        /// <summary>Gives a held pivot's camera to the active vessel as soon as there is one.</summary>
+        void ReleaseOrphan()
+        {
+            if (orphanPivot == null) return;
+            var fc = FlightCamera.fetch;
+            var av = FlightGlobals.ActiveVessel;
+            if (fc == null) { Destroy(orphanPivot); orphanPivot = null; return; }
+            if (fc.Target != orphanPivot.transform) { Destroy(orphanPivot); orphanPivot = null; return; }   // someone else already took it
+            // keep the held view where it was on the planet: the floating origin moves when the game picks a new vessel, and a plain
+            // world position would then point somewhere far away
+            if (orphanBody != null) orphanPivot.transform.position = (Vector3)orphanBody.GetWorldSurfacePosition(orphanLat, orphanLon, orphanAlt);
+            if (!Alive(av)) return;
+            try
+            {
+                fc.SetTargetVessel(av);
+                fc.maxDistance = savedMaxDist > 0f ? savedMaxDist : fc.maxDistance;
+                fc.SetDistance(Mathf.Clamp(savedDist, fc.minDistance, fc.maxDistance));
+                fc.camPitch = savedPitch;
+                fc.setModeImmediate(savedMode);
+            }
+            catch (System.Exception e) { Debug.LogWarning("[BDNukes]: Cinematic camera couldn't hand the view to the new vessel: " + e.Message); }
+            Destroy(orphanPivot);
+            orphanPivot = null;
         }
 
         bool PlayerTookControl()
@@ -237,10 +301,11 @@ namespace BDNukes
                 }
                 return;
             }
+            ReleaseOrphan();
             if (!active) return;
 
             var fc = FlightCamera.fetch;
-            if (target == null || target.Body == null || fc == null || pivot == null || FlightGlobals.ActiveVessel == null
+            if (target == null || target.Body == null || fc == null || pivot == null || !Alive(FlightGlobals.ActiveVessel)
                 || !CameraIsFlight() || Time.unscaledTime > endTime || !s.cinematicCamera)
             {
                 End(true);
@@ -259,6 +324,11 @@ namespace BDNukes
             }
 
             pivot.transform.position = target.CameraFocus();
+            {
+                var sm = NukeSettings.Current;
+                float su = Mathf.Clamp01((Time.unscaledTime - slowStart) / sm.cinematicSlowMoTime);
+                NukeFXManager.CinematicRate = sm.cinematicSlowMo ? Mathf.Lerp(sm.cinematicSlowMoRate, 1f, su * su * (3f - 2f * su)) : 1f;
+            }
             // ease the distance out to the framing distance over a couple of seconds
             // (smoothstep in log distance: it starts and ends gently however far there is to go, so the view never lurches)
             easeT += Time.unscaledDeltaTime;
@@ -267,7 +337,9 @@ namespace BDNukes
             fc.SetDistance(startDist);
             fc.camHdg += Time.unscaledDeltaTime * 2f * Mathf.PI / Mathf.Max(20f, s.cinematicCameraOrbitPeriod);
             // ease to a low, slightly raised view of the cloud
-            fc.camPitch = Mathf.Lerp(fc.camPitch, Mathf.Clamp(0.12f, fc.minPitch, fc.maxPitch), 1f - Mathf.Exp(-Time.unscaledDeltaTime));
+            // a low start, drifting up as the cloud climbs; over the sea a higher view so the surface and the wave front show
+            float pitchGoal = (target.OverWater ? 0.3f : 0.12f) + 0.1f * Mathf.Clamp01(Mathf.Max(0f, target.Age) / 90f);
+            fc.camPitch = Mathf.Lerp(fc.camPitch, Mathf.Clamp(pitchGoal, fc.minPitch, fc.maxPitch), 1f - Mathf.Exp(-Time.unscaledDeltaTime));
         }
     }
 }

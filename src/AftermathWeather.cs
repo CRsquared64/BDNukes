@@ -175,7 +175,7 @@ namespace BDNukes
                 float az = rocks.r2[i]*6.283f;
                 pos += (b*Mathf.Cos(az)+normal*Mathf.Sin(az)) * (plume*(600+6100*rocks.r0[i]));
                 if (pos.sqrMagnitude > 60000f*60000) continue;
-                float scale = 9 + 92 * Mathf.Pow(rocks.r1[i], 3);
+                float scale = 30 + 320 * Mathf.Pow(rocks.r1[i], 3);   // big enough to read as a ring from tens of km
                 rocks.Set(n++, pos, scale*dispersal, Color.gray, (float)(age*(4+rocks.r0[i]*24)%360)+az*57);
             }
             rocks.End(n);

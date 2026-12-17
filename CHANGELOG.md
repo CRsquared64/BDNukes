@@ -1,6 +1,71 @@
 # Changelog
 
-## 2.0.1 - Unreleased
+## 2.1.0 - O.D.I.N. ("Oh dear, it's nuclear!")
+
+Includes everything in 2.0.1 below.
+
+### Added
+- **Restore ALL planets and moons** button (World damage, with a confirm step): heals every damaged world and brings back every shattered moon.
+- New sounds: a deep bass thud for the nuclear railgun shot (replaces the stock launch sound), a rupture boom and layered crackle when a moon is shattered.
+- **Settings presets.** Pick Cinematic, Performance or Realistic, then fine-tune optional sections with impact labels and individual resets.
+- **O.D.I.N. orbital defence.** A new *O.D.I.N. Defence Controller* part turns a craft with nuclear railguns into an orbital defence station. Armed, it watches for asteroids on a course for a world, slews a ready railgun onto the nearest one with a clear line and fires. Part menu: armed / standing down, threats only or every asteroid, range, and the charge per shot. A station that is far from the player keeps watch in the background and writes its recharge into the save.
+- **Asteroid panel** in the strike planner (railgun selected, *Asteroids* tab): every asteroid in line of sight with distance, size class and mass, threats in red with the world they will hit and when, blocked ones greyed out. *Map* focuses an asteroid in map view; picking one also sets it as the vessel target so it is marked on the map. *Watch the shot in map view* follows a far shot: the beam is paced to cross in about six seconds however far away, drawn as a bolt across scaled space, and the rock breaks up in a flash with a spray of fragments, then the camera hands back.
+- **Worlds heal.** The damage recorded on a world now halves every 20 Kerbin days (setting), so only enormous blasts, or a great many in a short time, push a world through the stages; a long war of small ones does not. Shattered moons stay shattered.
+- **Detonation alert themes (#22).** Classic, DEFCON (level from the yield), Geiger (radiation meter and live crackle) and Minimal; five alert sounds (warning, launch, missile lock, radar ping, Geiger crackle); a cog on the alert itself to switch theme and sound, test, mute or "don't show again"; all of it in the BDNukes settings too. The alert on/off and sound toggles were never being saved, and now are.
+- The strike planner's surface target list now shows which targets the selected weapon can see or reach: green when clear, grey with the reason (blocked, far side, too close, out of range) when not, plus a count. Checked every second and a half.
+- **World damage.** Blasts now add up on a world, kept in the save. Past shares of a mass-scaled yield (Mun 200 Gt, Minmus ~10 Gt; the settings window shows each world's own figure and a scale slider) a world is scarred (char and ejecta blankets visible from space), fractured (glowing magma cracks run out of every ground zero and the ground inside each zone is quarried into blocks with shafts and rubble), molten (a world-wide magma network, the atmosphere stripped as the damage grows) and, for moons, shattered.
+- **Moon breakup and rings.** A shattered moon glows, goes up in a fireball, tears into 44 great chunks that each fracture into about 150 rocks; the rocks then fly on real Keplerian orbits round the planet and, over a few weeks of game time, collisions settle them into a thin banded ring with gaps, lit by the Sun and cut by the planet's shadow, with a soft dust disc between the rocks. Planets never shatter. *Reset this world* in the settings window puts a shattered moon back.
+- **Gigaton aftermath**: ground shock that rings round the planet, pressure-wave echoes with rumble and crack, and ejecta rain (glowing streaks in air, slow rock arcs on airless worlds).
+- **Nuclear Railgun** yields go up to 1 Tt (3 Gt, 10 Gt, 100 Gt and 1 Tt added).
+- **EMP Backup Circuit** part.
+- **Test scenarios** in the flight settings window. Try air, land and water bursts, fire a fitted railgun, add world damage, shatter a moon or spawn an asteroid. Slow, freeze or step the effects for screenshots.
+
+- **O.D.I.N. defence game (#34).** The controller can *ask first*: it stops time warp, opens an authorisation prompt (Fire / Hold) and, unanswered, fires on its own in the last minutes before impact (*Fire if unanswered*). Each station has a shot magazine (six shots, one more per game hour), kept in the background for stations out of range. *Defence drill* (part menu: small, medium or large rock) puts an asteroid on a 20-minute collision course with the world you orbit: stop it for funds and reputation (career), miss it and it hits the world and counts into the world-damage ledger.
+- **O.D.I.N. Trainer** craft (stock parts plus BDNukes), a tutorial section in the README, and `Ships/VAB` in the package (#35).
+- **World consequences (#33).** Mission Control reports when a world passes into a worse stage (or recovers one), a damaged world hazes its low sky with ash (setting), and in career a worse stage can cost reputation (setting, off by default).
+- **Audio (#32):** railgun and aftermath volume sliders, and a megaton-class shock now rolls back as one or two softer echoes.
+- **Frame budget log (#29):** blasts of 1 Mt and up, and world-damage events, log average / 95th percentile / worst frame time for the next minute (`[BDNukes]: Frame budget ...`).
+- `tests/InGame/tools/flatcheck.py` screens screenshots for hard-edged slabs, long straight edges, solid black blobs and washed-out pink (#26).
+
+### Changed
+- **Gigaton bursts (#25).** The flash clears within 1.6 seconds, leaving the shock front and rising cloud visible before fires, ash and ejecta build up.
+- **Blast effects (#13–15).** A brighter flash fades into warm bloom as dust races across the ground. The fireball lights the terrain orange, then dims as the cap shadow moves across it. Dust and debris lift near the camera with the delayed crack.
+- **Water blasts (#11, #17).** Large bursts raise a breaking wave with a foaming crest visible from above. Bursts up to 23 kt produce no tsunami.
+- **World health** in settings, map view, the tracking station and alongside alerts now shows the damage stage, surface yield to the next stage, healing time and planet or moon limit.
+- **Flash brightness follows the inverse square of distance**, for the screen flash and for bursts seen from afar (thermal fluence against sunlight): blinding up close, a faint point far off.
+- The cinematic camera leaves crewed vessels and EVA kerbals alone unless "also when the vessel has crew aboard" is ticked (#7).
+- New setting *Pace far railgun shots*: a shot over 100 km takes about 6 s to cross so it can be watched; the beam is drawn along its whole length from orbit.
+
+### Fixed
+- Nuclear-winter snow no longer flashes: the blanket keeps showing while terrain rebuilds, edge tiles no longer pop, and each tile is lifted in proportion to its distance so it stops fighting the ground.
+- The cinematic camera no longer flies off when the blast destroys the vessel you are flying: it never hands the view to a vessel being destroyed and holds the view on the planet until a live vessel exists.
+- **Gigaton ground blasts (#25, #26).** The classic fireball forms a rounded dome before the stem rises, with softer shading under the cap. Magma cracks fade at the horizon and leave a warm glow over the blast site.
+- **Extreme classic clouds (#26).** Limited the size of mushroom clouds and water columns to keep their volume inside camera range. Flat cloud shadows fade out at gigaton scale to avoid dark bands across the horizon.
+- Space effects (railgun beam seen from the map, burst sprites, debris) are drawn from the view camera's pre-cull, so they no longer lag or slide while the camera moves (#27).
+- Settings now save all overrides, including radiation, fallout and blast physics, without rounding small values away.
+- The railgun beam drew as a huge flat wedge across the screen (its halo was 150 m wide at the muzzle). It is now thin at the muzzle and widens with distance.
+- Crack and lava textures are painted on a worker thread (they froze the game for 1-2 s per damage event), and the quarried ground uses small steps so it no longer pops when the terrain swaps detail levels.
+- Cracks, lava ribbons and the debris ring are drawn in each camera's pre-cull from its final pose, so they stay locked to the ground and planet while the camera moves (they lagged a frame and jumped).
+- Huge distant blasts no longer white the whole sky out with a hard-edged slab or a solid black cloud: sprites are capped to the sky they can fill and tinted by the fire's glow.
+- Planets could be shattered by an early build (the Sun's parent body is itself, not null, so every planet counted as a moon). Only moons shatter now; a planet marked shattered in a save heals on load.
+
+## 2.0.1 - 2026-12-16
+
+### Added
+- **Tsunami**: a water burst now sends a steep-fronted bore that rides the leading edge of the wave train and stays tall at range, with a white breaking crest and a long dark back. The wave train is about 2x faster, ~45% taller and steeper, and its energy band is wider so tall waves lead well ahead of the plume. Water raised more than a few metres is drawn as solid, lit water instead of a barely visible shading overlay, so it actually stands up against the sky.
+- Underwater bursts now send the shock ring up to the surface (a pale roughened ring racing out), as air bursts already did.
+- **Flash**: looking straight at a blast whites the screen out (the flash is boosted and the screen-flash cap lifts to 100% while you stare, with a longer glare). Big airbursts temporarily turn the upper sky red (scales in from ~300 kt, full at tens of Mt, fades over about a minute).
+- Optional slow motion at the flash (effects only; setting in the window, on by default), a warm bloom that outlasts the flash, and a dust veil when the shock wave reaches the camera over bare ground.
+- Volumetric water bursts: the spray column, cauliflower head and base surge are volumetric (no more round sprite spheres).
+- Mun and airless-body debris rings use larger shards so they stay visible.
+- `tests/InGame`: a repeatable in-game blast matrix (five key weapons by default, land/air/water, four camera angles plus a sea-level wave camera, screenshots at the blast and +5/30/60/90 s, your own quality settings), documented in its README.
+
+### Fixed
+- The white-out flash is immediate and short: it runs on its own real-time clock (full within a few frames, a short hold, gone in about two seconds) instead of the slowed effects clock, which had delayed its peak and held the screen white for ten seconds or more. The red sky and warm haze are shorter (gone in ~18 s) and no longer tint the whole view, UI included, from orbit above the atmosphere.
+- The cinematic camera no longer flies off when your own vessel is destroyed by the blast (a bomb or aircraft in the fireball): it holds the view until the game picks a new vessel, then hands it over at the normal distance instead of the cloud-framing distance (tens of km).
+- A nuclear round (the M29 Davy Crockett) fired at long range no longer vanishes without a blast: when BDArmory removes a nuclear bullet in flight (its time to live ran out), the fall is flown out to the terrain and the burst goes off where it lands, at the time it would have arrived.
+- The volumetric cloud's dust skirt and stem no longer show through terrain: the cloud now stops at a curvature-corrected height field of the real ground round the burst. This matters most with Parallax and other terrain that writes no depth.
+- Small-yield clouds no longer read as a white ball on a rust stick: a dusty, grey-tan head and a slimmer stem.
 
 ### Changed
 - **Volumetric Explosions**: BDNukes now draws the nukes and Volumetric Explosions draws everything else. Previously `auto` handed nukes to Volumetric Explosions. BDNukes switches off Volumetric Explosions' nuke switch while it owns the nukes; `volumetricExplosionsCompat = volumetric` still hands them back.

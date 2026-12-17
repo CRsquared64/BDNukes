@@ -38,6 +38,11 @@ namespace BDNukes
 
         // the planet, which hides the cloud from orbit (scaled-space views leave no depth buffer)
         public Vector3 planetCenter; public float planetRadius;
+        // the ground round the burst as a tilted plane (local frame): xyz unit normal, w offset (above the plane: dot(n,p)+w > 0). Rays
+        // stop where they go below it, so dust follows a slope instead of showing through terrain that leaves no depth (Parallax).
+        public Vector4 groundPlane;
+        // terrain height field round the burst: R float texture of local-y heights over a square (xz centre, half-extent) that rays stop at
+        public Texture groundTex; public Vector4 groundInfo;
         // the EVE cloud deck: x base, y top (radius from the planet centre, m), z opacity (0 = none), w cleared hole radius (m)
         public Vector4 deck;
 
@@ -49,6 +54,7 @@ namespace BDNukes
         // condensation
         public float wilsonR, wilsonThick, wilsonDensity; public bool wilsonHemisphere;
         public float pileusOffset, pileusThick, pileusDensity;   // ice-cap veil over the rising cap
+        public float capDusty;      // 0..1: a small burst's head is dust, not ice: it takes less light so it doesn't read as white cotton
         public float velumRadius, velumThick, velumDensity, velumHeight;   // the vast condensation veil (humid air)
         public float precursorR, precursorH, precursorDensity, precursorWidth;   // thermal precursor dust ring
         public float machR, machH, machDensity, machWidth;   // Mach stem dust ring (air bursts), centred under the burst
@@ -244,13 +250,15 @@ namespace BDNukes
             mat.SetVector("_Age", new Vector4(v.dissipation, 0f, 0f, 0f));
             mat.SetVector("_Ember", new Vector4(v.ember, v.emberTemp, v.emberWidth, 0f));
             mat.SetVector("_Planet", new Vector4(v.planetCenter.x, v.planetCenter.y, v.planetCenter.z, v.planetRadius));
+            mat.SetVector("_GroundInfo", v.groundTex != null ? v.groundInfo : Vector4.zero);
+            if (v.groundTex != null) mat.SetTexture("_GroundTex", v.groundTex);
             mat.SetVector("_Deck", v.deck);
             bool sim = v.simMix > 0.001f && v.simA != null && v.simB != null;
             if (sim) { mat.SetTexture("_SimA", v.simA); mat.SetTexture("_SimB", v.simB); }
             mat.SetVector("_Sim", new Vector4(v.simBlend, sim ? v.simMix : 0f, v.simFire, v.simDensity));
             mat.SetVector("_SimOrigin", v.simOrigin);
             mat.SetVector("_SimSize", v.simSize);
-            mat.SetVector("_Pileus", new Vector4(v.pileusOffset, v.pileusThick, v.pileusDensity, 0f));
+            mat.SetVector("_Pileus", new Vector4(v.pileusOffset, v.pileusThick, v.pileusDensity, v.capDusty));
             mat.SetVector("_Velum", new Vector4(v.velumRadius, v.velumThick, v.velumDensity, v.velumHeight));
             mat.SetVector("_GroundFire", new Vector4(v.groundFire, v.groundFireR, v.groundFireH, v.groundFireTemp));
             mat.SetVector("_Precursor", new Vector4(v.precursorR, v.precursorH, v.precursorDensity, v.precursorWidth));

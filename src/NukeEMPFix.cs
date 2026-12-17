@@ -56,6 +56,14 @@ namespace BDNukes
                 float dist = Vector3.Distance(origin, vessel.CoM);
                 if (dist > radius) continue;
 
+                // an armed EMP backup circuit anywhere on the vessel: the pulse does nothing to it
+                if (ModuleNukeEMPBackup.Protects(vessel))
+                {
+                    ModuleNukeEMPBackup.Absorb(vessel);
+                    if (BDArmorySettings.DEBUG_DAMAGE) Debug.Log($"[BDNukes]: EMP from {fx.ReportingName} absorbed by the backup circuit on {vessel.vesselName}");
+                    continue;
+                }
+
                 float damage = radius / Mathf.Max(dist, 1f) * 100f * BDArmorySettings.DMG_MULTIPLIER;
 
                 // least-shielded path from the burst to any command module

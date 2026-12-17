@@ -107,7 +107,7 @@ namespace BDNukes
                 AlertStarted = Time.unscaledTime;
                 // every radiation overlay shows on the map from now on
                 s.showRadiationOverlays = s.showRadiationBelts = s.showRadiationWaves = true;
-                if (s.blastAlertSound) PendingAlarms = 3;
+                if (s.blastAlertSound) PendingAlarms = s.alertSound == 4 ? 16 : 3;
             }
             catch (Exception e)
             {
@@ -178,7 +178,11 @@ namespace BDNukes
         bool placed;
         AudioSource audio;
         AudioClip alarm;
-        float nextAlarm;
+        float nextAlarm, nextClick;
+        int styledTheme = -1;
+        bool showCfg;
+        Texture2D bgTex;
+        GUIStyle winStyle, big;
         Material lineMat;
         Texture2D ring, dot;
         GUIStyle title, body, small;
@@ -196,7 +200,17 @@ namespace BDNukes
             audio = go.AddComponent<AudioSource>();
             audio.playOnAwake = false;
             audio.spatialBlend = 0f;
-            if (GameDatabase.Instance != null) alarm = GameDatabase.Instance.GetAudioClip("BDArmory/Sounds/warning");
+        }
+
+        static readonly string[] SoundPaths = { "BDArmory/Sounds/warning", "BDArmory/Sounds/mLaunchWarning", "BDArmory/Sounds/rwrMissileLock", "BDArmory/Sounds/rwrPing" };
+
+        AudioClip AlarmClip()
+        {
+            int i = NukeSettings.Current.alertSound;
+            if (i >= 4) return NukeAssets.Geiger;
+            if (GameDatabase.Instance == null) return null;
+            return GameDatabase.Instance.GetAudioClip(SoundPaths[Mathf.Clamp(i, 0, SoundPaths.Length - 1)])
+                   ?? GameDatabase.Instance.GetAudioClip(SoundPaths[0]);
         }
 
         void OnDestroy()
@@ -209,26 +223,63 @@ namespace BDNukes
 
         void Update()
         {
-            if (NukeAlert.PendingAlarms > 0 && Time.unscaledTime >= nextAlarm && alarm != null && audio != null)
+            if (NukeAlert.PendingAlarms > 0 && Time.unscaledTime >= nextAlarm && audio != null)
             {
+                alarm = AlarmClip();
+                if (alarm == null) { NukeAlert.PendingAlarms = 0; return; }
                 NukeAlert.PendingAlarms--;
-                nextAlarm = Time.unscaledTime + Mathf.Max(0.6f, alarm.length + 0.15f);
-                audio.PlayOneShot(alarm, 0.8f * NukeSettings.Current.volume * GameSettings.UI_VOLUME);
+                bool crackle = NukeSettings.Current.alertSound >= 4;
+                nextAlarm = Time.unscaledTime + (crackle ? UnityEngine.Random.Range(0.04f, 0.16f) : Mathf.Max(0.6f, alarm.length + 0.15f));
+                audio.PlayOneShot(alarm, (crackle ? 1f : 0.8f) * NukeSettings.Current.volume * GameSettings.UI_VOLUME);
             }
-            else if (alarm == null) NukeAlert.PendingAlarms = 0;
+            // the Geiger theme keeps crackling while its window is up, faster for a bigger burst
+            else if (NukeSettings.Current.alertTheme == 2 && NukeAlert.Current != null && NukeSettings.Current.blastAlert && NukeSettings.Current.blastAlertSound
+                     && NukeAssets.Geiger != null && audio != null && Time.unscaledTime >= nextClick)
+            {
+                float rate = Mathf.Clamp(2f + 2.2f * Mathf.Log10(1f + NukeAlert.Current.W), 2f, 30f);
+                nextClick = Time.unscaledTime + UnityEngine.Random.Range(0.3f, 1.7f) / rate;
+                audio.PlayOneShot(NukeAssets.Geiger, 0.5f * NukeSettings.Current.volume * GameSettings.UI_VOLUME);
+            }
         }
 
         // ---------------- alert window ----------------
 
+        static Texture2D Solid(Color c)
+        {
+            var t = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
+            t.SetPixel(0, 0, c); t.Apply(false);
+            return t;
+        }
+
+        /// <summary>DEFCON level for a yield: 5 is a small test, 1 is a world-ending device.</summary>
+        static int Defcon(float kt) => kt >= 1e6f ? 1 : kt >= 1e3f ? 2 : kt >= 100f ? 3 : kt >= 10f ? 4 : 5;
+
         void Styles()
         {
-            if (title != null) return;
-            title = new GUIStyle(HighLogic.Skin.label) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
-            title.normal.textColor = new Color(1f, 0.35f, 0.25f);
+            int th = Mathf.Clamp(NukeSettings.Current.alertTheme, 0, 3);
+            if (title != null && styledTheme == th) return;
+            styledTheme = th;
+            if (bgTex != null) Destroy(bgTex);
+            bgTex = null; winStyle = null;
+            Color tc = new Color(1f, 0.35f, 0.25f), bc = new Color(1f, 0.92f, 0.8f), sc = new Color(0.85f, 0.95f, 0.85f);
+            int ts = 16;
+            if (th == 1) { bgTex = Solid(new Color(0.02f, 0.05f, 0.03f, 0.95f)); tc = new Color(0.35f, 1f, 0.45f); bc = new Color(0.7f, 1f, 0.75f); sc = new Color(0.45f, 0.85f, 0.5f); ts = 18; }
+            else if (th == 2) { bgTex = Solid(new Color(0.09f, 0.07f, 0.0f, 0.95f)); tc = new Color(1f, 0.85f, 0.1f); bc = new Color(1f, 0.93f, 0.6f); sc = new Color(0.95f, 0.8f, 0.4f); ts = 17; }
+            else if (th == 3) { bgTex = Solid(new Color(0.08f, 0.08f, 0.1f, 0.88f)); tc = new Color(1f, 0.5f, 0.35f); bc = new Color(0.9f, 0.9f, 0.92f); sc = new Color(0.7f, 0.75f, 0.75f); ts = 13; }
+            if (bgTex != null)
+            {
+                winStyle = new GUIStyle(HighLogic.Skin.window);
+                winStyle.normal.background = winStyle.onNormal.background = bgTex;
+                winStyle.border = new RectOffset(2, 2, 2, 2);
+                winStyle.padding = new RectOffset(10, 10, 8, 8);
+            }
+            title = new GUIStyle(HighLogic.Skin.label) { fontSize = ts, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+            title.normal.textColor = tc;
             body = new GUIStyle(HighLogic.Skin.label) { fontSize = 13, wordWrap = true };
-            body.normal.textColor = new Color(1f, 0.92f, 0.8f);
+            body.normal.textColor = bc;
             small = new GUIStyle(HighLogic.Skin.label) { fontSize = 12, wordWrap = true };
-            small.normal.textColor = new Color(0.85f, 0.95f, 0.85f);
+            small.normal.textColor = sc;
+            big = new GUIStyle(HighLogic.Skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
         }
 
         void OnGUI()
@@ -243,7 +294,8 @@ namespace BDNukes
             float since = Time.unscaledTime - NukeAlert.AlertStarted;
             var old = GUI.color;
             if (since < 6f && Mathf.Repeat(since, 0.6f) < 0.3f) GUI.color = new Color(1f, 0.45f, 0.4f);
-            window = GUILayout.Window(WindowId, window, WindowContents, "", GUILayout.Width(440));
+            if (winStyle != null) window = GUILayout.Window(WindowId, window, WindowContents, "", winStyle, GUILayout.Width(440));
+            else window = GUILayout.Window(WindowId, window, WindowContents, "", GUILayout.Width(440));
             GUI.color = old;
         }
 
@@ -252,12 +304,29 @@ namespace BDNukes
             var r = NukeAlert.Current;
             if (r == null) return;
             double now = Planetarium.GetUniversalTime();
-            GUILayout.Label("NUCLEAR DETONATION DETECTED", title);
-            GUILayout.Label(NukeAlert.Yield(r.W) + " " + NukeAlert.Where(r), body);
-            GUILayout.Label("Detonation " + KSPUtil.PrintTime(Math.Max(0d, now - r.ut), 3, false) + " ago", small);
-
+            int th = Mathf.Clamp(NukeSettings.Current.alertTheme, 0, 3);
+            string ago = KSPUtil.PrintTime(Math.Max(0d, now - r.ut), 3, false);
             if (Time.unscaledTime >= nextEta) { nextEta = Time.unscaledTime + 0.5f; Eta(r, now); }
-            for (int i = 0; i < etaLines.Count; i++) GUILayout.Label(etaLines[i], small);
+            if (th == 3)
+            {
+                GUILayout.Label("\u2622 " + NukeAlert.Yield(r.W) + " " + NukeAlert.Where(r) + " \u00b7 " + ago + " ago", title);
+            }
+            else
+            {
+                if (th == 1)
+                {
+                    int dc = Defcon(r.W);
+                    var old = big.normal.textColor;
+                    big.normal.textColor = dc <= 2 ? new Color(1f, 0.2f, 0.15f) : dc == 3 ? new Color(1f, 0.7f, 0.15f) : new Color(0.35f, 1f, 0.45f);
+                    GUILayout.Label("DEFCON " + dc, big);
+                    big.normal.textColor = old;
+                }
+                GUILayout.Label("NUCLEAR DETONATION DETECTED", title);
+                GUILayout.Label(NukeAlert.Yield(r.W) + " " + NukeAlert.Where(r), body);
+                if (th == 2) DrawMeter(r);
+                GUILayout.Label("Detonation " + ago + " ago", small);
+                for (int i = 0; i < etaLines.Count; i++) GUILayout.Label(etaLines[i], small);
+            }
 
             GUILayout.BeginHorizontal();
             if (HighLogic.LoadedSceneIsFlight && GUILayout.Button(MapView.MapIsEnabled ? "Close map" : "Show on map"))
@@ -273,8 +342,37 @@ namespace BDNukes
                 nextEta = 0f;
             }
             if (GUILayout.Button("Dismiss")) NukeAlert.Current = null;
+            if (GUILayout.Button("\u2699", GUILayout.Width(28f))) showCfg = !showCfg;
             GUILayout.EndHorizontal();
+            if (showCfg)
+            {
+                var s = NukeSettings.Current;
+                GUILayout.Label("Theme", small);
+                int nt = GUILayout.SelectionGrid(Mathf.Clamp(s.alertTheme, 0, 3), new[] { "Classic", "DEFCON", "Geiger", "Minimal" }, 4);
+                GUILayout.Label("Sound", small);
+                int ns = GUILayout.SelectionGrid(Mathf.Clamp(s.alertSound, 0, 4), new[] { "Warning", "Launch", "Lock", "Ping", "Crackle" }, 5);
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Test sound")) NukeAlert.PendingAlarms = ns == 4 ? 16 : 1;
+                if (GUILayout.Button("Mute")) { s.blastAlertSound = !s.blastAlertSound; }
+                if (GUILayout.Button("Don't show again")) { s.blastAlert = false; NukeAlert.Current = null; showCfg = false; s.Save(); }
+                GUILayout.EndHorizontal();
+                if (nt != s.alertTheme || ns != s.alertSound) { s.alertTheme = nt; s.alertSound = ns; s.Save(); }
+                GUILayout.Label("Turn the window back on in the BDNukes settings (Detonation alert).", small);
+            }
             GUI.DragWindow();
+        }
+
+        /// <summary>A radiation meter for the Geiger theme: log-scaled to the yield, with a nervous needle.</summary>
+        void DrawMeter(NukeBurstRecord r)
+        {
+            float level = Mathf.Clamp01(Mathf.Log10(1f + r.W) / 9f);
+            float shown = Mathf.Clamp01(level + (Mathf.PerlinNoise(Time.unscaledTime * 9f, 3.3f) - 0.5f) * 0.12f);
+            Rect rc = GUILayoutUtility.GetRect(10f, 16f, GUILayout.ExpandWidth(true));
+            GUI.DrawTexture(rc, Texture2D.whiteTexture, ScaleMode.StretchToFill, false, 0f, new Color(0.18f, 0.14f, 0f, 1f), 0f, 0f);
+            var fill = new Rect(rc.x, rc.y, rc.width * shown, rc.height);
+            GUI.DrawTexture(fill, Texture2D.whiteTexture, ScaleMode.StretchToFill, false, 0f, Color.Lerp(new Color(1f, 0.85f, 0.1f), new Color(1f, 0.2f, 0.1f), shown), 0f, 0f);
+            for (int i = 1; i < 10; i++)
+                GUI.DrawTexture(new Rect(rc.x + rc.width * i / 10f, rc.y + rc.height - 5f, 1f, 5f), Texture2D.whiteTexture, ScaleMode.StretchToFill, false, 0f, new Color(0f, 0f, 0f, 0.8f), 0f, 0f);
         }
 
         static void Focus(NukeBurstRecord r)

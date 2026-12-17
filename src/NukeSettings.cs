@@ -5,6 +5,7 @@ using UnityEngine;
 
 namespace BDNukes
 {
+    internal enum NukePreset { Cinematic, Performance, Realistic }
     internal enum NukeQuality { Low, Medium, High, Ultra, Custom }
 
     /// <summary>
@@ -85,6 +86,9 @@ namespace BDNukes
         public float screenTint = 1f;
         public float cameraShake = 1f;
         public float volume = 1f;
+        public float volumeRailgun = 1f;           // the railgun's charge whine and firing crack
+        public float volumeAftermath = 1f;         // ground-borne rumble and cracking from huge blasts
+        public bool blastEcho = true;              // a megaton-class shock rolls back off the horizon a few seconds later
         public float billowRotationSign = 1f;
         public bool vacuumPhysics = true;
         public float vacuumDebrisSpeed = 4000f;
@@ -151,6 +155,7 @@ namespace BDNukes
         public bool debrisTrails = true;           // surface bursts on land throw out arcing chunks trailing dark smoke
 
         // volumetric clouds
+        public int cloudStyle = 0;                 // 0 = classic volumetric cloud, 1 = v2 (physically shaped mushroom: dust in the stem, ice cap, cheaper march)
         public bool volumetricClouds = true;       // raymarched cloud and fluid fireball (needs the shader bundle, Windows)
         public int volumetricSteps = 64;
         public bool fluidSim = true;
@@ -229,6 +234,8 @@ namespace BDNukes
         // ---- detonation alert ----
         public bool blastAlert = true;             // alarm and warning window for every detonation anywhere in the system
         public bool blastAlertSound = true;
+        public int alertTheme = 0;                 // 0 classic, 1 DEFCON, 2 Geiger, 3 minimal
+        public int alertSound = 0;                 // 0 warning, 1 launch warning, 2 missile lock, 3 radar ping, 4 Geiger crackle
         public bool showRadiationOverlays = true;  // burst sites and fallout footprints in map view (belts and fronts have their own)
         public float blastMarkerDays = 1f;         // Kerbin days a burst site stays marked (x3 for atmospheric bursts)
 
@@ -260,6 +267,8 @@ namespace BDNukes
             n.TryGetValue("waveStopWarp", ref waveStopWarp);
             n.TryGetValue("blastAlert", ref blastAlert);
             n.TryGetValue("blastAlertSound", ref blastAlertSound);
+            n.TryGetValue("alertTheme", ref alertTheme);
+            n.TryGetValue("alertSound", ref alertSound);
             n.TryGetValue("showRadiationOverlays", ref showRadiationOverlays);
             n.TryGetValue("blastMarkerDays", ref blastMarkerDays);
         }
@@ -285,8 +294,12 @@ namespace BDNukes
         }
         // ---- end high-altitude effects ----
         // ---- player tools: range overlay, cinematic camera, replay ----
+        public bool cinematicCameraCrewed = false;   // also take the camera when the active vessel has crew aboard (off: a manned vehicle keeps its own camera)
         public bool cinematicCamera = true;          // the camera eases out to frame and orbit nearby detonations (Alt+F6 toggles)
         public float cinematicCameraDistance = 3.5f; // camera distance in cloud sizes (the larger of cap radius and half the cloud height)
+        public bool cinematicSlowMo = true;          // the effects clock runs slow for the first seconds of a blast the cinematic camera frames (physics and warp untouched)
+        public float cinematicSlowMoRate = 0.25f;
+        public float cinematicSlowMoTime = 4f;      // real seconds it takes to ease back to normal speed
         public float cinematicCameraOrbitPeriod = 240f; // s for one full orbit around the cloud
         public float cinematicCameraRange = 60000f;  // m: detonations further than this (or 25 cloud sizes, if more) from the active vessel are ignored
         public int rangeOverlayPoints = 128;         // points per effects-range ring
@@ -302,8 +315,12 @@ namespace BDNukes
         void ReadPlayerTools(ConfigNode n)
         {
             n.TryGetValue("cinematicCamera", ref cinematicCamera);
+            n.TryGetValue("cinematicCameraCrewed", ref cinematicCameraCrewed);
             n.TryGetValue("cinematicCameraDistance", ref cinematicCameraDistance);
             n.TryGetValue("cinematicCameraOrbitPeriod", ref cinematicCameraOrbitPeriod);
+            n.TryGetValue("cinematicSlowMo", ref cinematicSlowMo);
+            n.TryGetValue("cinematicSlowMoRate", ref cinematicSlowMoRate);
+            n.TryGetValue("cinematicSlowMoTime", ref cinematicSlowMoTime);
             n.TryGetValue("cinematicCameraRange", ref cinematicCameraRange);
             n.TryGetValue("rangeOverlayPoints", ref rangeOverlayPoints);
             n.TryGetEnum("rangeOverlayKey", ref rangeOverlayKey, KeyCode.F8);
@@ -311,6 +328,8 @@ namespace BDNukes
             n.TryGetEnum("replayKey", ref replayKey, KeyCode.F10);
             cinematicCameraDistance = Mathf.Clamp(cinematicCameraDistance, 1.5f, 10f);
             cinematicCameraOrbitPeriod = Mathf.Clamp(cinematicCameraOrbitPeriod, 20f, 3600f);
+            cinematicSlowMoRate = Mathf.Clamp(cinematicSlowMoRate, 0.05f, 1f);
+            cinematicSlowMoTime = Mathf.Clamp(cinematicSlowMoTime, 0.5f, 20f);
             cinematicCameraRange = Mathf.Clamp(cinematicCameraRange, 1000f, 1000000f);
             rangeOverlayPoints = Mathf.Clamp(rangeOverlayPoints, 16, 512);
         }
@@ -318,8 +337,12 @@ namespace BDNukes
         void SavePlayerTools(ConfigNode n)
         {
             n.AddValue("cinematicCamera", B(cinematicCamera));
+            n.AddValue("cinematicCameraCrewed", B(cinematicCameraCrewed));
             n.AddValue("cinematicCameraDistance", F(cinematicCameraDistance));
             n.AddValue("cinematicCameraOrbitPeriod", F(cinematicCameraOrbitPeriod));
+            n.AddValue("cinematicSlowMo", B(cinematicSlowMo));
+            n.AddValue("cinematicSlowMoRate", F(cinematicSlowMoRate));
+            n.AddValue("cinematicSlowMoTime", F(cinematicSlowMoTime));
             n.AddValue("cinematicCameraRange", F(cinematicCameraRange));
             n.AddValue("rangeOverlayPoints", rangeOverlayPoints.ToString(CultureInfo.InvariantCulture));
             n.AddValue("rangeOverlayKey", rangeOverlayKey.ToString());
@@ -332,6 +355,15 @@ namespace BDNukes
         public bool falloutFootprint = true;       // ground bursts leave a downwind fallout hot zone: a faint ground tint and a slow dose, kept in the save
         public float footprintDays = 20f;          // game days the footprint takes to fade away
         public float footprintDose = 1f;           // multiplies the footprint's dose rate (0 = cosmetic only)
+        public bool megaAftermath = true;          // gigaton bursts: ground shock, pressure-wave echoes, ejecta rain (NukeMegaAftermath.cs)
+        public bool worldDamage = true;            // blasts add up per world: scars, magma cracks, a stripped atmosphere, a shattered moon (NukeWorldDamage.cs)
+        public bool paceFarShots = false;          // a railgun shot over 100 km takes ~6 s to cross, so it can be watched (and filmed)
+        public float worldHealDays = 20f;          // Kerbin days for a world's recorded damage to halve (only huge or rapid-fire blasts add up)
+        public bool directorMode = false;          // railgun shots are filmed automatically: orbit the station, over the barrel, along the beam, the target as it dies (NukeDirector.cs)
+        public bool directorFull = true;           // full sequence (with the map fly-along for far shots); off = one cut over the barrel, then the target
+        public bool worldAshSky = true;            // a damaged world hazes its own low sky with ash (NukeWorldConsequences.cs)
+        public bool worldConsequences = false;     // career: wrecking a world costs reputation (the Kerbals do not forget)
+        public float worldKillScale = 1f;          // x the yield (kt) it takes to wreck each world; 0.1 = ten times easier
         public bool firestorm = true;              // big bursts over land start a firestorm within the thermal radius
         public float firestormMinYield = 10f;      // kt; smaller bursts only get the lingering fires
         public float firestormDuration = 600f;     // s the firestorm burns (yield-scaled)
@@ -407,6 +439,9 @@ namespace BDNukes
             n.TryGetValue("screenTint", ref screenTint);
             n.TryGetValue("cameraShake", ref cameraShake);
             n.TryGetValue("volume", ref volume);
+            n.TryGetValue("volumeRailgun", ref volumeRailgun);
+            n.TryGetValue("volumeAftermath", ref volumeAftermath);
+            n.TryGetValue("blastEcho", ref blastEcho);
             n.TryGetValue("billowRotationSign", ref billowRotationSign);
             n.TryGetValue("vacuumPhysics", ref vacuumPhysics);
             n.TryGetValue("vacuumDebrisSpeed", ref vacuumDebrisSpeed);
@@ -467,6 +502,7 @@ namespace BDNukes
             n.TryGetValue("lightningMinYield", ref lightningMinYield);
             n.TryGetValue("debrisTrails", ref debrisTrails);
             n.TryGetValue("volumetricClouds", ref volumetricClouds);
+            n.TryGetValue("cloudStyle", ref cloudStyle);
             n.TryGetValue("volumetricSteps", ref volumetricSteps);
             n.TryGetValue("fluidSim", ref fluidSim);
             n.TryGetValue("velum", ref velum);
@@ -517,9 +553,59 @@ namespace BDNukes
             n.TryGetValue("footprintDays", ref footprintDays);
             n.TryGetValue("footprintDose", ref footprintDose);
             n.TryGetValue("firestorm", ref firestorm);
+            n.TryGetValue("megaAftermath", ref megaAftermath);
+            n.TryGetValue("worldDamage", ref worldDamage);
+            n.TryGetValue("directorMode", ref directorMode);
+            n.TryGetValue("directorFull", ref directorFull);
+            n.TryGetValue("worldAshSky", ref worldAshSky);
+            n.TryGetValue("worldConsequences", ref worldConsequences);
+            n.TryGetValue("worldKillScale", ref worldKillScale);
+            n.TryGetValue("worldHealDays", ref worldHealDays);
+            n.TryGetValue("paceFarShots", ref paceFarShots);
             n.TryGetValue("firestormMinYield", ref firestormMinYield);
             n.TryGetValue("firestormDuration", ref firestormDuration);
             // ---- end world effects ----
+        }
+
+        // Apply once. Persist the individual choices so edits and saved Custom graphics survive a reload.
+        public void ApplyPreset(NukePreset preset)
+        {
+            bool film = preset == NukePreset.Cinematic;
+            bool fast = preset == NukePreset.Performance;
+            bool real = preset == NukePreset.Realistic;
+            enabled = true;
+            quality = fast ? NukeQuality.Low : NukeQuality.High;
+            volumetricQuality = fast ? NukeQuality.Low : NukeQuality.High;
+            volumetricClouds = true;
+            adaptivePerformance = true;
+            burstLOD = true;
+            cloudRiseTime = fast ? 35f : 90f;
+            cloudLifetime = fast ? 90f : 300f;
+            scorchLifetime = fast ? 300f : 1800f;
+            fireDuration = fast ? 60f : 240f;
+            fireballLighting = !fast;
+            screenTint = film ? 1.3f : 1f;
+            screenFlash = 1f; // distance falloff is always inverse-square
+            maxScreenFlash = 0.9f;
+            distantView = true;
+            cinematicCamera = film;
+            cinematicCameraDistance = film ? 5f : 3.5f;
+            cinematicCameraOrbitPeriod = film ? 90f : 240f;
+            cinematicSlowMo = film;
+            cinematicSlowMoRate = 0.25f;
+            cinematicSlowMoTime = 4f;
+            paceFarShots = film;
+            vacuumPhysics = true;
+            nukeImpulseScale = real ? 1f : 0.15f;
+            nukeMaxDeltaV = 120f; // keep the extreme-velocity safety cap
+            if (real)
+            {
+                worldDamage = true;
+                worldHealDays = 20f;
+            }
+            Validate();
+            ApplyQuality();
+            ApplyVolumetricQuality();
         }
 
         /// <summary>The volumetric preset's steps, resolution divisor and shadows. False for Custom.</summary>
@@ -584,6 +670,7 @@ namespace BDNukes
             hazeVisibility = Mathf.Clamp(hazeVisibility, 2000f, 500000f);
             nukeImpulseScale = Mathf.Clamp(nukeImpulseScale, 0f, 1f);
             nukeMaxDeltaV = Mathf.Clamp(nukeMaxDeltaV, 0f, 5000f);
+            cloudStyle = Mathf.Clamp(cloudStyle, 0, 1);
             volumetricSteps = Mathf.Clamp(volumetricSteps, 16, 128);
             volumetricResolution = Mathf.Clamp(volumetricResolution, 1, 3);
             cloudShadowStrength = Mathf.Clamp01(cloudShadowStrength);
@@ -597,6 +684,8 @@ namespace BDNukes
             footprintDays = Mathf.Clamp(footprintDays, 0.1f, 1000f);
             footprintDose = Mathf.Clamp(footprintDose, 0f, 10f);
             firestormMinYield = Mathf.Max(0f, firestormMinYield);
+            worldKillScale = Mathf.Clamp(worldKillScale, 0.001f, 1000f);
+            worldHealDays = Mathf.Clamp(worldHealDays, 0.5f, 3650f);
             firestormDuration = Mathf.Clamp(firestormDuration, 30f, 3600f);
             // ---- end world effects ----
         }
@@ -643,7 +732,7 @@ namespace BDNukes
             return custom;
         }
 
-        /// <summary>Writes the window-editable settings to PluginData/Settings.cfg (creating the folder).</summary>
+        /// <summary>Writes all settings to PluginData/Settings.cfg (creating the folder).</summary>
         public bool Save()
         {
             try
@@ -654,16 +743,33 @@ namespace BDNukes
                 var n = root.AddNode("BDNUKES_SETTINGS");
                 n.AddValue("enabled", B(enabled));
                 n.AddValue("replaceStockVisuals", B(replaceStockVisuals));
+                n.AddValue("volumetricExplosionsCompat", volumetricExplosionsCompat);
                 n.AddValue("sizeScale", F(sizeScale));
                 n.AddValue("cloudHeightScale", F(cloudHeightScale));
                 n.AddValue("cloudRiseTime", F(cloudRiseTime));
                 n.AddValue("cloudLifetime", F(cloudLifetime));
+                n.AddValue("glowTimeScale", F(glowTimeScale));
+                n.AddValue("speedOfSound", F(speedOfSound));
                 n.AddValue("screenFlash", F(screenFlash));
                 n.AddValue("screenTint", F(screenTint));
                 n.AddValue("cameraShake", F(cameraShake));
                 n.AddValue("volume", F(volume));
+                n.AddValue("volumeRailgun", F(volumeRailgun));
+                n.AddValue("volumeAftermath", F(volumeAftermath));
+                n.AddValue("blastEcho", B(blastEcho));
+                n.AddValue("billowRotationSign", F(billowRotationSign));
+                n.AddValue("vacuumPhysics", B(vacuumPhysics));
+                n.AddValue("vacuumDebrisSpeed", F(vacuumDebrisSpeed));
                 n.AddValue("magneticStreamers", B(magneticStreamers));
                 n.AddValue("burstLOD", B(burstLOD));
+                n.AddValue("minLODScale", F(minLODScale));
+                n.AddValue("soundMergeWindow", F(soundMergeWindow));
+                n.AddValue("planetScaleCompat", B(planetScaleCompat));
+                n.AddValue("planetScaleThreshold", F(planetScaleThreshold));
+                n.AddValue("salvoMerge", B(salvoMerge));
+                n.AddValue("salvoMergeWindow", F(salvoMergeWindow));
+                n.AddValue("salvoMergeRadius", F(salvoMergeRadius));
+                n.AddValue("maxScreenFlash", F(maxScreenFlash));
 
                 n.AddValue("quality", quality.ToString());
                 var c = custom;
@@ -681,16 +787,37 @@ namespace BDNukes
                 n.AddValue("lightShadows", B(c.lightShadows));
                 n.AddValue("lodStrength", F(c.lodStrength));
                 n.AddValue("maxParticles", c.maxParticles.ToString(CultureInfo.InvariantCulture));
+                n.AddValue("tropopauseFraction", F(tropopauseFraction));
+                n.AddValue("pancakeStrength", F(pancakeStrength));
+                n.AddValue("lowYieldThreshold", F(lowYieldThreshold));
+                n.AddValue("waterBursts", B(waterBursts));
+                n.AddValue("highAltitudeDensity", F(highAltitudeDensity));
+                n.AddValue("vacuumLookDensity", F(vacuumLookDensity));
+                n.AddValue("regimeBlend", F(regimeBlend));
+                n.AddValue("mirvBus", B(mirvBus));
 
                 n.AddValue("windSpeed", F(windSpeed));
+                n.AddValue("windShear", F(windShear));
                 n.AddValue("falloutDuration", F(falloutDuration));
                 n.AddValue("falloutRadiation", B(falloutRadiation));
+                n.AddValue("falloutDoseRate", F(falloutDoseRate));
+                n.AddValue("sicknessDose", F(sicknessDose));
+                n.AddValue("lethalDose", F(lethalDose));
+                n.AddValue("probeECDrain", F(probeECDrain));
                 n.AddValue("geigerCounter", B(geigerCounter));
+                n.AddValue("blastAlert", B(blastAlert));
+                n.AddValue("blastAlertSound", B(blastAlertSound));
+                n.AddValue("alertTheme", alertTheme.ToString(CultureInfo.InvariantCulture));
+                n.AddValue("alertSound", alertSound.ToString(CultureInfo.InvariantCulture));
+                n.AddValue("showRadiationOverlays", B(showRadiationOverlays));
+                n.AddValue("blastMarkerDays", F(blastMarkerDays));
                 n.AddValue("scorchLifetime", F(scorchLifetime));
                 n.AddValue("groundAfterglow", B(groundAfterglow));
                 n.AddValue("fireDuration", F(fireDuration));
+                n.AddValue("lightningMinYield", F(lightningMinYield));
                 n.AddValue("debrisTrails", B(debrisTrails));
                 n.AddValue("volumetricClouds", B(volumetricClouds));
+                n.AddValue("cloudStyle", cloudStyle.ToString(CultureInfo.InvariantCulture));
                 n.AddValue("volumetricSteps", volumetricSteps.ToString(CultureInfo.InvariantCulture));
                 n.AddValue("fluidSim", B(fluidSim));
                 n.AddValue("velum", B(velum));
@@ -715,6 +842,7 @@ namespace BDNukes
                 n.AddValue("nukeMaxDeltaV", F(nukeMaxDeltaV));
                 n.AddValue("craters", B(craters));
                 n.AddValue("craterScale", F(craterScale));
+                n.AddValue("maxCraters", maxCraters.ToString(CultureInfo.InvariantCulture));
                 n.AddValue("craterPartialRebuild", B(craterPartialRebuild));
                 n.AddValue("protectSites", B(protectSites));
                 n.AddValue("volumetricQuality", volumetricQuality.ToString());
@@ -728,6 +856,32 @@ namespace BDNukes
                 // ---- fireball lighting ----
                 n.AddValue("fireballLighting", B(fireballLighting));
                 // ---- end fireball lighting ----
+
+                // Radiation belts and fronts
+                n.AddValue("radiationBelts", B(radiationBelts));
+                n.AddValue("beltBodies", beltBodies);
+                n.AddValue("beltAllAtmospheres", B(beltAllAtmospheres));
+                n.AddValue("beltMinAltitude", F(beltMinAltitude));
+                n.AddValue("beltHalfLifeDays", F(beltHalfLifeDays));
+                n.AddValue("beltFastDecayDays", F(beltFastDecayDays));
+                n.AddValue("beltFastFraction", F(beltFastFraction));
+                n.AddValue("beltDoseRate", F(beltDoseRate));
+                n.AddValue("beltDamage", B(beltDamage));
+                n.AddValue("beltPanelDose", F(beltPanelDose));
+                n.AddValue("beltPanelMinEfficiency", F(beltPanelMinEfficiency));
+                n.AddValue("beltFailDose", F(beltFailDose));
+                n.AddValue("beltCrewShielding", F(beltCrewShielding));
+                n.AddValue("hemp", B(hemp));
+                n.AddValue("showRadiationBelts", B(showRadiationBelts));
+                n.AddValue("radiationWaves", B(radiationWaves));
+                n.AddValue("showRadiationWaves", B(showRadiationWaves));
+                n.AddValue("waveSpeed", F(waveSpeed));
+                n.AddValue("wavePulse", F(wavePulse));
+                n.AddValue("waveDoseRate", F(waveDoseRate));
+                n.AddValue("waveMinDistance", F(waveMinDistance));
+                n.AddValue("waveMinYield", F(waveMinYield));
+                n.AddValue("waveSurfaceShielding", F(waveSurfaceShielding));
+                n.AddValue("waveStopWarp", B(waveStopWarp));
                 SavePlayerTools(n);
                 // ---- world effects ----
                 n.AddValue("flattenTrees", B(flattenTrees));
@@ -735,6 +889,15 @@ namespace BDNukes
                 n.AddValue("footprintDays", F(footprintDays));
                 n.AddValue("footprintDose", F(footprintDose));
                 n.AddValue("firestorm", B(firestorm));
+                n.AddValue("megaAftermath", B(megaAftermath));
+                n.AddValue("worldDamage", B(worldDamage));
+                n.AddValue("directorMode", B(directorMode));
+                n.AddValue("directorFull", B(directorFull));
+                n.AddValue("worldAshSky", B(worldAshSky));
+                n.AddValue("worldConsequences", B(worldConsequences));
+                n.AddValue("worldKillScale", F(worldKillScale));
+                n.AddValue("worldHealDays", F(worldHealDays));
+                n.AddValue("paceFarShots", B(paceFarShots));
                 n.AddValue("firestormMinYield", F(firestormMinYield));
                 n.AddValue("firestormDuration", F(firestormDuration));
                 // ---- end world effects ----
@@ -749,7 +912,7 @@ namespace BDNukes
             }
         }
 
-        static string F(float v) => v.ToString("0.####", CultureInfo.InvariantCulture);
+        static string F(float v) => v.ToString("R", CultureInfo.InvariantCulture);
         static string B(bool v) => v ? "true" : "false";
     }
 }

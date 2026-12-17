@@ -20,6 +20,10 @@ namespace BDNukes
         public bool permanent;
         public float yield;     // kt, for reference
         public int seed;
+        /// <summary>A ruin: world-scale destruction (NukeWorldDamage). The ground inside `radius` is quarried into blocks `cell` m across,
+        /// each a random number of steps deep, with shafts and heaps of rubble, instead of a smooth bowl.</summary>
+        public bool ruin;
+        public float cell;
 
         // derived, in PQS space (the frame CelestialBody.TerrainAltitude hands to PQS.GetSurfaceHeight)
         internal Vector3d dir, east, north;
@@ -35,7 +39,7 @@ namespace BDNukes
             Vector3d pole = Math.Abs(dir.y) > 0.99 ? new Vector3d(1, 0, 0) : new Vector3d(0, 1, 0);
             east = Vector3d.Cross(pole, dir).normalized;
             north = Vector3d.Cross(dir, east);
-            influenceAngle = EjectaReach * radius / b.Radius;
+            influenceAngle = (ruin ? 1.02f : EjectaReach) * radius / b.Radius;
             cosInfluence = Math.Cos(influenceAngle);
             var rng = new System.Random(seed);
             ph1 = (float)rng.NextDouble() * 6.283f;
@@ -48,8 +52,65 @@ namespace BDNukes
         /// (slightly ragged) rim crest, then the ejecta blanket thinning out to nothing at EjectaReach radii.
         /// Zero at the edge of the influence, so quads outside it never change and no seams open up.
         /// </summary>
+        static double Hash01(int x, int y, int seed)
+        {
+            unchecked
+            {
+                int h = x * 374761393 + y * 668265263 + seed * 1442695041;
+                h = (h ^ (h >> 13)) * 1274126177;
+                h ^= h >> 16;
+                return (h & 0x7fffffff) / (double)int.MaxValue;
+            }
+        }
+
+        /// <summary>Smooth 2D value noise on an integer lattice, 0..1.</summary>
+        static double ValueNoise(double x, double y, int seed)
+        {
+            int xi = (int)Math.Floor(x), yi = (int)Math.Floor(y);
+            double fx = x - xi, fy = y - yi;
+            fx = fx * fx * (3d - 2d * fx); fy = fy * fy * (3d - 2d * fy);
+            double a = Hash01(xi, yi, seed), b = Hash01(xi + 1, yi, seed), c = Hash01(xi, yi + 1, seed), d = Hash01(xi + 1, yi + 1, seed);
+            return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+        }
+
+        static double Smooth(double a, double b, double x)
+        {
+            double t = Math.Max(0d, Math.Min(1d, (x - a) / (b - a)));
+            return t * t * (3d - 2d * t);
+        }
+
+        /// <summary>
+        /// The ruin's height change: voxel-style quarrying. The ground is cut into square columns `cell` m across; each
+        /// is lowered a whole number of steps (a third of a cell), deeper towards the middle, with some left standing,
+        /// some heaped with rubble and a few cut right down as shafts. Fades to nothing at the edge of the zone.
+        /// </summary>
+        double RuinOffset(Vector3d v, double bodyRadius)
+        {
+            double c = Vector3d.Dot(v, dir);
+            if (c <= cosInfluence) return 0d;
+            double ang = Math.Acos(Math.Min(1d, c));
+            double r = ang * bodyRadius;
+            double x = r / radius;
+            if (x >= 1d) return 0d;
+            double az = Math.Atan2(Vector3d.Dot(v, east), Vector3d.Dot(v, north));
+            double e = r * Math.Sin(az), n = r * Math.Cos(az);
+            double cl = Math.Max(20d, cell);
+            double step = Math.Min(cl * 0.3d, 120d);   // small steps: tall ones pop when the terrain swaps detail levels
+            double core = 1d - Smooth(0.3d, 1d, x);
+            double h = Hash01((int)Math.Floor(e / cl), (int)Math.Floor(n / cl), seed);
+            // a smooth, large-scale floor so neighbouring columns differ by a step or two (no needles), then the voxel jitter on top
+            double lo = ValueNoise(e / (cl * 4d), n / (cl * 4d), seed + 3);
+            double dep = depth * core * (0.35d + 0.65d * lo);
+            dep += step * (Math.Floor(h * 3d) - 1d) * core * 0.6d;                                  // one step up or down per column
+            if (h > 0.985d) dep *= 1.5d;                                                              // an occasional deeper shaft
+            else if (h < 0.04d) dep = -rim * core * 0.5d;                                             // a little rubble heaped over it
+            dep = Math.Round(dep / step) * step;
+            return -dep;
+        }
+
         public double Offset(Vector3d v, double bodyRadius)
         {
+            if (ruin) return RuinOffset(v, bodyRadius);
             double c = Vector3d.Dot(v, dir);
             if (c <= cosInfluence) return 0d;
             double ang = Math.Acos(Math.Min(1d, c));
@@ -75,6 +136,7 @@ namespace BDNukes
             n.AddValue("rim", rim.ToString("0.##", CultureInfo.InvariantCulture));
             n.AddValue("yield", yield.ToString("0.####", CultureInfo.InvariantCulture));
             if (permanent) n.AddValue("permanent", true);
+            if (ruin) { n.AddValue("ruin", true); n.AddValue("cell", cell.ToString("0.##", CultureInfo.InvariantCulture)); }
             n.AddValue("seed", seed.ToString(CultureInfo.InvariantCulture));
             return n;
         }
@@ -88,6 +150,8 @@ namespace BDNukes
             n.TryGetValue("rim", ref c.rim);
             n.TryGetValue("yield", ref c.yield);
             n.TryGetValue("permanent", ref c.permanent);
+            n.TryGetValue("ruin", ref c.ruin);
+            n.TryGetValue("cell", ref c.cell);
             n.TryGetValue("seed", ref c.seed);
             return c.radius > 0f ? c : null;
         }
@@ -198,6 +262,40 @@ namespace BDNukes
         {
             if (!byBody.TryGetValue(body, out var l)) byBody[body] = l = new List<NukeCrater>();
             return l;
+        }
+
+        /// <summary>
+        /// Brings a body's ruins (world-scale quarries) in line with `want`: ones already there with the same seed and
+        /// size stay, others go, the missing are added. One terrain rebuild covers all of it.
+        /// </summary>
+        public static void SyncRuins(CelestialBody body, List<NukeCrater> want, float rebuildDelay)
+        {
+            if (body == null) return;
+            var list = ListFor(body.bodyName);
+            bool changed = false;
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                var c = list[i];
+                if (!c.ruin) continue;
+                var w = want.Find(x => x.seed == c.seed && Math.Abs(x.radius - c.radius) < 0.03f * c.radius && Math.Abs(x.depth - c.depth) < 0.05f * Math.Max(1f, c.depth));
+                if (w == null) { list.RemoveAt(i); changed = true; }
+            }
+            NukeCrater last = null;
+            foreach (var w in want)
+            {
+                if (list.Exists(c => c.ruin && c.seed == w.seed)) continue;
+                w.body = body.bodyName;
+                w.permanent = true;
+                w.Prepare(body);
+                list.Add(w);
+                last = w; changed = true;
+            }
+            if (!changed) return;
+            Ensure(body);
+            pending.TryGetValue(body.bodyName, out int p);
+            pending[body.bodyName] = p + 1;
+            NukeCraterScenario.ScheduleRebuild(body, last ?? (list.Count > 0 ? list[list.Count - 1] : null), rebuildDelay);
+            Debug.Log("[BDNukes]: " + body.bodyName + ": " + want.Count + " ruin zones in the terrain; rebuilding.");
         }
 
         /// <summary>The body's craters (read-only use: the scatter refresh redoes Parallax scatters over them).</summary>

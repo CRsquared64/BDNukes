@@ -75,6 +75,14 @@ Open it from its toolbar button in flight. It lists the strike weapons on the ac
 Starlance needs a designator: another craft with a probe core or antenna already orbiting the target body.
 
 
+### O.D.I.N. orbital defence (tutorial craft)
+**O.D.I.N.** ("Oh dear, it's nuclear!") is an orbital station with a nuclear railgun and the **O.D.I.N. Defence Controller**. The craft **O.D.I.N. Trainer** (VAB, Stock tab) is the smallest working version: stock probe core, SAS module, battery, three RTGs and a dish, topped by the controller and one railgun. It uses only stock parts, BDArmory and BDNukes, and weighs about 15 t.
+1. **Launch** it as one stack (a stock 2.5 m lifter that carries 15 t to a 100 km orbit will do) and circularise.
+2. **Shoot a world:** open the strike planner, pick the body and target (points the railgun can see are green; grey ones say why they can't be hit), set the charge in the part menu and fire. Moons in direct line are fair game.
+3. **Defend a world:** the controller's part menu shows **Armed**, **Only real threats**, **Range**, **Charge**, **Firing** (*At will* or *Ask first*) and **Fire if unanswered**. The magazine holds six shots and makes one more every game hour. With *Ask first* the station stops time warp, opens a prompt (Fire / Hold) and, if you do not answer, fires on its own in the last two minutes before impact. A station that is out of range keeps watch in the background.
+4. **Practise:** the controller's part menu has **Defence drill** (small, medium, large). A rock is put on a collision course with the world you orbit, arriving in 20 minutes. Stop it and you get funds and reputation (career); miss and it hits the world and counts into the world-damage ledger.
+
+
 ## Bomb bays
 Eight hollow fuselage sections that work like cargo bays: put a weapon inside, then open the belly doors to drop it. They are on the **Bomb Bays** page of the BDNukes tab and under Payload. Every bay carries at least two of the nuclear bombs.
 
