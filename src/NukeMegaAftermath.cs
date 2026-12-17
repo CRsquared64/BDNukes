@@ -27,7 +27,7 @@ namespace BDNukes
         {
             public CelestialBody body;
             public double lat, lon, ut0;
-            public float W, mag;
+            public float W, mag, extreme;
             public bool airless;
             public double rainStart, rainEnd;
             public float rainAcc;
@@ -59,7 +59,7 @@ namespace BDNukes
             if (mag < 0.08f) return;
             var b = new Burst
             {
-                body = body, lat = lat, lon = lon, W = W, mag = mag, airless = airless || !body.atmosphere,
+                body = body, lat = lat, lon = lon, W = W, mag = mag, extreme = NukeExtreme.Weight(W), airless = airless || !body.atmosphere,
                 ut0 = Planetarium.GetUniversalTime() + delay,
             };
             b.rainStart = b.ut0 + (b.airless ? 4d : 20d);
@@ -173,8 +173,9 @@ namespace BDNukes
             {
                 var p = b.passes[k];
                 if (p.done) continue;
-                int idx = b.passes.IndexOf(p);
                 double due = b.ut0 + p.path / (p.seismic ? SeismicSpeed : c);
+                // Local quakes wait for the flash. Distant ones still arrive by path length.
+                if (p.seismic) due = Math.Max(due, b.ut0 + 2.5d * b.extreme);
                 if (now < due) continue;
                 p.done = true; b.passes[k] = p;
                 if (p.seismic && k == 0 && !b.airless && p.path <= 0f) continue;
@@ -200,8 +201,9 @@ namespace BDNukes
                 float grounded = av.LandedOrSplashed ? 1f : (av.situation == Vessel.Situations.FLYING ? 0.12f : 0f);
                 a *= grounded;
                 if (a < 0.03f) return;
-                NukeFXManager.Instance?.AddQuake(0.5f + 0.9f * a, 8f + 26f * a);
-                if (av.LandedOrSplashed) QuakeDust(av, a);
+                NukeFXManager.Instance?.AddQuake((.5f + .9f * a) * (1f - .45f * b.extreme),
+                    Mathf.Lerp(8f + 26f * a, 6f, b.extreme));
+                if (av.LandedOrSplashed) QuakeDust(av, a * (1f - .6f * b.extreme), b.extreme);
                 Say(p.path <= d + 1f ? "Ground shock: the quake from the " + KtText(b.W) + " burst arrives" : "The ground shakes again: seismic waves circle the world");
                 Boom(0.35f * a, false);
                 return;
@@ -220,7 +222,7 @@ namespace BDNukes
         }
 
         /// <summary>The ground kicks up dust in sheets round the craft, rising and drifting for a while.</summary>
-        void QuakeDust(Vessel av, float a)
+        void QuakeDust(Vessel av, float a, float extreme)
         {
             if (av == null || av.mainBody == null || dustMat == null || puffs.Count > 140) return;
             var body = av.mainBody;
@@ -231,7 +233,7 @@ namespace BDNukes
                 double dlat = dist * Math.Cos(ang) / body.Radius * 180d / Math.PI;
                 double dlon = dist * Math.Sin(ang) / (body.Radius * Math.Max(0.1, Math.Cos(av.latitude * Math.PI / 180d))) * 180d / Math.PI;
                 double la = av.latitude + dlat, lo = av.longitude + dlon;
-                var f = new Fall { body = body, lat = la, lon = lo, ground = Math.Max(body.TerrainAltitude(la, lo, true), body.ocean ? 0d : -1e9), airless = !body.atmosphere };
+                var f = new Fall { body = body, lat = la, lon = lo, extreme = extreme, ground = Math.Max(body.TerrainAltitude(la, lo, true), body.ocean ? 0d : -1e9), airless = !body.atmosphere };
                 puffs.Add(Puff.Dust(f, dustMat, (14f + 40f * a) * UnityEngine.Random.Range(0.6f, 1.5f), 6f + 10f * a, !body.atmosphere));
             }
         }
@@ -274,8 +276,13 @@ namespace BDNukes
             float falloff = Mathf.Clamp01(1f - (float)(d / reach));
             float rate = (b.airless ? 0.9f + 3.2f * b.mag : 0.6f + 2.6f * b.mag) * (1f - progress * progress) * Mathf.Lerp(0.5f, 1f, falloff);
             rate *= Mathf.Clamp(s.particleDensity, 0.3f, 2f) * NukeFXManager.FxRate;
+            // Rain used to start at full rate, as early as four seconds for
+            // the underwater column. Bring it in over the next half minute.
+            float aftermath = NukeExtreme.Aftermath(b.extreme, (float)(now - b.ut0));
+            rate *= aftermath * (1f - .55f * b.extreme);
             b.rainAcc += rate * Time.deltaTime;
             int cap = Mathf.RoundToInt((b.airless ? 36 : 26) * Mathf.Clamp(s.particleDensity, 0.4f, 1.6f));
+            cap = Mathf.RoundToInt(cap * (1f - .5f * b.extreme));
             while (b.rainAcc >= 1f)
             {
                 b.rainAcc -= 1f;
@@ -305,7 +312,7 @@ namespace BDNukes
             if (body.ocean && ground < 0d) ground = 0d;
             var f = new Fall
             {
-                body = body, lat = lat, lon = lon, ground = ground, airless = b.airless, mag = b.mag,
+                body = body, lat = lat, lon = lon, ground = ground, airless = b.airless, mag = b.mag, extreme = b.extreme,
                 heading = UnityEngine.Random.value * 2f * Mathf.PI, dir = UnityEngine.Random.value < 0.5f ? 0 : 1,
             };
             float g = (float)(body.GeeASL * 9.80665);
@@ -383,7 +390,7 @@ namespace BDNukes
             public CelestialBody body;
             public double lat, lon, ground;
             public bool airless, landed;
-            public float mag, heading, descent, height, T, side, speedK;
+            public float mag, extreme, heading, descent, height, T, side, speedK;
             public int dir;
             float t, s;                      // time since start; path covered (air)
             GameObject go;
@@ -396,7 +403,7 @@ namespace BDNukes
             {
                 go = new GameObject("BDNukes_EjectaFall");
                 lr = go.AddComponent<LineRenderer>();
-                lr.useWorldSpace = true;
+                lr.useWorldSpace = false;
                 lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 lr.receiveShadows = false;
                 var mat = airless ? Instance(rock, new Color(0.62f, 0.6f, 0.57f, 0.55f)) : Instance(air, new Color(1f, 0.62f, 0.3f, 0.9f));
@@ -443,7 +450,7 @@ namespace BDNukes
                     float remaining = Mathf.Max(0f, T - t);
                     float hgt = 0.5f * g * remaining * remaining;               // falls from rest at the apex
                     float back = side * remaining;                               // still to cover sideways
-                    head = impact + up * hgt - hor * back;
+                    head = up * hgt - hor * back;
                     if (t >= T) { landed = true; return false; }
                     width = 1.6f;
                 }
@@ -456,10 +463,12 @@ namespace BDNukes
                     s += v * dt;
                     climb = Mathf.Max(0f, height - s * Mathf.Sin(descent));
                     float along = climb / Mathf.Sin(descent);
-                    head = impact + up * climb - hor * (along * Mathf.Cos(descent));
+                    head = up * climb - hor * (along * Mathf.Cos(descent));
                     width = 2.2f;
                 }
-                // a streak is a short history of the head's positions
+                // Keep history relative to the impact so an origin shift cannot
+                // connect old and new world coordinates with a giant ribbon.
+                go.transform.position = impact;
                 sample -= dt;
                 if (sample <= 0f)
                 {
@@ -469,8 +478,9 @@ namespace BDNukes
                 }
                 else if (trailN > 0) trail[trailN - 1] = head;
                 if (trailN < 2) return true;
-                float dist = cam != null ? (head - cam.transform.position).magnitude : 2000f;
+                float dist = cam != null ? (impact + head - cam.transform.position).magnitude : 2000f;
                 float w = Mathf.Clamp(dist * 0.0035f, 1f, 90f) * width * (airless ? 0.7f : 1f);
+                w = Mathf.Lerp(w, Mathf.Min(w, .002f * dist), extreme);
                 lr.startWidth = w; lr.endWidth = w * 0.25f;
                 lr.positionCount = trailN;
                 // newest first so the gradient runs head -> tail
@@ -489,7 +499,7 @@ namespace BDNukes
             Material mat;
             CelestialBody body;
             double lat, lon, ground;
-            float age, life, size, size0, rise;
+            float age, life, size, size0, rise, extreme;
             bool additive, ballistic;
             Color color;
 
@@ -501,7 +511,7 @@ namespace BDNukes
 
             static Puff Make(Fall f, Material m, float size, float life, Color col, bool additive, bool ballistic)
             {
-                var p = new Puff { body = f.body, lat = f.lat, lon = f.lon, ground = f.ground, life = life, size = size, size0 = size * 0.15f, color = col, additive = additive, ballistic = ballistic };
+                var p = new Puff { body = f.body, extreme = f.extreme, lat = f.lat, lon = f.lon, ground = f.ground, life = life, size = size, size0 = size * 0.15f, color = col, additive = additive, ballistic = ballistic };
                 p.go = new GameObject("BDNukes_EjectaPuff");
                 p.go.AddComponent<MeshFilter>().sharedMesh = quad;
                 p.mr = p.go.AddComponent<MeshRenderer>();
@@ -524,6 +534,12 @@ namespace BDNukes
                 float a = additive ? (1f - u) * (1f - u) : Mathf.Sin(Mathf.Clamp01(u * 8f) * Mathf.PI * 0.5f) * Mathf.Pow(1f - u, 1.4f);
                 float lift = ballistic ? (float)(40f * u * (1f - u)) : rise * (1f - Mathf.Pow(1f - u, 1.6f)) + 0.3f * sz;
                 go.transform.position = body.GetWorldSurfacePosition(lat, lon, ground + lift + 0.4f * sz * (ballistic ? 0.3f : 0.2f));
+                if (cam != null && extreme > 0f)
+                {
+                    float limit = .3f * (go.transform.position - cam.transform.position).magnitude;
+                    sz = Mathf.Lerp(sz, Mathf.Min(sz, limit), extreme);
+                    a *= 1f - .4f * extreme;
+                }
                 go.transform.localScale = new Vector3(sz, sz, 1f);
                 if (cam != null) go.transform.rotation = cam.transform.rotation;
                 var c = color; c.a = color.a * a;

@@ -16,7 +16,7 @@ namespace BDNukes
         NukeAftermathParams p;
         NukeSettings s;
         float t, life, fireLife, glowTau;
-        float daylight;
+        float daylight, extreme;
 
         // scorch decal and afterglow
         Transform decal;
@@ -44,6 +44,7 @@ namespace BDNukes
         void Setup(NukeAftermathParams prm)
         {
             p = prm;
+            extreme = NukeExtreme.Weight(p.W);
             s = NukeSettings.Current;
             Anchor();
             fireLife = s.fireDuration * Mathf.Clamp(Mathf.Pow(p.W / 20f, 0.1f), 0.7f, 1.6f);
@@ -211,6 +212,7 @@ namespace BDNukes
             // lift it clear of the terrain's own LOD error, which grows with distance
             decal.localPosition = new Vector3(0f, Mathf.Clamp(1f + 0.003f * camDist, 1f, 300f), 0f);
             float fade = SS(0f, 0.6f, t) * (1f - SS(0.7f * s.scorchLifetime, s.scorchLifetime, t));
+            fade *= NukeExtreme.Aftermath(extreme, t) * (1f - .6f * extreme);
             bool on = fade > 0.002f;
             if (scorchRend.enabled != on) scorchRend.enabled = on;
             if (on)
@@ -221,6 +223,7 @@ namespace BDNukes
             if (glowRend != null)
             {
                 float g = SS(0f, 0.5f, t) * Mathf.Exp(-t / glowTau) * Mathf.Lerp(1f, 0.15f, daylight);
+                g *= NukeExtreme.Aftermath(extreme, t);
                 bool gon = g > 0.004f && t < 6f * glowTau;
                 if (glowRend.enabled != gon) glowRend.enabled = gon;
                 if (gon) glowMat.SetColor("_TintColor", new Color(0.5f * g, 0.5f * g, 0.5f * g, 0.5f));
@@ -256,7 +259,7 @@ namespace BDNukes
                 }
                 firePos[i] = g;
                 fireSize[i] = water ? 0f : baseSize * (0.6f + 0.8f * (float)rng.NextDouble());
-                fireIgnite[i] = (float)rng.NextDouble() * 6f;
+                fireIgnite[i] = 25f * extreme + (float)rng.NextDouble() * 6f;
                 if (i < nCols) colHeight[i] = Mathf.Clamp(0.25f * p.rOuter, 200f, 6000f) * (0.6f + 0.6f * (float)rng.NextDouble());
             }
             fireGlow = new NukeCinematic.Layer(transform, "Fires", NukeAssets.Glow, nFires * 2, seed + 1, false);

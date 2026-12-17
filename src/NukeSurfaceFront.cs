@@ -49,11 +49,21 @@ namespace BDNukes
             return false;
         }
 
-        public void Set(int i, Vector3 p, Vector3 eye, float halfLength, float halfWidth, Color color)
+        public void Set(int i, Vector3 p, Vector3 eye, float halfLength, float halfWidth, Color color, float extreme)
         {
             Vector2 b = bearings[i];
             Vector3 tangent = new Vector3(b.y, 0f, -b.x);
             Vector3 facing = Vector3.Cross(tangent, eye - p).normalized;
+            if (extreme > 0f)
+            {
+                // Fade the nearest wisps instead of letting the camera cut
+                // through kilometre-wide quads as the front passes.
+                float limit = .25f * (eye - p).magnitude;
+                float k = Mathf.Lerp(1f, Mathf.Clamp01(limit / Mathf.Max(1f, Mathf.Max(halfLength, halfWidth))), extreme);
+                halfLength *= k;
+                halfWidth *= k;
+                color.a *= k;
+            }
             Vector3 x = tangent * halfLength, y = facing * halfWidth;
             int j = 4 * i;
             vertices[j] = p - x - y; vertices[j+1] = p + x - y;

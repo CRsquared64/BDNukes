@@ -65,6 +65,7 @@ namespace BDNukes
             if (!airFx || merged || overOcean || !s.precursorDust || t <= 0f || hb >= 8f * R) return;
             float rs = ShockRadius(t);
             float strength = airW * (1f - SS(12f * R, 30f * R, rs)) * SS(0f, .18f, t);
+            strength *= NukeExtreme.Front(extreme, t) * (1f - .5f * extreme);
             if (strength < .01f || rs <= hb) return;
             float radius = (float)(body.Radius + alt);
             float drop = (rs * rs - hb * hb) / (2f * radius);
@@ -92,7 +93,7 @@ namespace BDNukes
                 float gust = .5f + .5f * Mathf.Sin(13f * i + t * 2f);
                 dust.a = strength * (.46f + .18f * gust);
                 shockFoot.Set(i, new Vector3(b.x, y + width * (.22f + .12f * gust), b.y),
-                    eye, span, width * (.8f + .4f * gust), dust);
+                    eye, span, width * (.8f + .4f * gust), dust, extreme);
             }
             shockFoot.Draw(cam, transform);
         }
@@ -240,7 +241,7 @@ namespace BDNukes
 
         void UpdateDeckFlash()
         {
-            if (t > deckFlashEnd)
+            if (t > deckFlashEnd || NukeExtreme.Exposure(extreme, flashClock) <= 0f)
             {
                 if (deckMesh != null) { Destroy(deckMesh); deckMesh = null; }
                 foreach (var go in deckDiscs) if (go != null) Destroy(go);
@@ -270,6 +271,7 @@ namespace BDNukes
             float camASL = FlightCamera.fetch != null && FlightCamera.fetch.mainCamera != null
                 ? (float)body.GetAltitude(FlightCamera.fetch.mainCamera.transform.position) : burstASL;
             float bright = (1.5f * flash + 1.2f * inc) * window * Mathf.Lerp(1f, 0.55f, daylight) * (1f - 0.75f * haze) * airW;
+            bright *= NukeExtreme.Exposure(extreme, flashClock);
             SetDeckDisc(0, above, true, burstASL, camASL, bright, fireCol);
             SetDeckDisc(1, below, false, burstASL, camASL, bright, fireCol);
         }
@@ -300,6 +302,7 @@ namespace BDNukes
             // the patch's half-brightness radius ~0.77 dz (cosine-weighted inverse square); the soft texture is at half
             // brightness ~0.4 of the way out
             float half = Mathf.Clamp(1.9f * dz + 1.5f * capScale, 4f * R, 50000f);
+            half = Mathf.Lerp(half, Mathf.Min(half, Mathf.Min(35000f, .4f * camDist)), extreme);
             go.transform.localPosition = new Vector3(0f, surf - burstASL, 0f) + new Vector3(capPosL.x, 0f, capPosL.z);
             go.transform.localScale = new Vector3(2f * half, 1f, 2f * half);
             var mat = deckMats[k];

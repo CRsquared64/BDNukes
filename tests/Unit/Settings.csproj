@@ -5,5 +5,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/NukeSettings.cs" />
+    <Compile Include="../../src/NukeExtreme.cs" />
   </ItemGroup>
 </Project>

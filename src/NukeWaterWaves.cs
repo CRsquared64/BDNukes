@@ -46,7 +46,7 @@ namespace BDNukes
         float nextMesh;
         float delay;
         float t;
-        float W, R, hb, cSound;
+        float W, R, hb, cSound, extreme, ringRadius;
         bool waves, shockRing;
         float lambda, cFront, k0, kMin, kMax, f, rMax, life, A0;
         float bodyR, gee, boreGain;
@@ -119,7 +119,11 @@ namespace BDNukes
         {
             body = b; lat = la; lon = lo; W = w; R = r; hb = h; cSound = Mathf.Max(50f, c);
             lambda = lam; f = ff; waves = wav; shockRing = ring; spawnTime = sTime; delay = d;
+            extreme = NukeExtreme.Weight(w);
             bodyR = (float)body.Radius;
+            // Only the cosmetic slick follows the cloud. Keep R for the
+            // gravity waves, their reach and the forces on floating parts.
+            ringRadius = NukeExtreme.Radius(R, bodyR, extreme);
             gee = (float)(body.GeeASL * 9.80665) * WaveSpeedUp;
             // the cavity makes waves around its own size; longer ones lead, shorter ones follow (see Wave)
             k0 = 2f * Mathf.PI / lambda;
@@ -396,21 +400,16 @@ namespace BDNukes
 
         // ---------------------------------------------------------------- the shock ring (air bursts)
 
-        void Ring(float r, out float slick, out float foam)
+        void Ring(float r, float rs, float rg, float w, out float slick, out float foam)
         {
             slick = foam = 0f;
-            if (!shockRing || t <= 0f) return;
-            float rs = R + cSound * t;
-            float g = rs * rs - hb * hb;
-            if (g <= 0f) return;
-            float rg = Mathf.Sqrt(g);
+            if (rg <= 0f) return;
             float d = rg - r;                      // > 0 behind the front
-            float w = Mathf.Max(0.08f * R, 15f) * (1f + rg / (6f * R));
             if (d < -2.5f * w) return;
             // the strength of the shock where it meets the sea: falls with the slant distance
-            float strength = Mathf.Pow(Mathf.Clamp01(3.5f * R / rs), 0.7f) * Mathf.Clamp01(1f - rs / (18f * R));
+            float strength = Mathf.Pow(Mathf.Clamp01(3.5f * ringRadius / rs), 0.7f) * Mathf.Clamp01(1f - rs / (18f * ringRadius));
             float front = Mathf.Exp(-(d * d) / (w * w));
-            float behind = d > 0f ? Mathf.Exp(-d / Mathf.Max(R, 3f * w)) * Mathf.Exp(-t / 60f) * .55f * Mathf.Clamp01(d / w) : 0f;
+            float behind = d > 0f ? Mathf.Exp(-d / Mathf.Max(ringRadius, 3f * w)) * Mathf.Exp(-t / 60f) * .55f * Mathf.Clamp01(d / w) : 0f;
             slick = Mathf.Clamp01(strength * (front + behind) * 1.6f);
             // close in, the front tears spray off the crests: a white edge
             foam = Mathf.Clamp01(strength * front * 1.5f - 0.1f);
@@ -444,7 +443,8 @@ namespace BDNukes
                 float reach = rMax + Mathf.Min(cam.farClipPlane, 160000f);
                 visible = (cam.transform.position - transform.position).sqrMagnitude < reach * reach;
             }
-            bool ring = visible && shockRing && R + cSound * t < 18f * R;
+            float rs = NukeExtreme.ShockRadius(ringRadius, cSound, t, extreme);
+            bool ring = visible && shockRing && rs > hb && rs < 18f * ringRadius && NukeExtreme.Front(extreme, t) > 0f;
             bool train = visible && waves && t > .5f;
             // Keep the scene renderers for water depth, culling and probe diagnostics.
             if (waveRenderer != null && waveRenderer.enabled != train) waveRenderer.enabled = train;
@@ -455,7 +455,7 @@ namespace BDNukes
                 nextMesh = Time.unscaledTime + (NukeSettings.Current.particleDensity < .5f ? 1f / 15f : 1f / 24f);
                 SetLighting();
                 if (train) BuildWave();
-                if (ring) BuildRing();
+                if (ring) BuildRing(rs);
             }
             if (train && breakers != null && crestRadius > 0f && BoreH > .5f) DrawBreakers(cam);
         }
@@ -483,7 +483,7 @@ namespace BDNukes
                     * Mathf.Clamp01((160000f - range) / 70000f) * waveFade;
                 // Spray stays on the lip, with feathering into the sky and down the face.
                 Vector3 up = wf[j];
-                breakers.Set(i, p + up * (.22f * height * froth), eye, span, width * (.8f + .4f * froth), foam);
+                breakers.Set(i, p + up * (.22f * height * froth), eye, span, width * (.8f + .4f * froth), foam, extreme);
             }
             breakers.Draw(cam, transform);
         }
@@ -571,21 +571,21 @@ namespace BDNukes
             return c;
         }
 
-        void BuildRing()
+        void BuildRing(float rs)
         {
-            float rs = R + cSound * t;
             float g = rs * rs - hb * hb;
             float rg = g > 0f ? Mathf.Sqrt(g) : 0f;
-            float w = Mathf.Max(0.08f * R, 15f) * (1f + rg / (6f * R));
+            float w = Mathf.Max(0.08f * ringRadius, 15f) * (1f + rg / (6f * ringRadius));
             float rOut = rg + 2.5f * w;
-            float rIn = Mathf.Max(0f, rg - Mathf.Max(3f * R, 12f * w));
+            float ringFade = NukeExtreme.Front(extreme, t) * (1f - .65f * extreme);
+            float rIn = Mathf.Max(0f, rg - Mathf.Max(3f * ringRadius, 12f * w));
             int idx = 0;
             for (int j = 0; j <= NRS; j++)
             {
                 float fj = j / (float)NRS;
                 // more rows near the front
                 float r = Mathf.Lerp(rIn, rOut, 1f - (1f - fj) * (1f - fj));
-                Ring(r, out float slick, out float foam);
+                Ring(r, rs, rg, w, out float slick, out float foam);
                 float phi = r / bodyR, sp = Mathf.Sin(phi), cp = Mathf.Cos(phi), half = Mathf.Sin(.5f * phi);
                 float drop = -2f * half * half * bodyR;
                 for (int i = 0; i <= NA; i++, idx++)
@@ -596,7 +596,7 @@ namespace BDNukes
                     sv[idx] = new Vector3(nUp.x*bodyR, drop, nUp.z*bodyR) + .3f*nUp;
                     sn[idx] = nUp;
                     sf[idx] = new Vector4(nUp.x, nUp.y, nUp.z, 0f);
-                    float sea = Mathf.Clamp01(depth) * Mathf.Clamp01(fj * 8f) * Mathf.Clamp01((1f - fj) * 8f);
+                    float sea = ringFade * Mathf.Clamp01(depth) * Mathf.Clamp01(fj * 8f) * Mathf.Clamp01((1f - fj) * 8f);
                     sc[idx] = simpleWater ? SurfaceColor(foam, sea * slick, 0) : new Color(foam, sea, slick, slick);
                 }
             }

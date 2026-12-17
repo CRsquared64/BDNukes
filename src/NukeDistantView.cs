@@ -187,6 +187,8 @@ namespace BDNukes
                     float W = Mathf.Max(r.W, 0.01f);
                     float R = 70f * Mathf.Pow(W, 0.4f) * (r.space ? 2.2f : 1f);   // fireball radius (m); bigger in vacuum
                     if (r.space) R = Mathf.Min(R, 150000f);   // a world-breaking burst must not swallow the world it breaks
+                    float extreme = nearGround ? NukeExtreme.Weight(W) : 0f;
+                    if (extreme > 0f) R = NukeExtreme.Radius(R, (float)body.Radius, extreme);
                     // however far away, a bigger burst is a bigger, brighter point of light (x1 at 1 kt, ~x3 at 1 Mt)
                     float pxK = Mathf.Clamp(Mathf.Pow(W, 0.16f), 0.7f, 4f);
                     // logged once per burst for the main view and once more for a telescope, so each can be confirmed
@@ -201,7 +203,7 @@ namespace BDNukes
                     float tFlash = FlashTime(W);
                     if (t < tFlash * 4f)
                     {
-                        float k = Mathf.Exp(-t / tFlash);
+                        float k = Mathf.Exp(-t / tFlash) * NukeExtreme.Exposure(extreme, t);
                         float size = Mathf.Max(R * 2f * scaledPerM, (8f + 22f * k) * pxK * px);
                         // a huge burst seen from nearby must not white out the screen: cap the sprite's angular size and thin it as it grows
                         // brightness follows the inverse square of the distance: thermal fluence (~35% of the yield) over the
@@ -209,11 +211,12 @@ namespace BDNukes
                         float fluence = 0.35f * W * 4.184e12f / (4f * Mathf.PI * (float)Math.Max(dist, 1d) * (float)Math.Max(dist, 1d));
                         float bright = fluence / (1400f * Mathf.Max(tFlash, 0.1f));
                         float visible = Mathf.Max(0.12f, 1f - Mathf.Exp(-bright));
-                        float capF = 0.5f * distS, flashA = 0.95f * k * visible * (size > capF ? Mathf.Clamp01(capF / size) * 0.6f + 0.1f : 1f);
+                        float capF = Mathf.Lerp(.5f, .2f, extreme) * distS, flashA = 0.95f * k * visible * (size > capF ? Mathf.Clamp01(capF / size) * 0.6f + 0.1f : 1f);
                         Draw(glowMat, sc, up, Mathf.Min(size, capF), toCam, distS, new Color(1f, 0.97f, 0.9f, flashA));
                     }
                     // fireball: white-hot, cooling through orange to a dull red as it rises and fades
                     float tGlow = GlowTime(r, nearGround);
+                    tGlow = Mathf.Lerp(tGlow, Mathf.Min(tGlow, 12f), extreme);
                     if (t < tGlow)
                     {
                         float u = t / tGlow;
@@ -223,7 +226,7 @@ namespace BDNukes
                         float grow = Mathf.Lerp(1f, r.space ? 3f : 2f, Mathf.Sqrt(u));
                         float size = Mathf.Max(R * grow * scaledPerM, (3f + 4f * heat) * pxK * px);
                         c.a = 0.7f * heat * heat + 0.06f;
-                        float capG = 0.45f * distS;
+                        float capG = Mathf.Lerp(.45f, .18f, extreme) * distS;
                         if (size > capG) { c.a *= Mathf.Lerp(1f, 0.45f, Mathf.Clamp01(size / capG - 1f)); size = capG; }
                         Vector3 rise = nearGround ? (Vector3)(up * (R * grow * scaledPerM)) : Vector3.zero;
                         Draw(glowMat, sc + rise, up, size, toCam, distS, c);
@@ -256,6 +259,11 @@ namespace BDNukes
                                              : 2500f * Mathf.Pow(W, 0.3f) * Mathf.Clamp01(t / (30f * Mathf.Pow(W, 0.1f)) + 0.2f);
                         float height = !nearGround ? 0.3f * capR
                                      : r.space ? capR * 0.6f : 6000f * Mathf.Pow(W, 0.26f) * Mathf.Clamp01(t / 90f + 0.1f);
+                        if (extreme > 0f)
+                        {
+                            capR = Mathf.Lerp(capR, Mathf.Min(capR, 2.2f * R), extreme);
+                            height = Mathf.Lerp(height, Mathf.Min(height, 4.5f * R), extreme);
+                        }
                         Vector3d sunDir = (sun.position - world).normalized;
                         float lit = Mathf.Clamp01(0.15f + 1.2f * (float)Vector3d.Dot(up, sunDir));
                         // eclipse: another body between the cloud and the sun (not the sun itself, nor its own world)
@@ -268,7 +276,7 @@ namespace BDNukes
                         c.a = 0.75f * fadeIn * (1f - Mathf.SmoothStep(0f, 1f, u));
                         float size = Mathf.Max(capR * scaledPerM, 4f * px);
                         // and never bigger than the sky it can sensibly fill (a 1 Tt cloud is a thousand km wide)
-                        float capC = 0.6f * distS;
+                        float capC = Mathf.Lerp(.6f, .25f, extreme) * distS;
                         if (size > capC) { c.a *= Mathf.Lerp(1f, 0.5f, Mathf.Clamp01(size / capC - 1f)); size = capC; }
                         Vector3 centre = sc + (Vector3)(up * Mathf.Max(height * scaledPerM, nearGround ? size * 0.6f : 0f));
                         Draw(dustMat, centre, up, size, toCam, distS, c);

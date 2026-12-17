@@ -26,6 +26,7 @@ Includes everything in 2.0.1 below.
 - `tests/InGame/tools/flatcheck.py` screens screenshots for hard-edged slabs, long straight edges, solid black blobs and washed-out pink (#26).
 
 ### Changed
+- **Gigaton bursts (#25).** The flash clears within 1.6 seconds, leaving the shock front and rising cloud visible before fires, ash and ejecta build up.
 - **Blast effects (#13–15).** A brighter flash fades into warm bloom as dust races across the ground. The fireball lights the terrain orange, then dims as the cap shadow moves across it. Dust and debris lift near the camera with the delayed crack.
 - **Water blasts (#11, #17).** Large bursts raise a breaking wave with a foaming crest visible from above. Bursts up to 23 kt produce no tsunami.
 - **World health** in settings, map view, the tracking station and alongside alerts now shows the damage stage, surface yield to the next stage, healing time and planet or moon limit.
@@ -34,6 +35,7 @@ Includes everything in 2.0.1 below.
 - New setting *Pace far railgun shots*: a shot over 100 km takes about 6 s to cross so it can be watched; the beam is drawn along its whole length from orbit.
 
 ### Fixed
+- **Extreme classic clouds (#26).** Limited the size of mushroom clouds and water columns to keep their volume inside camera range. Flat cloud shadows fade out at gigaton scale to avoid dark bands across the horizon.
 - Space effects (railgun beam seen from the map, burst sprites, debris) are drawn from the view camera's pre-cull, so they no longer lag or slide while the camera moves (#27).
 - Settings now save all overrides, including radiation, fallout and blast physics, without rounding small values away.
 - The railgun beam drew as a huge flat wedge across the screen (its halo was 150 m wide at the muzzle). It is now thin at the muzzle and widens with distance.
