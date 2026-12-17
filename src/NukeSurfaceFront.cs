@@ -39,6 +39,7 @@ namespace BDNukes
         public static bool FlightView(Camera cam)
         {
             if (cam == null || !HighLogic.LoadedSceneIsFlight || MapView.MapIsEnabled || FlightCamera.fetch == null) return false;
+            if (cam == FlightCamera.fetch.mainCamera) return true;
             var cameras = FlightCamera.fetch.cameras;
             if (cameras != null)
                 for (int i = 0; i < cameras.Length; i++)

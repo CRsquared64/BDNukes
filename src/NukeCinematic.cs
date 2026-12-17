@@ -738,6 +738,8 @@ namespace BDNukes
             }
             if (airFx || underwater)
             {
+                if (airFx && !overOcean && !merged && !soundPlayed && hb < 8f * R && s.precursorDust)
+                    arrival = Make(transform, "ShockArrival", NukeAssets.Smoke, 128, seed + 38, false);
                 shock = Make(transform, "ShockFront", NukeAssets.Ring, 1, seed + 13, false, false);
                 // over water the Wilson dome is part of the column's look, so it stays on every preset
                 if (s.wilsonCloud || underwater) wilson = Make(transform, "WilsonCloud", NukeAssets.Mist, 220, seed + 14, false);
@@ -950,7 +952,8 @@ namespace BDNukes
                 UpdateWaterSurge();
             }
             if (ringWave != null) UpdateRingWaves();
-            UpdateAudioAndShake(cam);
+            // Local flight views check the final camera pose in pre-cull.
+            if (MapView.MapIsEnabled || !airFx) UpdateAudioAndShake(cam);
         }
 
         void UpdateAnchor()
@@ -2811,9 +2814,8 @@ namespace BDNukes
                     StartCoroutine(Echo(vol * 0.45f, Mathf.Lerp(2.5f, 6f, SS(1000f, 1e6f, W)), W >= 1e5f));
             }
 
-            // dust wave: only where the shock passes over bare ground near the burst (not over the sea, not from high airbursts)
-            if (!overOcean && hb < 8f * R)
-                NukeFXManager.AddDustVeil(0.5f * Mathf.Clamp01(18f * R / (camDist + R)) * airSound, Color.Lerp(DustDark, DustLight, 0.5f));
+            if (arrival != null && s.precursorDust && !MapView.MapIsEnabled)
+                StartArrival(cam, airSound);
             NukeFXManager.Instance.AddShake(closeness * airSound, 1.5f + 3f * closeness);
             NukeFXManager.Instance.AddShake(0.2f * Mathf.Max(closeness, 0.15f) * airSound, 12f);
         }

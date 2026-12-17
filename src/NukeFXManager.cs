@@ -265,7 +265,12 @@ namespace BDNukes
         {
             if (active.Count == 0 || !NukeSurfaceFront.FlightView(cam)) return;
             for (int i = 0; i < active.Count; i++)
-                if (active[i] != null) active[i].DrawShockFoot(cam);
+            {
+                var burst = active[i];
+                if (burst == null) continue;
+                burst.DrawShockFoot(cam);
+                if (cam == FlightCamera.fetch.mainCamera) burst.CheckArrival(cam);
+            }
         }
 
         void ShakeCamera(Camera cam)
