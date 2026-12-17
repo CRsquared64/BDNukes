@@ -306,7 +306,7 @@ namespace BDNukes
 
             // a shot at a far rock that the player is watching is paced so it can be followed across space
             float speed = BeamSpeed;
-            if (shot.vessel != null && NukeSpaceFx.Watching && beamDistance > 100000d) speed = Mathf.Min(speed, (float)(beamDistance / WatchSeconds));
+            if (beamDistance > 100000d && ((shot.vessel != null && NukeSpaceFx.Watching) || NukeSettings.Current.paceFarShots)) speed = Mathf.Min(speed, (float)(beamDistance / WatchSeconds));
             travelled += speed * TimeWarp.fixedDeltaTime;
             if (travelled >= beamDistance)
             {
@@ -320,7 +320,7 @@ namespace BDNukes
             }
             Vector3d tip = muzzleWorld + beamDir * travelled;
             if (beam != null) beam.Follow(shot.vessel != null ? vessel.mainBody : shot.body, tip - vessel.mainBody.position);
-            if (shot.vessel != null && beamDistance > 20000d) NukeSpaceFx.BeamLive(vessel.mainBody, muzzleWorld - vessel.mainBody.position, tip - vessel.mainBody.position);
+            if (beamDistance > 100000d || (shot.vessel != null && beamDistance > 20000d)) NukeSpaceFx.BeamLive(vessel.mainBody, muzzleWorld - vessel.mainBody.position, tip - vessel.mainBody.position);
         }
 
         void Abort()

@@ -352,6 +352,7 @@ namespace BDNukes
         public float footprintDose = 1f;           // multiplies the footprint's dose rate (0 = cosmetic only)
         public bool megaAftermath = true;          // gigaton bursts: ground shock, pressure-wave echoes, ejecta rain (NukeMegaAftermath.cs)
         public bool worldDamage = true;            // blasts add up per world: scars, magma cracks, a stripped atmosphere, a shattered moon (NukeWorldDamage.cs)
+        public bool paceFarShots = false;          // a railgun shot over 100 km takes ~6 s to cross, so it can be watched (and filmed)
         public float worldHealDays = 20f;          // Kerbin days for a world's recorded damage to halve (only huge or rapid-fire blasts add up)
         public float worldKillScale = 1f;          // x the yield (kt) it takes to wreck each world; 0.1 = ten times easier
         public bool firestorm = true;              // big bursts over land start a firestorm within the thermal radius
@@ -543,6 +544,7 @@ namespace BDNukes
             n.TryGetValue("worldDamage", ref worldDamage);
             n.TryGetValue("worldKillScale", ref worldKillScale);
             n.TryGetValue("worldHealDays", ref worldHealDays);
+            n.TryGetValue("paceFarShots", ref paceFarShots);
             n.TryGetValue("firestormMinYield", ref firestormMinYield);
             n.TryGetValue("firestormDuration", ref firestormDuration);
             // ---- end world effects ----
@@ -771,6 +773,7 @@ namespace BDNukes
                 n.AddValue("worldDamage", B(worldDamage));
                 n.AddValue("worldKillScale", F(worldKillScale));
                 n.AddValue("worldHealDays", F(worldHealDays));
+                n.AddValue("paceFarShots", B(paceFarShots));
                 n.AddValue("firestormMinYield", F(firestormMinYield));
                 n.AddValue("firestormDuration", F(firestormDuration));
                 // ---- end world effects ----
