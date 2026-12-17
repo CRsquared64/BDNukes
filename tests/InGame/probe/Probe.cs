@@ -224,6 +224,11 @@ foreach(var fs in wd[1].Split(' ')){double f=double.Parse(fs);acc+=f;k++;
  foreach(var hd in new[]{0f,2.1f,4.2f}){pc.camHdg=(float)(-lo*Math.PI/180d)+hd;yield return new WaitForSecondsRealtime(1.5f);Snap("w"+k+"-map"+hd.ToString("F0"));}}
  MapView.ExitMapView();yield return new WaitForSecondsRealtime(2);
  Free(la,lo,-300,40,100);yield return new WaitForSecondsRealtime(1);Snap("w"+k+"-ground");}
+// wiggle the camera: the damage must stay locked to the ground / globe while it moves
+Free(la,lo,-6000,1500,200);yield return new WaitForSecondsRealtime(2);
+for(int wi=0;wi<10;wi++){camE=-6000+(wi%2==0?1:-1)*(wi*30);camU=1500+(wi%3)*40;yield return null;yield return null;Snap("wig-ground-"+wi);}
+MapView.EnterMapView();yield return new WaitForSecondsRealtime(2);{var pw=PlanetariumCamera.fetch;pw.SetTarget(b.MapObject);pw.SetDistance(Mathf.Clamp((float)(b.Radius*ScaledSpace.InverseScaleFactor*3.2d),pw.minDistance,pw.maxDistance));pw.camPitch=0.3f;
+for(int wi=0;wi<10;wi++){pw.camHdg+=0.05f;pw.camPitch=0.3f+0.05f*Mathf.Sin(wi);yield return null;yield return null;Snap("wig-map-"+wi);}}
 Log("WDONE");Log("DONE");yield break;}
 if(stage=="MUN"){ // moon breakup: shatter the Mun, film it in map view, then jump ahead to watch the ring settle
 SetOpt("chosen",true);SetOpt("enabled",true);Wipe();
@@ -262,7 +267,9 @@ FlightCamera.fetch.SetTargetVessel(v);FlightCamera.fetch.SetDistance(80);
 w0=Time.realtimeSinceStartup;while(true){aimAtO.Invoke(gun,new object[]{target});if((bool)aimerO.GetProperty("Aiming").GetValue(gun,null))break;if(Time.realtimeSinceStartup-w0>150){Log("aim timeout");break;}yield return null;}
 Snap("o"+shot+"-"+pr[0]+"-aligned");yf.SetValue(gun,float.Parse(pr[3]));
 object[] launch={target,null};weaponO.GetMethod("Launch").Invoke(gun,launch);Log("Launch: "+launch[1]);
-foreach(var dt in new[]{0.5f,1f,1f,1.5f,2f,3f}){yield return new WaitForSecondsRealtime(dt);Snap("o"+shot+"-"+pr[0]+"-fire-"+Time.frameCount);}
+int fi=0;foreach(var dt in new[]{0.5f,1f,1f,1.5f,2f,3f}){yield return new WaitForSecondsRealtime(dt);Snap("o"+shot+"-"+pr[0]+"-fire-"+Time.frameCount);
+if(++fi==4&&File.Exists(dir+"bisect.txt")){var nsT=T("NukeSettings");var curB=nsT.GetProperty("Current",SF)!=null?nsT.GetProperty("Current",SF).GetValue(null,null):nsT.GetField("Current",SF).GetValue(null);var dvF=curB.GetType().GetField("distantView");
+dvF.SetValue(curB,false);yield return new WaitForSecondsRealtime(0.4f);Snap("o"+shot+"-bisect-distant-OFF");dvF.SetValue(curB,true);yield return new WaitForSecondsRealtime(0.4f);Snap("o"+shot+"-bisect-distant-ON");}}
 MapView.EnterMapView();yield return new WaitForSecondsRealtime(2);var pcO=PlanetariumCamera.fetch;pcO.SetTarget(tb.MapObject);pcO.SetDistance(Mathf.Clamp((float)(tb.Radius*ScaledSpace.InverseScaleFactor*4d),pcO.minDistance,pcO.maxDistance));
 foreach(var dt in new[]{2f,3f,4f,6f}){yield return new WaitForSecondsRealtime(dt);Snap("o"+shot+"-"+pr[0]+"-map-"+Time.frameCount);}
 Log("shot "+shot+" done: "+Call(T("NukeWorldDamage"),"Status",tb));}

@@ -366,6 +366,7 @@ namespace BDNukes
         /// <summary>Called every frame (all scenes with scaled space).</summary>
         public static void Draw()
         {
+            BeginFrame();
             if (!NukeSettings.Current.worldDamage) return;
             NukeWorldDamage.Reapply();
             UploadTextures();
@@ -376,13 +377,32 @@ namespace BDNukes
                 if (dirty.Remove(r.body) || !vis.ContainsKey(r.body)) Rebuild(body);
                 var v = Get(r.body);
                 if (v == null) continue;
-                if (r.shattered) { NukeMoonDebris.Draw(body, r); continue; }
-                if (v.stage >= 1) DrawShell(body, r, v);
-                if (v.stage >= 2) DrawLocal(body, r, v);
+                if (r.shattered) { debrisJobs.Add(new Job { body = body, r = r, v = v }); continue; }
+                if (v.stage >= 1) shellJobs.Add(new Job { body = body, r = r, v = v });
+                if (v.stage >= 2 && PrepareLocal(body, r, v)) localJobs.Add(new Job { body = body, r = r, v = v });
             }
         }
 
-        static void DrawShell(CelestialBody body, NukeWorldRecord r, Vis v)
+        // The drawing itself happens in each camera's pre-cull, from that camera's own final pose: positions worked out
+        // earlier in the frame (LateUpdate) lag KSP's floating origin and camera by a frame, so the cracks and lava
+        // appeared to jump about whenever the camera moved.
+        sealed class Job { public CelestialBody body; public NukeWorldRecord r; public Vis v; }
+        static readonly List<Job> shellJobs = new List<Job>(), localJobs = new List<Job>(), debrisJobs = new List<Job>();
+
+        internal static void BeginFrame() { shellJobs.Clear(); localJobs.Clear(); debrisJobs.Clear(); }
+
+        internal static void PreCull(Camera cam)
+        {
+            if (cam == null || (shellJobs.Count == 0 && localJobs.Count == 0 && debrisJobs.Count == 0)) return;
+            bool scaled = (ScaledCamera.Instance != null && cam == ScaledCamera.Instance.cam) || (PlanetariumCamera.fetch != null && cam == PlanetariumCamera.Camera);
+            if (scaled) foreach (var j in shellJobs) RenderShell(cam, j.body, j.r, j.v);
+            if (HighLogic.LoadedSceneIsFlight && FlightCamera.fetch != null && cam == FlightCamera.fetch.mainCamera)
+                foreach (var j in localJobs) RenderLocal(cam, j.body, j.r, j.v);
+            if (debrisJobs.Count > 0 && cam == NukeSpaceFx.ViewCamera())
+                foreach (var j in debrisJobs) NukeMoonDebris.Draw(j.body, j.r);
+        }
+
+        static void RenderShell(Camera cam, CelestialBody body, NukeWorldRecord r, Vis v)
         {
             if (v.lava == null || sphere == null) return;
             Vector3 c = ScaledSpace.LocalToScaledSpace(body.position);
@@ -399,8 +419,8 @@ namespace BDNukes
             float heat = Mathf.Lerp(1f, 0.3f, Mathf.SmoothStep(0f, 1f, (float)(daysSince / 40d)));
             float pulse = 0.78f + 0.22f * Mathf.Sin(Time.time * 0.9f + (float)(r.seed % 100));
             if (v.lavaMat.HasProperty("_TintColor")) v.lavaMat.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f * heat * pulse));
-            Graphics.DrawMesh(sphere, m, v.charMat, 10, null, 0, null, false, false);
-            if (v.stage >= 2) Graphics.DrawMesh(sphere, m, v.lavaMat, 10, null, 0, null, false, false);
+            Graphics.DrawMesh(sphere, m, v.charMat, 10, cam, 0, null, false, false);
+            if (v.stage >= 2) Graphics.DrawMesh(sphere, m, v.lavaMat, 10, cam, 0, null, false, false);
         }
 
         // ------------------------------------------------------------------------------------------------------
@@ -414,11 +434,11 @@ namespace BDNukes
         static string builtBody;
         static int vertCount;
 
-        static void DrawLocal(CelestialBody body, NukeWorldRecord r, Vis v)
+        static bool PrepareLocal(CelestialBody body, NukeWorldRecord r, Vis v)
         {
             var av = FlightGlobals.ActiveVessel;
-            if (!HighLogic.LoadedSceneIsFlight || av == null || av.mainBody != body || v.cracks == null || v.cracks.Count == 0) return;
-            if (av.altitude > 120000d + body.Radius * 0.2d && !body.atmosphere) return;
+            if (!HighLogic.LoadedSceneIsFlight || av == null || av.mainBody != body || v.cracks == null || v.cracks.Count == 0) return false;
+            if (av.altitude > 120000d + body.Radius * 0.2d && !body.atmosphere) return false;
             Vector3d here = body.GetRelSurfaceNVector(av.latitude, av.longitude);
             if (Time.time > nextLocalRefresh) { nextLocalRefresh = Time.time + 15f; if (Time.time < localHotUntil) localDirty = true; }
             if (localDirty || builtBody != body.bodyName || Vector3d.Dot(here, builtAround) < Math.Cos(2500d / body.Radius))
@@ -426,6 +446,11 @@ namespace BDNukes
                 BuildLocal(body, v, here);
                 localDirty = false; builtBody = body.bodyName; builtAround = here;
             }
+            return lavaRibbon != null && ribbons.Count > 0;
+        }
+
+        static void RenderLocal(Camera cam, CelestialBody body, NukeWorldRecord r, Vis v)
+        {
             if (lavaRibbon == null || ribbons.Count == 0) return;
             UpdateRibbonVerts(body);
             if (ribbonMatLava == null)
@@ -440,8 +465,8 @@ namespace BDNukes
             float pulse = 0.8f + 0.2f * Mathf.Sin(Time.time * 1.3f);
             if (ribbonMatLava.HasProperty("_TintColor")) ribbonMatLava.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f * heat * pulse));
             if (ribbonMatChar.HasProperty("_TintColor")) ribbonMatChar.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.4f));
-            Graphics.DrawMesh(charRibbon, Matrix4x4.identity, ribbonMatChar, 0, null, 0, null, false, false);
-            Graphics.DrawMesh(lavaRibbon, Matrix4x4.identity, ribbonMatLava, 0, null, 0, null, false, false);
+            Graphics.DrawMesh(charRibbon, Matrix4x4.identity, ribbonMatChar, 0, cam, 0, null, false, false);
+            Graphics.DrawMesh(lavaRibbon, Matrix4x4.identity, ribbonMatLava, 0, cam, 0, null, false, false);
         }
 
         static Material ribbonMatLava, ribbonMatChar;
@@ -567,6 +592,9 @@ namespace BDNukes
     [KSPAddon(KSPAddon.Startup.EveryScene, false)]
     public class NukeWorldVisualsRunner : MonoBehaviour
     {
+        void OnEnable() { Camera.onPreCull += NukeWorldVisuals.PreCull; }
+        void OnDisable() { Camera.onPreCull -= NukeWorldVisuals.PreCull; }
+
         void LateUpdate()
         {
             if (!(HighLogic.LoadedSceneIsFlight || HighLogic.LoadedScene == GameScenes.TRACKSTATION || HighLogic.LoadedScene == GameScenes.SPACECENTER)) return;
