@@ -1796,19 +1796,31 @@ namespace BDNukes
             if (hiFx) inc = Mathf.Max(inc, 0.6f * HiGlow(t) * FadeHi);
             float flash = Mathf.Clamp01(fi);
             Color fire = NukeFireLighting.Blackbody(FireballKelvin);
-            // the flash is white; the glowing ball after it is its own blackbody colour
+            // The light scattered through hot near-ground dust is much warmer than
+            // the incandescent surface. The direct thermal pulse stays white.
+            float low = airW * (1f - SS(2f * R, 7f * R, hb));
+            float warm = low * SS(.25f, 1.4f, t);
+            fire = Color.Lerp(fire, new Color(1f, .36f, .085f), .87f * warm);
             Color fireCol = Color.Lerp(fire, new Color(0.96f, 0.97f, 1f), flash);
             float atmo = Mathf.Clamp01(airW + hiW);
             col = Color.Lerp(col, fireCol, atmo);
             intensity = Mathf.Min(intensity * Mathf.Lerp(1f, yieldK, atmo) + 5f * yieldK * inc, FireLightMaxIntensity);
-            float reach = airFx ? Mathf.Clamp(60f * R, 3000f, 60000f) : hiFx ? Mathf.Clamp(25f * Rh, 3000f, 80000f) : 0f;
-            range = Mathf.Max(range, reach);
+            // Contract the initial scene light as the cap lifts. A point light
+            // spanning 80 R kept filling the sun shadow long after the flash.
+            float afterPulse = low * SS(1f, 3f + tMax, t);
+            float lifted = SS(1f, 5f, capPosL.y / R);
+            range = Mathf.Lerp(range, Mathf.Min(range, 12f * R), afterPulse);
+            intensity *= 1f - .85f * afterPulse * lifted;
 
             // the screen pass: the light's strength at the fireball's core, falling off by inverse square beyond it.
             // In daylight the sun hides some of it; at night it's the only light there is.
-            float strength = (2.5f * flash * fade + 3f * inc) * yieldK * Mathf.Lerp(1f, 0.25f, daylight) * atmo;
+            // FireLight runs after CloudShadow. Keep the hot footprint tied to
+            // the fireball radius instead of expanding it with the cooling cap.
+            float footprint = low * (1f - lifted);
+            float strength = (2.5f * flash * fade + 3f * inc) * yieldK * Mathf.Lerp(1f, .25f + .36f * footprint, daylight) * atmo;
+            strength *= 1f - .9f * afterPulse * lifted;
             if (strength < 0.01f) return;
-            float core = 1.6f * Mathf.Max(capScale, R);
+            float core = Mathf.Lerp(1.6f * Mathf.Max(capScale, R), 2.6f * R, low);
             Vector3 worldPos = transform.TransformPoint(capPosL);
             // the wash reaches a few fireball sizes, not half the planet
             NukeVolumetric.AddFireLight(worldPos, core, Mathf.Clamp(8f * core, range, 80000f), fireCol * Mathf.Min(strength, 6f));
