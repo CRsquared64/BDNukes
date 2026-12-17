@@ -191,15 +191,24 @@ namespace BDNukes
                 int ry = (int)(ag / Math.PI * TexH) + 2;
                 double stretch = 1d / Math.Max(0.15d, Math.Cos(sc.lat * Math.PI / 180d));
                 int rx = Math.Min(TexW / 2, (int)(ag / (2d * Math.PI) * TexW * stretch) + 2);
+                double gLa = sc.lat * Math.PI / 180d, gSin = Math.Sin(gLa), gCos = Math.Cos(gLa), cosAg = Math.Cos(ag);
+                var colCos = new double[2 * rx + 1];
+                for (int dx = -rx; dx <= rx; dx++)
+                {
+                    int x = ((cx + dx) % TexW + TexW) % TexW;
+                    colCos[dx + rx] = Math.Cos(((x + 0.5) / TexW * 360d - 180d - sc.lon) * Math.PI / 180d);
+                }
                 for (int dy = -ry; dy <= ry; dy++)
                 {
                     int y = cy + dy; if (y < 0 || y >= TexH) continue;
-                    double la = (y + 0.5) / TexH * 180d - 90d;
+                    double la = ((y + 0.5) / TexH * 180d - 90d) * Math.PI / 180d;
+                    double rSin = Math.Sin(la) * gSin, rCos = Math.Cos(la) * gCos;
                     for (int dx = -rx; dx <= rx; dx++)
                     {
                         int x = ((cx + dx) % TexW + TexW) % TexW;
-                        double lo = (x + 0.5) / TexW * 360d - 180d;
-                        double ang = Math.Acos(Math.Max(-1d, Math.Min(1d, Vector3d.Dot(Unit(la, lo), g))));
+                        double dot = rSin + rCos * colCos[dx + rx];
+                        if (dot < cosAg) continue;
+                        double ang = Math.Acos(Math.Min(1d, dot));
                         if (ang > ag) continue;
                         float k = (float)(1d - ang / ag);
                         int i = y * TexW + x;
@@ -230,7 +239,7 @@ namespace BDNukes
                             double seg = Math.Acos(Math.Max(-1d, Math.Min(1d, Vector3d.Dot(p0, p1)))) * body.Radius / mPerPx;
                             float t0 = (float)i / Mathf.Max(1, c.pts.Count - 1);
                             float rBase = Mathf.Max(2.1f, (float)(c.widthM / mPerPx) * 0.5f);
-                            int steps = Mathf.Max(1, Mathf.CeilToInt((float)seg / Mathf.Max(0.6f, rBase * 0.3f)));
+                            int steps = Mathf.Max(1, Mathf.CeilToInt((float)seg / Mathf.Max(1.1f, rBase * 0.55f)));
                             for (int st = 0; st < steps; st++)
                             {
                                 double f = (double)st / steps;
@@ -376,7 +385,7 @@ namespace BDNukes
             if (!HighLogic.LoadedSceneIsFlight || av == null || av.mainBody != body || v.cracks == null || v.cracks.Count == 0) return;
             if (av.altitude > 120000d + body.Radius * 0.2d && !body.atmosphere) return;
             Vector3d here = body.GetRelSurfaceNVector(av.latitude, av.longitude);
-            if (Time.time > nextLocalRefresh) { nextLocalRefresh = Time.time + 6f; if (Time.time < localHotUntil) localDirty = true; }
+            if (Time.time > nextLocalRefresh) { nextLocalRefresh = Time.time + 15f; if (Time.time < localHotUntil) localDirty = true; }
             if (localDirty || builtBody != body.bodyName || Vector3d.Dot(here, builtAround) < Math.Cos(2500d / body.Radius))
             {
                 BuildLocal(body, v, here);
@@ -429,7 +438,7 @@ namespace BDNukes
             foreach (var c in v.cracks)
             {
                 List<RP> cur = null;
-                for (int i = 0; i < c.pts.Count && points < 3600; i++)
+                for (int i = 0; i < c.pts.Count && points < 2400; i++)
                 {
                     if (Vector3d.Dot(c.pts[i], here) < cosReach) { cur = null; continue; }
                     Vector3d a = c.pts[i], b = i + 1 < c.pts.Count ? c.pts[i + 1] : a;
@@ -488,6 +497,8 @@ namespace BDNukes
 
         static Vector3[] lavaVerts, charVerts;
 
+        static Vector3[] wpos = new Vector3[256];
+
         static void UpdateRibbonVerts(CelestialBody body)
         {
             if (lavaVerts == null) return;
@@ -496,13 +507,15 @@ namespace BDNukes
             foreach (var rb in ribbons)
             {
                 if (rb.Count < 2) continue;
+                if (wpos.Length < rb.Count) wpos = new Vector3[rb.Count + 64];
+                for (int k = 0; k < rb.Count; k++) wpos[k] = body.GetWorldSurfacePosition(rb[k].lat, rb[k].lon, rb[k].alt + 2.5d);
                 for (int k = 0; k < rb.Count; k++)
                 {
                     var p = rb[k];
-                    Vector3 w0 = body.GetWorldSurfacePosition(p.lat, p.lon, p.alt + 2.5d);
+                    Vector3 w0 = wpos[k];
                     Vector3 up = (w0 - (Vector3)body.position).normalized;
-                    Vector3 wa = k > 0 ? (Vector3)body.GetWorldSurfacePosition(rb[k - 1].lat, rb[k - 1].lon, rb[k - 1].alt) : w0;
-                    Vector3 wb = k + 1 < rb.Count ? (Vector3)body.GetWorldSurfacePosition(rb[k + 1].lat, rb[k + 1].lon, rb[k + 1].alt) : w0;
+                    Vector3 wa = k > 0 ? wpos[k - 1] : w0;
+                    Vector3 wb = k + 1 < rb.Count ? wpos[k + 1] : w0;
                     Vector3 tan = (wb - wa);
                     if (tan.sqrMagnitude < 1e-6f) tan = Vector3.Cross(up, Vector3.forward);
                     Vector3 lat = Vector3.Cross(up, tan).normalized;

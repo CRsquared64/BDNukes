@@ -61,7 +61,7 @@ namespace BDNukes
         static readonly List<Vector2> guv = new List<Vector2>();
         static readonly List<Color> gc = new List<Color>();
         static readonly List<int> gt = new List<int>();
-        static int frameParity;
+        static int ringTick; static int frameParity;
 
         // ------------------------------------------------------------------------------------------------ time
 
@@ -497,10 +497,12 @@ namespace BDNukes
                 }
 
                 // the rocks: all of them every frame while the breakup plays, half each frame afterwards
-                frameParity ^= 1;
+                ringTick = (ringTick + 1) & 7;
+                frameParity = ringTick & 1;
                 for (int m = 0; m < 2; m++)
                 {
-                    if (!compressed && m != frameParity) { DrawMesh(f, m, parentS); continue; }
+                    // once the ring has formed the rocks barely move on screen: each half is re-solved every 8th frame
+                    if (!compressed && (m != frameParity || (ringTick & 6) != 0)) { DrawMesh(f, m, parentS); continue; }
                     var V = f.mv[m]; var C = f.mc[m];
                     int vi = 0;
                     float heatBase = Mathf.Exp(-(float)tb / 13f);
