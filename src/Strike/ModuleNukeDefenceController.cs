@@ -28,8 +28,20 @@ namespace BDNukes
         [UI_FloatRange(minValue = 1f, maxValue = 10000f, stepIncrement = 1f, scene = UI_Scene.All)]
         public float yieldKt = 100f;
 
+        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "Firing", groupName = "odin")]
+        [UI_Toggle(enabledText = "Ask first", disabledText = "At will", scene = UI_Scene.All)]
+        public bool authorise = false;
+
+        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "Fire if unanswered (s)", guiFormat = "N0", groupName = "odin")]
+        [UI_FloatRange(minValue = 0f, maxValue = 900f, stepIncrement = 30f, scene = UI_Scene.All)]
+        public float authoriseAuto = 120f;
+
         [KSPField(isPersistant = true)] public double nextShotUT;
+        [KSPField(isPersistant = true)] public double shotsLeft = -1d;     // -1: a full magazine
+        [KSPField(isPersistant = true)] public double budgetUT;
         [KSPField] public float rechargeTime = 20f;
+        [KSPField] public float magazine = 6f;                              // shots it holds
+        [KSPField] public float shotRefill = 3600f;                         // game seconds to make one more shot
 
         [KSPField(guiActive = true, guiName = "Status", groupName = "odin")] public string status = "";
 
@@ -37,7 +49,21 @@ namespace BDNukes
         float nextScan;
         ModuleNukeRailgun gun;
 
-        public override string GetInfo() => "Watches for asteroids heading for a world and shoots them with the station's nuclear railguns, even when the station is far from the player.";
+        public override string GetInfo() => "Watches for asteroids heading for a world and shoots them with the station's nuclear railguns, even when the station is far from the player. " +
+            $"Holds {magazine:0} shots and makes another every {NukeStrikeMath.Duration(shotRefill)}. Can ask for your go-ahead before each shot.";
+
+        [KSPEvent(guiActive = true, guiName = "Defence drill: small rock (20 min)", groupName = "odin", active = true)]
+        public void DrillSmall() { StartDrill(0); }
+        [KSPEvent(guiActive = true, guiName = "Defence drill: medium rock (20 min)", groupName = "odin", active = true)]
+        public void DrillMedium() { StartDrill(1); }
+        [KSPEvent(guiActive = true, guiName = "Defence drill: large rock (20 min)", groupName = "odin", active = true)]
+        public void DrillLarge() { StartDrill(2); }
+
+        void StartDrill(int size)
+        {
+            if (NukeDefenceDrill.Spawn(vessel.mainBody, 1200d, size) == null)
+                ScreenMessages.PostScreenMessage("Could not start a defence drill here.", 5f, ScreenMessageStyle.UPPER_CENTER);
+        }
 
         public override void OnStart(StartState state)
         {
@@ -52,6 +78,8 @@ namespace BDNukes
             if (!armed) { status = "Standing down"; return; }
             if (!NukeSettings.Current.enabled) return;
             double now = Planetarium.GetUniversalTime();
+            double left = NukeDefenceBudget.Refilled(shotsLeft, budgetUT, now, magazine, shotRefill);
+            if (left < 1d) { status = $"Magazine empty (next shot in {NukeStrikeMath.Duration((1d - left) * shotRefill)})"; return; }
             if (now < nextShotUT) { status = $"Recharging ({nextShotUT - now:0} s)"; return; }
 
             if (gun == null || gun.vessel != vessel) gun = FindGun();
@@ -67,6 +95,11 @@ namespace BDNukes
                 foreach (var rock in NukeDefence.Scan(muzzle, rangeKm * 1000d))
                 {
                     if (threatsOnly && rock.threatens == null) continue;
+                    if (authorise)
+                    {
+                        var v = NukeDefenceAuth.Ask(vessel, rock, authoriseAuto);
+                        if (v != NukeDefenceAuth.Verdict.Go) { status = v == NukeDefenceAuth.Verdict.Hold ? "Held: " + rock.Name : "Awaiting authorisation: " + rock.Name; continue; }
+                    }
                     target = rock.vessel;
                     break;
                 }
@@ -82,8 +115,9 @@ namespace BDNukes
             if (!((IStrikeWeapon)gun).CanReach(t, out why, out _)) { status = why; return; }
             gun.yieldOverrideKt = yieldKt;
             ((IStrikeWeapon)gun).Launch(t, out why);
-            status = "Firing at " + target.vesselName;
+            status = $"Firing at {target.vesselName} ({left - 1d:0.#} shots left)";
             nextShotUT = now + rechargeTime;
+            shotsLeft = left - 1d; budgetUT = now;
             target = null;
         }
 

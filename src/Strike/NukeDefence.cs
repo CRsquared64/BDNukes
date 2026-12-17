@@ -161,6 +161,8 @@ namespace BDNukes
                 }
             }
             catch (Exception e) { Debug.LogWarning("[BDNukes]: Couldn't remove " + name + ": " + e.Message); }
+            NukeDefenceDrill.Destroyed(rock);
+            NukeDefenceAuth.Forget(rock);
             Debug.Log("[BDNukes]: Orbital defence destroyed " + name + " (" + kt.ToString("0.#", CultureInfo.InvariantCulture) + " kt).");
         }
     }
@@ -201,6 +203,14 @@ namespace BDNukes
             if (!(station.situation == Vessel.Situations.ORBITING || station.situation == Vessel.Situations.SUB_ORBITAL || station.situation == Vessel.Situations.ESCAPING)) return;
             double.TryParse(n.GetValue("nextShotUT"), NumberStyles.Float, CultureInfo.InvariantCulture, out double nextShot);
             if (now < nextShot) return;
+            double cap = double.TryParse(n.GetValue("magazine"), NumberStyles.Float, CultureInfo.InvariantCulture, out double mg) ? mg : 6d;
+            double refill = double.TryParse(n.GetValue("shotRefill"), NumberStyles.Float, CultureInfo.InvariantCulture, out double sr) ? sr : 3600d;
+            double left0 = double.TryParse(n.GetValue("shotsLeft"), NumberStyles.Float, CultureInfo.InvariantCulture, out double sl) ? sl : -1d;
+            double lastBudget = double.TryParse(n.GetValue("budgetUT"), NumberStyles.Float, CultureInfo.InvariantCulture, out double bu0) ? bu0 : 0d;
+            double left = NukeDefenceBudget.Refilled(left0, lastBudget, now, cap, refill);
+            if (left < 1d) return;
+            bool ask = bool.TryParse(n.GetValue("authorise"), out bool au) && au;
+            double autoSec = double.TryParse(n.GetValue("authoriseAuto"), NumberStyles.Float, CultureInfo.InvariantCulture, out double asx) ? asx : 120d;
             bool threatsOnly = !bool.TryParse(n.GetValue("threatsOnly"), out bool t) || t;
             double range = double.TryParse(n.GetValue("rangeKm"), NumberStyles.Float, CultureInfo.InvariantCulture, out double km) ? km * 1000d : 2e9;
             float yield = float.TryParse(n.GetValue("yieldKt"), NumberStyles.Float, CultureInfo.InvariantCulture, out float y) ? y : 100f;
@@ -210,6 +220,9 @@ namespace BDNukes
             foreach (var rock in NukeDefence.Scan(muzzle, range))
             {
                 if (threatsOnly && rock.threatens == null) continue;
+                if (ask && NukeDefenceAuth.Ask(station, rock, autoSec) != NukeDefenceAuth.Verdict.Go) continue;
+                n.SetValue("shotsLeft", (left - 1d).ToString("R", CultureInfo.InvariantCulture), true);
+                n.SetValue("budgetUT", now.ToString("R", CultureInfo.InvariantCulture), true);
                 n.SetValue("nextShotUT", (now + recharge).ToString("R", CultureInfo.InvariantCulture), true);
                 NukeSpaceFx.BeamShot(station.mainBody, muzzle - station.mainBody.position, rock.world - station.mainBody.position, 2.5);
                 string msg = $"O.D.I.N. {station.vesselName}: destroyed {rock.Name} ({NukeStrikeMath.Distance(rock.distance)} away)" +
