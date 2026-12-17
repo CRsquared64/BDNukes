@@ -56,9 +56,50 @@ namespace BDNukes
         }
 
         Mesh deckMesh;
+        NukeSurfaceFront shockFoot;
+
+        // The intersection of the shock sphere and the ground sphere, in the burst's
+        // tangent frame. The cap's existing terrain field already includes curvature.
+        internal void DrawShockFoot(Camera cam)
+        {
+            if (!airFx || merged || overOcean || !s.precursorDust || t <= 0f || hb >= 8f * R) return;
+            float rs = ShockRadius(t);
+            float strength = airW * (1f - SS(12f * R, 30f * R, rs)) * SS(0f, .18f, t);
+            if (strength < .01f || rs <= hb) return;
+            float radius = (float)(body.Radius + alt);
+            float drop = (rs * rs - hb * hb) / (2f * radius);
+            float r = Mathf.Sqrt(Mathf.Max(0f, rs * rs - (hb + drop) * (hb + drop)));
+            Vector3 eye = transform.InverseTransformPoint(cam.transform.position);
+            float distance = eye.magnitude;
+            if (r < .15f * R || distance > 1500f * r || distance - r > cam.farClipPlane) return;
+
+            if (shockFoot == null)
+                shockFoot = new NukeSurfaceFront(Mathf.Clamp(N(128), 56, 192));
+            int count = shockFoot.bearings.Length;
+            float span = 1.7f * (2f * Mathf.PI / count) * r;
+            // Leave a few pixels of windblown dust in a distant view, bounded by the ring size.
+            float width = Mathf.Min(.16f * r, Mathf.Max(.045f * r + .05f * R, .0025f * distance));
+            float field = groundTex != null ? 1f - SS(.82f * groundInfo.z, groundInfo.z, r) : 0f;
+            Color dust = Color.Lerp(skirtLight, new Color(1f, .93f, .8f), .65f)
+                * Mathf.Lerp(.24f, 1f, Mathf.Max(daylight * sunVisLow, Glow(t)));
+            strength *= SS(.15f * R, .8f * R, r) * (1f - .45f * haze) * (1f - .75f * deckNow.z);
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 b = shockFoot.bearings[i] * r;
+                float y = groundY - drop;
+                if (field > 0f)
+                    y = Mathf.Lerp(y, groundTex.GetPixelBilinear(.5f + .5f * b.x / groundInfo.z, .5f + .5f * b.y / groundInfo.z).r, field);
+                float gust = .5f + .5f * Mathf.Sin(13f * i + t * 2f);
+                dust.a = strength * (.46f + .18f * gust);
+                shockFoot.Set(i, new Vector3(b.x, y + width * (.22f + .12f * gust), b.y),
+                    eye, span, width * (.8f + .4f * gust), dust);
+            }
+            shockFoot.Draw(cam, transform);
+        }
 
         void DestroyEarlyFx()
         {
+            shockFoot?.Destroy();
             if (deckMats != null) foreach (var m in deckMats) if (m != null) Destroy(m);
             if (deckMesh != null) Destroy(deckMesh);
         }

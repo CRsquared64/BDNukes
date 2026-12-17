@@ -232,7 +232,8 @@ namespace BDNukes
             s.magneticStreamers = Toggle("Magnetic field streamers", s.magneticStreamers, Visual);
             s.burstLOD = Toggle("Burst LOD (many detonations)", s.burstLOD, Performance);
             s.groundAfterglow = Toggle("Ground afterglow", s.groundAfterglow, Visual);
-            s.debrisTrails = Toggle("Debris smoke trails", s.debrisTrails, Performance);
+            s.precursorDust = Toggle("Ground shock and arrival dust", s.precursorDust, Performance);
+            s.debrisTrails = Toggle("Debris smoke trails and arrival grit", s.debrisTrails, Performance);
             s.craftScorch = Toggle("Flash scorches nearby craft", s.craftScorch, Visual);
             s.distantView = Toggle("Show distant bursts in orbit", s.distantView, Visual);
             if (!NukeAftermath.Enabled) s.waterWaves = Toggle("Waves and ocean shock rings", s.waterWaves, Gameplay);
@@ -259,6 +260,7 @@ namespace BDNukes
                 s.magneticStreamers = Defaults.magneticStreamers;
                 s.burstLOD = Defaults.burstLOD;
                 s.groundAfterglow = Defaults.groundAfterglow;
+                s.precursorDust = Defaults.precursorDust;
                 s.debrisTrails = Defaults.debrisTrails;
                 s.craftScorch = Defaults.craftScorch;
                 s.distantView = Defaults.distantView;
@@ -297,6 +299,7 @@ namespace BDNukes
             }
             // the preset-driven values: editing one by hand switches to Custom
             bool cloudShadows = Toggle("Cloud shadow on the ground", s.cloudShadows, Performance);
+            if (cloudShadows) s.cloudShadowStrength = Slider("Cloud shadow strength", s.cloudShadowStrength, 0f, 1f, "0.00", Visual);
             int volRes = Mathf.RoundToInt(Slider("Cloud resolution (1 full, 2 half, 3 third)", s.volumetricResolution, 1f, 3f, "0", Performance));
             int volSteps = Mathf.RoundToInt(Slider("Raymarch steps (quality)", s.volumetricSteps, 16f, 128f, "0", Performance));
             if (cloudShadows != s.cloudShadows || volRes != s.volumetricResolution || volSteps != s.volumetricSteps)
@@ -316,6 +319,7 @@ namespace BDNukes
                 s.shockDistortion = Defaults.shockDistortion;
                 s.volumetricQuality = Defaults.volumetricQuality;
                 s.cloudShadows = Defaults.cloudShadows;
+                s.cloudShadowStrength = Defaults.cloudShadowStrength;
                 s.volumetricResolution = Defaults.volumetricResolution;
                 s.volumetricSteps = Defaults.volumetricSteps;
                 s.adaptivePerformance = Defaults.adaptivePerformance;

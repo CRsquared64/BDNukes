@@ -232,12 +232,14 @@ namespace BDNukes
         void OnEnable()
         {
             Camera.onPreCull += ShakeCamera;
+            Camera.onPreCull += DrawFronts;
             Camera.onPostRender += UnshakeCamera;
         }
 
         void OnDisable()
         {
             Camera.onPreCull -= ShakeCamera;
+            Camera.onPreCull -= DrawFronts;
             Camera.onPostRender -= UnshakeCamera;
             RestoreAllCameras();
         }
@@ -257,6 +259,18 @@ namespace BDNukes
             var cams = FlightCamera.fetch.cameras;
             if (cams != null) for (int i = 0; i < cams.Length; i++) if (cams[i] == cam) return true;
             return ScaledCamera.Instance != null && ScaledCamera.Instance.cam == cam;
+        }
+
+        void DrawFronts(Camera cam)
+        {
+            if (active.Count == 0 || !NukeSurfaceFront.FlightView(cam)) return;
+            for (int i = 0; i < active.Count; i++)
+            {
+                var burst = active[i];
+                if (burst == null) continue;
+                burst.DrawShockFoot(cam);
+                if (cam == FlightCamera.fetch.mainCamera) burst.CheckArrival(cam);
+            }
         }
 
         void ShakeCamera(Camera cam)
@@ -420,18 +434,18 @@ namespace BDNukes
             if (Event.current.type != EventType.Repaint || active.Count == 0) return;
             // Overlapping flashes combine like stacked translucent layers (1 - product of (1 - f)), and the
             // total is capped so a salvo can't white the screen out for seconds on end.
-            float clear = 1f, tint = 0f, stare = 0f, skyRed = 0f;
+            float clear = 1f, tint = 0f, skyRed = 0f;
             for (int i = 0; i < active.Count; i++)
             {
                 if (active[i] == null) continue;
                 active[i].GetScreenContribution(out float f, out float w);
                 clear *= 1f - Mathf.Clamp01(f);
                 tint = Mathf.Max(tint, w);
-                stare = Mathf.Max(stare, active[i].lastStare); skyRed = Mathf.Max(skyRed, active[i].lastSkyRed);
+                skyRed = Mathf.Max(skyRed, active[i].lastSkyRed);
             }
             var s = NukeSettings.Current;
-            // the combined flash is capped so a salvo can't white the screen out for seconds, but staring at a blast can
-            float flash = Mathf.Min(Mathf.Clamp01((1f - clear) * s.screenFlash), Mathf.Lerp(s.maxScreenFlash, 1f, stare));
+            // The configured ceiling applies even when looking directly into the flash.
+            float flash = Mathf.Min(Mathf.Clamp01((1f - clear) * s.screenFlash), s.maxScreenFlash);
             skyRed = Mathf.Clamp01(skyRed * s.screenTint);
             tint = Mathf.Clamp01(tint * s.screenTint);
             if (flash < 0.003f && tint < 0.003f && veil < 0.003f && skyRed < 0.003f) return;

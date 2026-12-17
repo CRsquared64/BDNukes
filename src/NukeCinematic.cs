@@ -738,6 +738,12 @@ namespace BDNukes
             }
             if (airFx || underwater)
             {
+                if (airFx && !overOcean && !merged && !soundPlayed && hb < 8f * R && s.precursorDust)
+                {
+                    // Budget this layer with the rest, but keep it out of the distant cloud haze.
+                    if (planning) plannedBase += 128;
+                    else arrival = new Layer(transform, "ShockArrival", NukeAssets.Smoke, Mathf.Min(N(128), 192), seed + 38, false);
+                }
                 shock = Make(transform, "ShockFront", NukeAssets.Ring, 1, seed + 13, false, false);
                 // over water the Wilson dome is part of the column's look, so it stays on every preset
                 if (s.wilsonCloud || underwater) wilson = Make(transform, "WilsonCloud", NukeAssets.Mist, 220, seed + 14, false);
@@ -791,7 +797,6 @@ namespace BDNukes
         float ShockRadius(float time) => R + c * Mathf.Max(0f, time);
         bool flashInit;
         float flashClock;
-        int flashFrame = -1;
 
         /// <summary>
         /// The white-out as the viewer lives it, in real seconds since the burst: full within a few frames, held a
@@ -804,7 +809,7 @@ namespace BDNukes
             float dec = Mathf.Clamp01(Mathf.Log10(1f + W / 10f) / 4f);          // 0 for a small blast .. 1 for ~100 Mt
             float hold = Mathf.Lerp(0.15f, 0.45f, dec);
             float fall = Mathf.Lerp(0.45f, 0.95f, dec);
-            float rise = SS(0f, 0.04f, tau);
+            float rise = SS(0f, 0.015f, tau);
             float x = Mathf.Max(0f, tau - hold) / fall;
             float body = Mathf.Exp(-x * 1.6f) * 0.8f + 0.2f * Mathf.Exp(-x * 0.5f) * (1f - SS(0f, 3.5f, x));
             float air = rise * body;
@@ -950,7 +955,8 @@ namespace BDNukes
                 UpdateWaterSurge();
             }
             if (ringWave != null) UpdateRingWaves();
-            UpdateAudioAndShake(cam);
+            // Local flight views check the final camera pose in pre-cull.
+            if (MapView.MapIsEnabled || !airFx || (cam != null && !cam.isActiveAndEnabled)) UpdateAudioAndShake(cam);
         }
 
         void UpdateAnchor()
@@ -1025,20 +1031,21 @@ namespace BDNukes
         {
             float rs = ShockRadius(t);
             float k = Mathf.Clamp01(t / 0.05f) * (1f - SS(10f * R, 30f * R, rs)) * airW;
-            bool on = k > 0.01f && t > 0f;
-            if (!on) return;
+            // Avoid a scene copy once the camera is inside the front.
+            float outside = SS(0.85f, 1.2f, camDist / Mathf.Max(rs, 1f));
+            if (s.shockDistortion <= 0f || k * outside < .01f) return;
             // Unity's sphere primitive has radius 0.5
             shockDome.transform.localPosition = Vector3.zero;
             shockDome.transform.localScale = Vector3.one * (2f * rs);
             NukeVolumetric.AddShock(shockDome.transform.localToWorldMatrix, shockMat);
-            // from inside the shell its silhouette surrounds the whole view: let it go once the front has passed
-            float outside = SS(0.85f, 1.2f, camDist / Mathf.Max(rs, 1f));
+            // Broaden the glancing highlight before it shrinks below a pixel.
+            float far = SS(8f, 45f, camDist / rs);
             shockMat.SetFloat("_Strength", 0.018f * s.shockDistortion * k * outside * Mathf.Pow(R / Mathf.Max(R, rs), 0.35f));
             // ground height in the sphere's own units (radius 0.5): a dome for surface bursts
             float gy = groundFx ? Mathf.Clamp(groundY / (2f * rs), -0.5f, 0.5f) : -1f;
             // a free air burst shows the shell as a clear bubble around the fireball
             // a real shock front is all but invisible: a faint sheen at most, the bending of the light doing the work
-            shockMat.SetVector("_ShockParams", new Vector4(gy, (groundFx ? 0.1f : 0.16f) * k * outside * Mathf.Max(daylight, 0.3f), 1f, 0f));
+            shockMat.SetVector("_ShockParams", new Vector4(gy, (groundFx ? 0.1f : 0.16f) * k * outside * Mathf.Max(daylight, 0.3f), 1f - .65f * far, 0f));
         }
 
         /// <summary>
@@ -1795,19 +1802,31 @@ namespace BDNukes
             if (hiFx) inc = Mathf.Max(inc, 0.6f * HiGlow(t) * FadeHi);
             float flash = Mathf.Clamp01(fi);
             Color fire = NukeFireLighting.Blackbody(FireballKelvin);
-            // the flash is white; the glowing ball after it is its own blackbody colour
+            // The light scattered through hot near-ground dust is much warmer than
+            // the incandescent surface. The direct thermal pulse stays white.
+            float low = airW * (1f - SS(2f * R, 7f * R, hb));
+            float warm = low * SS(.25f, 1.4f, t);
+            fire = Color.Lerp(fire, new Color(1f, .36f, .085f), .87f * warm);
             Color fireCol = Color.Lerp(fire, new Color(0.96f, 0.97f, 1f), flash);
             float atmo = Mathf.Clamp01(airW + hiW);
             col = Color.Lerp(col, fireCol, atmo);
             intensity = Mathf.Min(intensity * Mathf.Lerp(1f, yieldK, atmo) + 5f * yieldK * inc, FireLightMaxIntensity);
-            float reach = airFx ? Mathf.Clamp(60f * R, 3000f, 60000f) : hiFx ? Mathf.Clamp(25f * Rh, 3000f, 80000f) : 0f;
-            range = Mathf.Max(range, reach);
+            // Contract the initial scene light as the cap lifts. A point light
+            // spanning 80 R kept filling the sun shadow long after the flash.
+            float afterPulse = low * SS(1f, 3f + tMax, t);
+            float lifted = SS(1f, 5f, capPosL.y / R);
+            range = Mathf.Lerp(range, Mathf.Min(range, 12f * R), afterPulse);
+            intensity *= 1f - .85f * afterPulse * lifted;
 
             // the screen pass: the light's strength at the fireball's core, falling off by inverse square beyond it.
             // In daylight the sun hides some of it; at night it's the only light there is.
-            float strength = (2.5f * flash * fade + 3f * inc) * yieldK * Mathf.Lerp(1f, 0.25f, daylight) * atmo;
+            // FireLight runs after CloudShadow. Keep the hot footprint tied to
+            // the fireball radius instead of expanding it with the cooling cap.
+            float footprint = low * (1f - lifted);
+            float strength = (2.5f * flash * fade + 3f * inc) * yieldK * Mathf.Lerp(1f, .25f + .36f * footprint, daylight) * atmo;
+            strength *= 1f - .9f * afterPulse * lifted;
             if (strength < 0.01f) return;
-            float core = 1.6f * Mathf.Max(capScale, R);
+            float core = Mathf.Lerp(1.6f * Mathf.Max(capScale, R), 2.6f * R, low);
             Vector3 worldPos = transform.TransformPoint(capPosL);
             // the wash reaches a few fireball sizes, not half the planet
             NukeVolumetric.AddFireLight(worldPos, core, Mathf.Clamp(8f * core, range, 80000f), fireCol * Mathf.Min(strength, 6f));
@@ -1820,13 +1839,28 @@ namespace BDNukes
         {
             int n = flash.Begin();
             float fi = FlashIntensity(t);
-            // the wide halo sprites belong to the first instants: they shrink after ~1 s, so the flash's slow tail
-            // doesn't leave a huge white halo hanging over a megaton seen from far away
+            // Advance once per rendered frame. Both the halo and screen exposure
+            // recover in real seconds in slow motion, and stop in freeze mode.
+            if (!flashInit)
+            {
+                flashInit = true;
+                flashClock = restored && !replay ? 99f : .015f;
+            }
+            else if (NukeFXManager.FxRate > 0f) flashClock += Time.unscaledDeltaTime;
+            float bloom = airFx ? airW * Mathf.Clamp01(s.screenTint) * Mathf.Exp(-flashClock / 1.5f) : 0f;
             float scale = (1f + 2f * vacW + hiW) * Mathf.Lerp(1f, 0.3f, SS(0.3f + tMax, 1.5f + 3f * tMax, t));
             for (int i = 0; i < n; i++)
             {
                 float a = Mathf.Clamp01(fi * (i == 2 ? 1f : 0.7f * (1f - SS(0.5f + tMax, 2f + 3f * tMax, t))));
-                flash.Set(i, capPosL, R * FlashSizes[i % 3] * scale, new Color(0.92f, 0.95f, 1f, a), 0f);
+                float size = R * FlashSizes[i % 3] * scale;
+                Color color = new Color(.92f, .95f, 1f, a);
+                if (i == 0 && bloom > .002f)
+                {
+                    size = Mathf.Max(size, R * (6f + 18f * bloom));
+                    color = Color.Lerp(color, new Color(1f, .81f, .57f), 1f - Mathf.Clamp01(fi));
+                    color.a = Mathf.Max(a, .8f * bloom);
+                }
+                flash.Set(i, capPosL, size, color, 0f);
             }
             flash.End(n);
         }
@@ -2790,9 +2824,8 @@ namespace BDNukes
                     StartCoroutine(Echo(vol * 0.45f, Mathf.Lerp(2.5f, 6f, SS(1000f, 1e6f, W)), W >= 1e5f));
             }
 
-            // dust wave: only where the shock passes over bare ground near the burst (not over the sea, not from high airbursts)
-            if (!overOcean && hb < 8f * R)
-                NukeFXManager.AddDustVeil(0.5f * Mathf.Clamp01(18f * R / (camDist + R)) * airSound, Color.Lerp(DustDark, DustLight, 0.5f));
+            if (arrival != null && s.precursorDust && cam.isActiveAndEnabled && !MapView.MapIsEnabled)
+                StartArrival(cam, airSound);
             NukeFXManager.Instance.AddShake(closeness * airSound, 1.5f + 3f * closeness);
             NukeFXManager.Instance.AddShake(0.2f * Mathf.Max(closeness, 0.15f) * airSound, 12f);
         }
@@ -2810,7 +2843,7 @@ namespace BDNukes
             }
         }
 
-        internal float lastStare, lastSkyRed;
+        internal float lastSkyRed;
 
         /// <summary>
         /// The sky briefly turns red after a big airburst (the fireball's glow, and NO2 and dust in the shock-heated air),
@@ -2855,27 +2888,17 @@ namespace BDNukes
             if (Physics.Raycast(cam.transform.position, toFire, d * 0.98f, 1 << 15)) vis *= 0.3f;
 
             // In vacuum nothing scatters or absorbs the X-ray/optical pulse, so it blinds from much further away.
-            float reach = 16f * R * airW + 30f * R * hiW + 80f * R * vacW;      // distance where the flash is full strength; it falls off as 1/d^2 beyond
+            float reach = 56f * R * airW + 30f * R * hiW + 80f * R * vacW;      // distance where the flash is full strength; it falls off as 1/d^2 beyond
             // the eye (or camera) stops down after the first instants, so a megaton's seconds-long thermal pulse
             // reads as a blinding glare rather than seconds of solid white screen
-            // looking straight at it, the flash is blinding: it whites the screen out and the glare lingers
             float stare = SS(0.55f, 0.93f, facing);
-            float adapt = Mathf.Lerp(1f, Mathf.Lerp(0.4f, 0.8f, stare), SS(0.3f, 4f, t));
+            float adapt = Mathf.Lerp(1f, Mathf.Lerp(0.4f, 0.8f, stare), SS(0.3f, 4f, flashClock));
             float reachK = Mathf.Clamp01((reach / (d + 1f)) * (reach / (d + 1f)));    // inverse square of the distance
-            // The screen flash runs on its own real-time clock: slow motion stretches effect time ~4x, which delayed the
-            // peak and dragged the tail out. A restored cloud (scene change, reload) doesn't flash again.
-            if (!flashInit) { flashInit = true; flashClock = (restored && !replay) ? 99f : 0f; }
-            if (flashFrame != Time.frameCount)
-            {
-                flashFrame = Time.frameCount;
-                if (NukeFXManager.FxRate > 0f) flashClock += Time.unscaledDeltaTime;
-            }
             flashAmount = ScreenFlash(flashClock) * adapt * reachK * vis;
             flashAmount = Mathf.Clamp01(flashAmount * (1f + 2.4f * stare * reachK));
-            lastStare = stare * Mathf.Clamp01(1.5f * flashAmount) * reachK;
             if (airFx) tintAmount = 0.35f * airW * Mathf.Pow(Glow(t), 0.8f) * Mathf.Clamp01(15f * R / (d + 1f)) * vis * Mathf.Lerp(1f, 0.3f, SS(1f, 5f, flashClock));
             // bloom: a warm veil that outlasts the flash and reaches further, so a big blast seen from afar still blooms
-            if (airFx) tintAmount = Mathf.Max(tintAmount, 0.22f * airW * Mathf.Exp(-flashClock / 2.5f) * Mathf.Clamp01(40f * R / (d + 1f)) * vis);
+            if (airFx) tintAmount = Mathf.Max(tintAmount, 0.42f * airW * Mathf.Exp(-flashClock / 1.5f) * Mathf.Clamp01(100f * R / (d + 1f)) * vis);
             if (airFx) tintAmount *= AtmosphereK;
             lastSkyRed = SkyRedness(d);
             if (hiFx) tintAmount = Mathf.Max(tintAmount, 0.2f * hiW * HiGlow(t) * Mathf.Clamp01(15f * Rh / (d + 1f)) * vis);
