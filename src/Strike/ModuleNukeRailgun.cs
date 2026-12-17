@@ -187,6 +187,7 @@ namespace BDNukes
             chargeSfx.volume = Mathf.Clamp01(NukeSettings.Current.volumeRailgun) * GameSettings.SHIP_VOLUME;
             chargeSfx.Play();
             TimeWarp.SetRate(0, true);
+            NukeDirector.OnShot(this, t, beamDistance);
             status = $"Railgun charging: {YieldLabel()} at {t.name}.";
             ScreenMessages.PostScreenMessage(status, 4f, ScreenMessageStyle.UPPER_CENTER);
             return null;   // nothing to follow; the beam and detonation play where aimed
@@ -248,6 +249,9 @@ namespace BDNukes
             restoreSas = false;
         }
 
+        /// <summary>How far along its path the beam head is (0 at the muzzle, 1 at the target); for the director's camera.</summary>
+        internal float BeamProgress01 => !firing ? 1f : beamDistance > 0d ? (float)Math.Max(0d, Math.Min(1d, travelled / beamDistance)) : 0f;
+
         Vector3 MuzzleForward()
         {
             var muzzle = string.IsNullOrEmpty(muzzleTransform) ? null : part.FindModelTransform(muzzleTransform);
@@ -307,7 +311,7 @@ namespace BDNukes
 
             // a shot at a far rock that the player is watching is paced so it can be followed across space
             float speed = BeamSpeed;
-            if (beamDistance > 100000d && ((shot.vessel != null && NukeSpaceFx.Watching) || NukeSettings.Current.paceFarShots)) speed = Mathf.Min(speed, (float)(beamDistance / WatchSeconds));
+            if (beamDistance > 100000d && ((shot.vessel != null && NukeSpaceFx.Watching) || NukeSettings.Current.paceFarShots || NukeDirector.Active)) speed = Mathf.Min(speed, (float)(beamDistance / WatchSeconds));
             travelled += speed * TimeWarp.fixedDeltaTime;
             if (travelled >= beamDistance)
             {

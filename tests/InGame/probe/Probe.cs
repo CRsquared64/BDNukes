@@ -290,6 +290,7 @@ var asmT=gunT.GetType().Assembly;var ttT=asmT.GetType("BDNukes.StrikeTarget");va
 var yfT=gunT.GetType().GetField("yieldOverrideKt",BindingFlags.NonPublic|BindingFlags.Instance);
 var mun=FlightGlobals.Bodies.Find(x=>x.bodyName=="Mun");var kerb=mun.referenceBody;
 object tgtT=Activator.CreateInstance(ttT);ttT.GetField("body").SetValue(tgtT,mun);ttT.GetField("lat").SetValue(tgtT,0d);ttT.GetField("lon").SetValue(tgtT,0d);ttT.GetField("name").SetValue(tgtT,"Mun");
+Wipe();foreach(var bb0 in FlightGlobals.Bodies)try{T("NukeWorldDamage").GetMethod("Reset",SF).Invoke(null,new object[]{bb0});}catch{}   // no leftover clouds, alert markers or damage from earlier tests
 GameEvents.onHideUI.Fire();foreach(var c in FindObjectsOfType<Canvas>())if(c.renderMode!=RenderMode.WorldSpace)c.enabled=false;
 FlightCamera.fetch.SetTargetVessel(v);FlightCamera.fetch.SetDistance(60);TimeWarp.SetRate(0,true);
 foreach(var vv in FlightGlobals.Vessels)try{vv.orbitRenderer.drawMode=OrbitRenderer.DrawMode.OFF;}catch{}
@@ -310,7 +311,7 @@ int utFrom=345;
 IEnumerator Seg(int n,Action each,int warm=0){for(int w=0;w<warm;w++){cu=0f;hideLines();each();yield return null;}for(int i=0;i<n;i++){cu=n>1?(float)i/(n-1):1f;
  if(fr==20){object[] lau={tgtT,null};yfT.SetValue(gunT,1e9f);weaponT.GetMethod("Launch").Invoke(gunT,lau);Log("Launch: "+lau[1]);}
  if(fr>=utFrom){double rate=fr<620?4.0:fr<740?Mathf.Lerp(4f,110000f,Mathf.Pow((fr-620)/120f,2f)):Mathf.Lerp(110000f,250000f,(fr-740)/160f);Planetarium.SetUniversalTime(Planetarium.GetUniversalTime()+(rate-1.0)/30.0);}
- hideLines();each();yield return new WaitForEndOfFrame();var tx=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(dir+"trailer/f"+fr.ToString("D4")+".jpg",tx.EncodeToJPG(93));Destroy(tx);fr++;}}
+ hideLines();each();if(fr%30==0){try{var sc=ScaledCamera.Instance.cam;var vp=sc.WorldToViewportPoint(ScaledSpace.LocalToScaledSpace(mun.position));Log("  f"+fr+" mun viewport="+vp.x.ToString("F2")+","+vp.y.ToString("F2")+" z="+(vp.z>0?"front":"behind")+" fov="+sc.fieldOfView.ToString("F1"));}catch{}}yield return new WaitForEndOfFrame();var tx=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(dir+"trailer/f"+fr.ToString("D4")+".jpg",tx.EncodeToJPG(93));Destroy(tx);fr++;}}
 // A: the station, charging (lit side)
 cineFn=()=>{var up=UpV();var c=(Vector3)v.GetWorldPos3D();var sd=((Vector3)(Planetarium.fetch.Sun.position-(Vector3d)c)).normalized;var side=Vector3.Cross(up,sd).normalized;float a=L(-1.0f,1.0f);var pos=c+(sd*Mathf.Cos(a)+side*Mathf.Sin(a))*L(46f,30f)+up*L(8f,18f);SetCam(pos,Quaternion.LookRotation(c-pos+up*2f,up));};
 yield return Seg(100,()=>{},15);

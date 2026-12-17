@@ -249,6 +249,9 @@ namespace BDNukes
             s.maxScreenFlash = Slider("Combined flash limit", s.maxScreenFlash, 0f, 1f, "0.00", Visual);
             s.cameraShake = Slider("Camera shake", s.cameraShake, 0f, 2f, "0.00", Visual);
             s.volume = Slider("Volume", s.volume, 0f, 2f, "0.00", Visual);
+            s.volumeRailgun = Slider("Railgun volume", s.volumeRailgun, 0f, 2f, "0.00", Visual);
+            s.volumeAftermath = Slider("Aftermath rumble volume", s.volumeAftermath, 0f, 2f, "0.00", Visual);
+            s.blastEcho = Toggle("Echo of megaton-class blasts", s.blastEcho, Visual);
             if (ResetSection())
             {
                 s.enabled = Defaults.enabled;
@@ -272,6 +275,9 @@ namespace BDNukes
                 s.maxScreenFlash = Defaults.maxScreenFlash;
                 s.cameraShake = Defaults.cameraShake;
                 s.volume = Defaults.volume;
+                s.volumeRailgun = Defaults.volumeRailgun;
+                s.volumeAftermath = Defaults.volumeAftermath;
+                s.blastEcho = Defaults.blastEcho;
             }
         }
 
@@ -388,6 +394,8 @@ namespace BDNukes
             if (moved != scale) s.worldKillScale = Mathf.Pow(10f, moved);
             s.worldHealDays = Slider("Days for damage to halve", s.worldHealDays, 1f, 200f, "0.##", Gameplay);
             s.paceFarShots = Toggle("Pace far railgun shots (~6 s)", s.paceFarShots, Gameplay);
+            s.worldAshSky = Toggle("Ash haze in a damaged world's low sky", s.worldAshSky, Visual);
+            s.worldConsequences = Toggle("Career: wrecking a world costs reputation", s.worldConsequences, Gameplay);
             GUILayout.Label("World health");
             GUILayout.Label(NukeWorldHealth.Readout(FlightGlobals.currentMainBody));
             var body = FlightGlobals.currentMainBody;
@@ -402,6 +410,8 @@ namespace BDNukes
                 s.worldKillScale = Defaults.worldKillScale;
                 s.worldHealDays = Defaults.worldHealDays;
                 s.paceFarShots = Defaults.paceFarShots;
+                s.worldAshSky = Defaults.worldAshSky;
+                s.worldConsequences = Defaults.worldConsequences;
             }
         }
 
@@ -444,6 +454,8 @@ namespace BDNukes
             s.cinematicCameraCrewed = Toggle("Include crewed vessels", s.cinematicCameraCrewed, Visual);
             s.cinematicCameraDistance = Slider("Camera distance (cloud sizes)", s.cinematicCameraDistance, 1.5f, 10f, "0.0", Visual);
             s.cinematicCameraOrbitPeriod = Slider("Camera orbit period (s)", s.cinematicCameraOrbitPeriod, 20f, 900f, "0", Visual);
+            s.directorMode = Toggle("Director mode: film railgun shots automatically", s.directorMode, Visual);
+            s.directorFull = Toggle("Director: full sequence (off = one cut)", s.directorFull, Visual);
             s.cinematicSlowMo = Toggle("Slow motion at the flash (effects only)", s.cinematicSlowMo, Visual);
             s.cinematicSlowMoRate = Slider("Slow motion speed", s.cinematicSlowMoRate, 0.05f, 1f, "0.00", Visual);
             s.cinematicSlowMoTime = Slider("Slow motion duration (s)", s.cinematicSlowMoTime, 0.5f, 20f, "0.0", Visual);
@@ -463,6 +475,8 @@ namespace BDNukes
                 s.cinematicCameraCrewed = Defaults.cinematicCameraCrewed;
                 s.cinematicCameraDistance = Defaults.cinematicCameraDistance;
                 s.cinematicCameraOrbitPeriod = Defaults.cinematicCameraOrbitPeriod;
+                s.directorMode = Defaults.directorMode;
+                s.directorFull = Defaults.directorFull;
                 s.cinematicSlowMo = Defaults.cinematicSlowMo;
                 s.cinematicSlowMoRate = Defaults.cinematicSlowMoRate;
                 s.cinematicSlowMoTime = Defaults.cinematicSlowMoTime;

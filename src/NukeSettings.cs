@@ -358,6 +358,8 @@ namespace BDNukes
         public bool worldDamage = true;            // blasts add up per world: scars, magma cracks, a stripped atmosphere, a shattered moon (NukeWorldDamage.cs)
         public bool paceFarShots = false;          // a railgun shot over 100 km takes ~6 s to cross, so it can be watched (and filmed)
         public float worldHealDays = 20f;          // Kerbin days for a world's recorded damage to halve (only huge or rapid-fire blasts add up)
+        public bool directorMode = false;          // railgun shots are filmed automatically: orbit the station, over the barrel, along the beam, the target as it dies (NukeDirector.cs)
+        public bool directorFull = true;           // full sequence (with the map fly-along for far shots); off = one cut over the barrel, then the target
         public bool worldAshSky = true;            // a damaged world hazes its own low sky with ash (NukeWorldConsequences.cs)
         public bool worldConsequences = false;     // career: wrecking a world costs reputation (the Kerbals do not forget)
         public float worldKillScale = 1f;          // x the yield (kt) it takes to wreck each world; 0.1 = ten times easier
@@ -551,6 +553,8 @@ namespace BDNukes
             n.TryGetValue("firestorm", ref firestorm);
             n.TryGetValue("megaAftermath", ref megaAftermath);
             n.TryGetValue("worldDamage", ref worldDamage);
+            n.TryGetValue("directorMode", ref directorMode);
+            n.TryGetValue("directorFull", ref directorFull);
             n.TryGetValue("worldAshSky", ref worldAshSky);
             n.TryGetValue("worldConsequences", ref worldConsequences);
             n.TryGetValue("worldKillScale", ref worldKillScale);
@@ -883,6 +887,8 @@ namespace BDNukes
                 n.AddValue("firestorm", B(firestorm));
                 n.AddValue("megaAftermath", B(megaAftermath));
                 n.AddValue("worldDamage", B(worldDamage));
+                n.AddValue("directorMode", B(directorMode));
+                n.AddValue("directorFull", B(directorFull));
                 n.AddValue("worldAshSky", B(worldAshSky));
                 n.AddValue("worldConsequences", B(worldConsequences));
                 n.AddValue("worldKillScale", F(worldKillScale));
