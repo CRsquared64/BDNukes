@@ -35,6 +35,7 @@ Includes everything in 2.0.1 below.
 - New setting *Pace far railgun shots*: a shot over 100 km takes about 6 s to cross so it can be watched; the beam is drawn along its whole length from orbit.
 
 ### Fixed
+- **Gigaton ground blasts (#25, #26).** The classic fireball forms a rounded dome before the stem rises, with softer shading under the cap. Magma cracks fade at the horizon and leave a warm glow over the blast site.
 - **Extreme classic clouds (#26).** Limited the size of mushroom clouds and water columns to keep their volume inside camera range. Flat cloud shadows fade out at gigaton scale to avoid dark bands across the horizon.
 - Space effects (railgun beam seen from the map, burst sprites, debris) are drawn from the view camera's pre-cull, so they no longer lag or slide while the camera moves (#27).
 - Settings now save all overrides, including radiation, fallout and blast physics, without rounding small values away.
