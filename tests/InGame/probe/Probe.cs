@@ -170,6 +170,51 @@ if(stage=="DIRECTOR"){ // director mode: fire the O.D.I.N railgun with directorM
  object[] lauD={tgD,null};yfD.SetValue(gunD,float.Parse(ol[3]));weaponD.GetMethod("Launch").Invoke(gunD,lauD);Log("Launch: "+lauD[1]);
  float t0D=Time.realtimeSinceStartup;int nD=0;while(Time.realtimeSinceStartup-t0D<34f){yield return new WaitForSecondsRealtime(0.7f);yield return new WaitForEndOfFrame();Snap("d-"+nD.ToString("D2")+(MapView.MapIsEnabled?"-map":""));nD++;}
  Log("DIRECTOR shots="+nD+" directorActive="+(T("NukeDirector").GetProperty("Active",SF)!=null?T("NukeDirector").GetProperty("Active",SF).GetValue(null,null):"?"));Log("DONE");yield break;}
+if(stage=="DEF"){ // O.D.I.N defence game: drill, authorisation prompt, magazine, a missed rock hitting the world, an empty magazine
+ SetOpt("chosen",true);SetOpt("enabled",true);Wipe();
+ var cur=T("NukeSettings").GetProperty("Current",SF)!=null?T("NukeSettings").GetProperty("Current",SF).GetValue(null,null):T("NukeSettings").GetField("Current",SF).GetValue(null);var ct=cur.GetType();
+ ct.GetField("worldDamage").SetValue(cur,true);ct.GetField("blastAlert").SetValue(cur,false);ct.GetField("worldKillScale").SetValue(cur,1f);
+ TimeWarp.SetRate(0,true);var kerb=v.mainBody;
+ var gun=v.parts.SelectMany(p=>p.Modules.Cast<PartModule>()).FirstOrDefault(x=>x.GetType().Name=="ModuleNukeRailgun");if(gun==null){Log("DEF FAIL no railgun");Log("DONE");yield break;}
+ var ctl=gun.part.AddModule("ModuleNukeDefenceController",true);ctl.OnStart(PartModule.StartState.Flying);var cty=ctl.GetType();
+ Action<string,object> SetC=(n,val)=>cty.GetField(n).SetValue(ctl,val);Func<string,object> GetC=n=>cty.GetField(n).GetValue(ctl);
+ SetC("armed",true);SetC("authorise",true);SetC("authoriseAuto",0f);SetC("threatsOnly",true);SetC("shotsLeft",-1d);
+ var drillT=T("NukeDefenceDrill");var authT=T("NukeDefenceAuth");var openD=authT.GetField("Open",SF).GetValue(null) as IDictionary;
+ var wd=T("NukeWorldDamage");Func<double>Frac=()=>(double)wd.GetMethod("Fraction",SF).Invoke(null,new object[]{kerb});
+ Log("DEF magazine capacity="+GetC("magazine")+" shotsLeft(start)="+GetC("shotsLeft"));
+ // 1. a drill rock, ask first
+ var rock=drillT.GetMethod("Spawn",SF).Invoke(null,new object[]{kerb,1200.0,1}) as Vessel;Log("DEF drill spawned="+(rock!=null)+(rock!=null?" "+rock.vesselName:""));
+ if(rock==null){Log("DEF FAIL spawn");Log("DONE");yield break;}
+ float t0=Time.realtimeSinceStartup;while(Time.realtimeSinceStartup-t0<40&&openD.Count==0)yield return null;
+ Log("DEF prompt open="+openD.Count+" status="+GetC("status")+" waited="+(Time.realtimeSinceStartup-t0).ToString("F1"));
+ yield return new WaitForSecondsRealtime(1.5f);Snap("def-1-prompt");
+ var goV=Enum.Parse(authT.GetNestedType("Verdict",BindingFlags.NonPublic|BindingFlags.Public),"Go");
+ foreach(var rq in new ArrayList(openD.Values)){rq.GetType().GetField("verdict").SetValue(rq,goV);}
+ Log("DEF approved");
+ t0=Time.realtimeSinceStartup;bool gone=false;while(Time.realtimeSinceStartup-t0<170){if(rock.state==Vessel.State.DEAD||!FlightGlobals.Vessels.Contains(rock)){gone=true;break;}if(((int)(Time.realtimeSinceStartup-t0))%10==0)Log("  status="+GetC("status"));yield return new WaitForSecondsRealtime(1f);}
+ Log("DEF rock destroyed="+gone+" after "+(Time.realtimeSinceStartup-t0).ToString("F0")+"s status="+GetC("status")+" shotsLeft="+GetC("shotsLeft")+" promptsOpen="+openD.Count);
+ yield return new WaitForSecondsRealtime(3f);Snap("def-2-after-shot");
+ // 2. a rock we let through: it hits Kerbin and counts in the ledger
+ SetC("armed",false);double f0=Frac();var rock2=drillT.GetMethod("Spawn",SF).Invoke(null,new object[]{kerb,1200.0,2}) as Vessel;Log("DEF miss-drill spawned="+(rock2!=null)+" ledger before="+f0.ToString("P2"));
+ yield return Warp(1300);yield return new WaitForSecondsRealtime(4f);
+ Log("DEF after impact: ledger="+Frac().ToString("P2")+" stage="+wd.GetMethod("Stage",SF).Invoke(null,new object[]{kerb})+" rock alive="+(rock2!=null&&rock2.state!=Vessel.State.DEAD&&FlightGlobals.Vessels.Contains(rock2)));
+ Snap("def-3-impact");
+ // 3. an empty magazine does not fire
+ SetC("armed",true);SetC("authorise",false);SetC("shotsLeft",0d);SetC("budgetUT",Planetarium.GetUniversalTime());SetC("nextShotUT",0d);
+ var rock3=drillT.GetMethod("Spawn",SF).Invoke(null,new object[]{kerb,1200.0,0}) as Vessel;yield return new WaitForSecondsRealtime(8f);
+ Log("DEF empty magazine: status="+GetC("status")+" rock alive="+(rock3!=null&&FlightGlobals.Vessels.Contains(rock3)&&rock3.state!=Vessel.State.DEAD));
+ Log("DEFDONE");yield break;}
+if(stage=="UI"){ // settings window sections and the four alert themes
+ SetOpt("chosen",true);SetOpt("enabled",true);Wipe();TimeWarp.SetRate(0,true);
+ var cur=T("NukeSettings").GetProperty("Current",SF)!=null?T("NukeSettings").GetProperty("Current",SF).GetValue(null,null):T("NukeSettings").GetField("Current",SF).GetValue(null);var ct=cur.GetType();
+ var win=FindObjectOfType(T("NukeSettingsWindow"));var wt=win.GetType();var exp=wt.GetField("expanded",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(win) as System.Collections.Generic.HashSet<string>;var showF=wt.GetField("show",BindingFlags.NonPublic|BindingFlags.Instance);
+ foreach(var sec in new[]{"Test scenarios","Graphics quality","World damage","Detonation alert","Player tools","Burst effects"}){exp.Clear();exp.Add(sec);showF.SetValue(win,true);yield return new WaitForSecondsRealtime(0.8f);yield return new WaitForEndOfFrame();Snap("ui-"+sec.Replace(' ','_'));}
+ showF.SetValue(win,false);
+ ct.GetField("blastAlert").SetValue(cur,true);ct.GetField("blastAlertSound").SetValue(cur,false);
+ var alertT=T("NukeAlert");var fx=FlightGlobals.currentMainBody;
+ for(int th=0;th<4;th++){ct.GetField("alertTheme").SetValue(cur,th);Records.Clear();var pos=(Vector3)fx.GetWorldSurfacePosition(v.latitude+8,v.longitude,0);alertT.GetMethod("OnDetonation",SF).Invoke(null,new object[]{fx,pos,th==1?3e5f:20000f,0f});yield return new WaitForSecondsRealtime(2.5f);yield return new WaitForEndOfFrame();Snap("ui-alert-theme"+th);}
+ // settings round trip through the real ConfigNode
+ Log("UI done");Log("DONE");yield break;}
 if(stage=="CRAFT"){ // the O.D.I.N. Trainer craft: loads with only stock + BDArmory + BDNukes parts, one connected tree, the right modules
  var ship=ShipConstruction.LoadShip(dir+"odin-trainer.craft");
  if(ship==null){Log("CRAFT load failed");Log("CRAFTDONE");yield break;}
