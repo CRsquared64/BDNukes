@@ -170,6 +170,7 @@ namespace BDNukes
             startDist = easeFrom = Mathf.Max(fc.Distance, fc.minDistance);
             easeT = 0f;
             active = true;
+            Debug.Log("[BDNukes]: Cinematic camera on: cloud size " + size.ToString("F0") + " m, from " + startDist.ToString("F0") + " m out to " + desiredDist.ToString("F0") + " m (max " + fc.maxDistance.ToString("F0") + "), vessel " + (FlightGlobals.ActiveVessel != null ? FlightGlobals.ActiveVessel.vesselName : "none"));
             graceUntil = Time.unscaledTime + 0.4f;
             // follow the rise and a while after; never longer than the cloud
             endTime = Time.unscaledTime + Mathf.Max(0f, -c.Age) + Mathf.Min(c.Life, c.RiseTime * 1.3f + 45f);
@@ -181,6 +182,7 @@ namespace BDNukes
         {
             if (!active) return;
             active = false;
+            Debug.Log("[BDNukes]: Cinematic camera off (restore target " + restoreTarget + "), active vessel " + (FlightGlobals.ActiveVessel != null ? FlightGlobals.ActiveVessel.vesselName : "none") + ", distance " + (FlightCamera.fetch != null ? FlightCamera.fetch.Distance.ToString("F0") : "?") + " m, saved " + savedDist.ToString("F0") + " m");
             NukeFXManager.CinematicRate = 1f;
             var fc = FlightCamera.fetch;
             if (fc != null)
