@@ -17,7 +17,16 @@ Includes everything in 2.0.1 below.
 - **EMP Backup Circuit** part.
 - Settings window: *World damage* section (toggles, wreck-yield slider, a readout, *Test: +10% to this world*, *Test: blow up this moon*, *Watch the breakup*).
 
+### Changed
+- **Flash brightness follows the inverse square of distance**, for the screen flash and for bursts seen from afar (thermal fluence against sunlight): blinding up close, a faint point far off.
+- The cinematic camera leaves crewed vessels and EVA kerbals alone unless "also when the vessel has crew aboard" is ticked (#7).
+- New setting *Pace far railgun shots*: a shot over 100 km takes about 6 s to cross so it can be watched; the beam is drawn along its whole length from orbit.
+
 ### Fixed
+- The railgun beam drew as a huge flat wedge across the screen (its halo was 150 m wide at the muzzle). It is now thin at the muzzle and widens with distance.
+- Crack and lava textures are painted on a worker thread (they froze the game for 1-2 s per damage event), and the quarried ground uses small steps so it no longer pops when the terrain swaps detail levels.
+- Cracks, lava ribbons and the debris ring are drawn in each camera's pre-cull from its final pose, so they stay locked to the ground and planet while the camera moves (they lagged a frame and jumped).
+- Huge distant blasts no longer white the whole sky out with a hard-edged slab or a solid black cloud: sprites are capped to the sky they can fill and tinted by the fire's glow.
 - Planets could be shattered by an early build (the Sun's parent body is itself, not null, so every planet counted as a moon). Only moons shatter now; a planet marked shattered in a save heals on load.
 
 ## 2.0.1 - 2026-12-16
