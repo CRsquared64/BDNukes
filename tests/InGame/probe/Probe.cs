@@ -421,6 +421,49 @@ MapView.EnterMapView();yield return new WaitForSecondsRealtime(2);var pcO=Planet
 foreach(var dt in new[]{2f,3f,4f,6f}){yield return new WaitForSecondsRealtime(dt);Snap("o"+shot+"-"+pr[0]+"-map-"+Time.frameCount);}
 Log("shot "+shot+" done: "+Call(T("NukeWorldDamage"),"Status",tb));}
 Log("DONE");yield break;}
+if(stage=="PARITY"){ // release parity: everything the trailer shows, done the way a player gets it (no capture mode, no scripted cameras, no test overrides)
+SetOpt("chosen",true);SetOpt("enabled",true);Wipe();
+void Chk(string n,bool ok,string d){Log("PARITY "+n+" "+(ok?"PASS":"FAIL")+" "+d);}
+var curP=T("NukeSettings").GetProperty("Current",SF)!=null?T("NukeSettings").GetProperty("Current",SF).GetValue(null,null):T("NukeSettings").GetField("Current",SF).GetValue(null);
+curP.GetType().GetField("worldDamage").SetValue(curP,true);
+Log("PARITY settings worldDamage=true directorMode="+curP.GetType().GetField("directorMode").GetValue(curP)+" persistentClouds="+curP.GetType().GetField("persistentClouds").GetValue(curP)+" blastAlert="+curP.GetType().GetField("blastAlert").GetValue(curP)+" radiationWaves="+curP.GetType().GetField("showRadiationWaves").GetValue(curP)+" volume="+curP.GetType().GetField("volume").GetValue(curP));
+var gunP=v.parts.SelectMany(p=>p.Modules.Cast<PartModule>()).FirstOrDefault(x=>x.GetType().Name=="ModuleNukeRailgun");if(gunP==null){Log("FAIL no railgun");yield break;}
+var gtP=gunP.GetType();var asmP=gtP.Assembly;
+var BF=BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.Instance;
+// sound effects
+var fsP=(string)gtP.GetField("fireSound",BF).GetValue(gunP);Chk("sfx.railgun-fireSound",fsP=="BDNukes/Sounds/bdnukes_railgun_thud",fsP);
+foreach(var cn in new[]{"bdnukes_railgun_thud","bdnukes_mun_rupture","bdnukes_mun_crackle"}){var clipP=GameDatabase.Instance.GetAudioClip("BDNukes/Sounds/"+cn);Chk("sfx.clip-loads."+cn,clipP!=null&&clipP.length>2f&&clipP.channels==2,clipP==null?"null":clipP.length.ToString("F2")+"s ch="+clipP.channels+" hz="+clipP.frequency);}
+var sfxP=(AudioSource)gtP.GetField("sfx",BF).GetValue(gunP);Chk("sfx.railgun-source-clip",sfxP!=null&&sfxP.clip!=null&&sfxP.clip.name.Contains("railgun_thud"),sfxP==null||sfxP.clip==null?"none":sfxP.clip.name);
+// the shot as a player fires it: the part's own yield list, no override
+var valsP=(float[])gtP.GetField("values",BF).GetValue(gunP);Chk("yield.list-reaches-1Tt",valsP!=null&&valsP.Length>0&&valsP[valsP.Length-1]>=1e9f,valsP==null?"null":string.Join(",",valsP));
+gtP.GetField("yieldIndex",BF).SetValue(gunP,valsP.Length-1);gtP.GetField("yieldOverrideKt",BF).SetValue(gunP,0f);
+var ttP=asmP.GetType("BDNukes.StrikeTarget");var aimerP=asmP.GetType("BDNukes.IStrikeAimer");var weaponP=asmP.GetType("BDNukes.IStrikeWeapon");
+var munP=FlightGlobals.Bodies.Find(x=>x.bodyName=="Mun");var kerbP=munP.referenceBody;var wdP=T("NukeWorldDamage");
+foreach(var bb0 in FlightGlobals.Bodies)try{wdP.GetMethod("Reset",SF).Invoke(null,new object[]{bb0});}catch{}
+object tgtP=Activator.CreateInstance(ttP);ttP.GetField("body").SetValue(tgtP,munP);ttP.GetField("lat").SetValue(tgtP,0d);ttP.GetField("lon").SetValue(tgtP,0d);ttP.GetField("name").SetValue(tgtP,"Mun");
+object[] reachP={tgtP,null,0d};bool okP=(bool)weaponP.GetMethod("CanReach").Invoke(gunP,reachP);Chk("strike.can-reach-mun",okP,""+reachP[1]);
+var mdP=T("NukeMoonDebris");
+yield return new WaitForSecondsRealtime(3);Snap("p0-station");
+float awP=Time.realtimeSinceStartup;var aimAtP=aimerP.GetMethod("AimAt");
+while(true){aimAtP.Invoke(gunP,new object[]{tgtP});if((bool)aimerP.GetProperty("Aiming").GetValue(gunP,null))break;if(Time.realtimeSinceStartup-awP>150){Log("aim timeout");break;}yield return null;}
+double utL=Planetarium.GetUniversalTime();float rtL=Time.realtimeSinceStartup;
+object[] lauP={tgtP,null};weaponP.GetMethod("Launch").Invoke(gunP,lauP);Log("PARITY launch: "+lauP[1]+" yield="+gtP.GetProperty("Yield",BF).GetValue(gunP,null));
+Chk("yield.player-selection-is-1Tt",Convert.ToSingle(gtP.GetProperty("Yield",BF).GetValue(gunP,null))>=1e9f,"");
+var recA=new object[]{"Mun",null};bool hit=false;int sn=0;
+while(Time.realtimeSinceStartup-rtL<150){yield return new WaitForSecondsRealtime(1f);if(++sn%4==0)Snap("p1-beam-"+sn);if((bool)wdP.GetMethod("TryGet",SF).Invoke(null,recA)){hit=true;break;}}
+double utH=Planetarium.GetUniversalTime();Chk("strike.hit-reaches-mun",hit,"after "+(utH-utL).ToString("F1")+" s of game time (real "+(Time.realtimeSinceStartup-rtL).ToString("F1")+")");
+Log("PARITY status after hit: "+Call(wdP,"Status",munP)+" threshold(kt)="+Call(wdP,"Threshold",munP));
+var recO=recA[1];double shUT=hit?Convert.ToDouble(recO.GetType().GetField("shatterUT").GetValue(recO)):0d;Chk("world.shattered",hit&&shUT>0d,"shatterUT="+shUT.ToString("F1"));
+int r0=(int)mdP.GetField("RuptureSoundsPlayed",BindingFlags.NonPublic|BindingFlags.Static).GetValue(null);
+foreach(var dt in new[]{1f,2f,3f,5f,8f}){yield return new WaitForSecondsRealtime(dt);Snap("p2-hit+"+(Planetarium.GetUniversalTime()-utH).ToString("F0"));}
+int ru=(int)mdP.GetField("RuptureSoundsPlayed",BindingFlags.NonPublic|BindingFlags.Static).GetValue(null),cr=(int)mdP.GetField("CrackleSoundsPlayed",BindingFlags.NonPublic|BindingFlags.Static).GetValue(null);
+Chk("sfx.rupture-played-once",ru-r0==1||ru==1,"count="+ru);Chk("sfx.crackle-played-once",cr==1,"count="+cr);
+bool anyR=munP.scaledBody!=null&&munP.scaledBody.GetComponentsInChildren<Renderer>().Any(x=>x.enabled);Chk("moon.real-body-hidden-after-rupture",!anyR,"enabled renderers="+(munP.scaledBody!=null?munP.scaledBody.GetComponentsInChildren<Renderer>().Count(x=>x.enabled):-1));
+// the ring at player time scales: jump ahead as time warp would
+MapView.EnterMapView();yield return new WaitForSecondsRealtime(3);var pcP=PlanetariumCamera.fetch;pcP.SetTarget(kerbP.MapObject);pcP.SetDistance(Mathf.Clamp((float)(munP.orbit.semiMajorAxis*ScaledSpace.InverseScaleFactor*3.0),pcP.minDistance,pcP.maxDistance));pcP.camPitch=0.45f;
+foreach(var days in new[]{1.0,20.0,46.0}){Planetarium.SetUniversalTime(utH+days*21600.0+60.0);yield return new WaitForSecondsRealtime(3);Snap("p3-ring-day"+days.ToString("F0"));}
+var getF=mdP.GetMethod("Get",BindingFlags.NonPublic|BindingFlags.Static);try{var fld=getF.Invoke(null,new object[]{munP,recO});Chk("ring.rocks-orbiting",fld!=null&&Convert.ToInt32(fld.GetType().GetField("n").GetValue(fld))>=1000,fld==null?"null":"n="+fld.GetType().GetField("n").GetValue(fld));}catch(Exception e){Chk("ring.rocks-orbiting",false,e.Message);}
+Log("DONE");yield break;}
 if(stage=="TRAILER"){ // 30 s cinematic: O.D.I.N charges and fires, the beam crosses to the Mun, the Mun shatters, the debris forms a ring. Writes ClaudeTest/trailer/fNNNN.jpg at a fixed 30 fps.
 SetOpt("chosen",true);SetOpt("enabled",true);
 var curT=T("NukeSettings").GetProperty("Current",SF)!=null?T("NukeSettings").GetProperty("Current",SF).GetValue(null,null):T("NukeSettings").GetField("Current",SF).GetValue(null);

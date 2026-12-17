@@ -445,6 +445,7 @@ namespace BDNukes
         // flight scene by days per frame also smears the planet and sky.
         internal static double CaptureAge = -1d;
 
+        internal static int RuptureSoundsPlayed, CrackleSoundsPlayed;   // read by the in-game test
         static AudioSource sfxSource;
         static AudioClip ruptureClip, crackleClip;
 
@@ -466,8 +467,8 @@ namespace BDNukes
             }
             if (ruptureClip == null) ruptureClip = GameDatabase.Instance.GetAudioClip("BDNukes/Sounds/bdnukes_mun_rupture");
             if (crackleClip == null) crackleClip = GameDatabase.Instance.GetAudioClip("BDNukes/Sounds/bdnukes_mun_crackle");
-            if (!f.playedRupture) { f.playedRupture = true; if (ruptureClip != null) sfxSource.PlayOneShot(ruptureClip, vol); }
-            if (!f.playedCrackle && tb >= 0.6d) { f.playedCrackle = true; if (crackleClip != null) sfxSource.PlayOneShot(crackleClip, vol); }
+            if (!f.playedRupture) { f.playedRupture = true; if (ruptureClip != null) sfxSource.PlayOneShot(ruptureClip, vol); RuptureSoundsPlayed++; }
+            if (!f.playedCrackle && tb >= 0.6d) { f.playedCrackle = true; if (crackleClip != null) sfxSource.PlayOneShot(crackleClip, vol); CrackleSoundsPlayed++; }
         }
 
         public static void Draw(CelestialBody body, NukeWorldRecord r)
