@@ -57,6 +57,7 @@ namespace BDNukes
         // wave can reach from the burst along that bearing, falling to 0 behind land
         float[] depthGrid, openGrid;
         int gridFilled;
+        readonly bool[] blocked = new bool[GA];
         bool gridDone;
         float gridStep;
 
@@ -67,7 +68,11 @@ namespace BDNukes
         Material mat;
         bool simpleWater;
         float sunlight;
-        GameObject waveGo, shockGo;
+        MeshRenderer waveRenderer, shockRenderer;
+        NukeSurfaceFront breakers;
+        const int CrestRow = NRW - 12;
+        float crestRadius, crestWidth, crestTime;
+        float waveFade;
 
         internal static bool AtCapacity => active.Count >= 3;
         static readonly List<NukeWaterWaves> active = new List<NukeWaterWaves>();
@@ -142,8 +147,13 @@ namespace BDNukes
                 NukeAssets.Init();
                 mat = new Material(NukeAssets.Mist) { mainTexture = Texture2D.whiteTexture };
             }
-            if (waves) waveMesh = MakeMesh("Waves", NRW, out waveGo, out wv, out wn, out wc);
-            if (shockRing) shockMesh = MakeMesh("ShockRing", NRS, out shockGo, out sv, out sn, out sc);
+            if (waves) waveMesh = MakeMesh("Waves", NRW, out waveRenderer, out wv, out wn, out wc);
+            if (waves && boreGain > 0f)
+            {
+                NukeAssets.Init();
+                breakers = new NukeSurfaceFront(NukeSettings.Current.particleDensity < .8f ? NA / 2 : NA);
+            }
+            if (shockRing) shockMesh = MakeMesh("ShockRing", NRS, out shockRenderer, out sv, out sn, out sc);
             Anchor();
             active.Add(this);
             GameEvents.onGameSceneLoadRequested.Add(OnSceneChange);
@@ -158,9 +168,9 @@ namespace BDNukes
             return Mathf.Sqrt(Mathf.Max(0f, rs * rs - hb * hb));
         }
 
-        Mesh MakeMesh(string name, int rows, out GameObject go, out Vector3[] v, out Vector3[] n, out Color[] c)
+        Mesh MakeMesh(string name, int rows, out MeshRenderer renderer, out Vector3[] v, out Vector3[] n, out Color[] c)
         {
-            go = new GameObject(name);
+            var go = new GameObject(name);
             go.transform.SetParent(transform, false);
             go.layer = 15;   // local scenery, like the ocean
             var m = new Mesh { name = "BDNukes" + name };
@@ -185,7 +195,8 @@ namespace BDNukes
             m.triangles = tri;
             m.bounds = new Bounds(Vector3.zero, Vector3.one * 2f * rMax);
             go.AddComponent<MeshFilter>().sharedMesh = m;
-            var mr = go.AddComponent<MeshRenderer>();
+            var mr = renderer = go.AddComponent<MeshRenderer>();
+            mr.enabled = false;
             mr.sharedMaterial = mat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
@@ -198,6 +209,7 @@ namespace BDNukes
         {
             active.Remove(this);
             GameEvents.onGameSceneLoadRequested.Remove(OnSceneChange);
+            breakers?.Destroy();
             if (waveMesh != null) Destroy(waveMesh);
             if (shockMesh != null) Destroy(shockMesh);
             if (mat != null) Destroy(mat);
@@ -218,38 +230,33 @@ namespace BDNukes
         void FillGrid()
         {
             if (gridDone || body.pqsController == null) { gridDone = true; return; }
-            int budget = waves ? 128 : 32;
-            while (budget-- > 0 && gridFilled < GA * GR)
+            // Survey near to far. Finish land shadowing one radius at a time so
+            // the near field is ready first and no final full-grid pass is needed.
+            int ir = gridFilled / GA;
+            int budget = waves ? GA : GA / 4;
+            for (int i = 0; i < budget; i++)
             {
-                int ia = gridFilled / GR, ir = gridFilled % GR;
-                float th = ia * 2f * Mathf.PI / GA, r = (ir + 0.5f) * gridStep;
+                int ia = gridFilled++ % GA;
+                float th = ia * 2f * Mathf.PI / GA, r = (ir + .5f) * gridStep;
                 Vector3 w = transform.TransformPoint(SpherePoint(r, Mathf.Cos(th), Mathf.Sin(th), 0f, out _));
-                double la = body.GetLatitude(w), lo = body.GetLongitude(w);
-                depthGrid[gridFilled] = (float)-body.TerrainAltitude(la, lo, true);
-                gridFilled++;
+                float depth = (float)-body.TerrainAltitude(body.GetLatitude(w), body.GetLongitude(w), true);
+                depthGrid[ia * GR + ir] = depth;
+                if (depth <= 0f) blocked[ia] = true;
+            }
+            if (gridFilled % GA != 0) return;
+            if (waves)
+            {
+                for (int ia = 0; ia < GA; ia++)
+                {
+                    if (!blocked[ia]) continue;
+                    int clear = 0;
+                    for (int da = -2; da <= 2; da++)
+                        if (!blocked[(ia + da + GA) % GA]) clear++;
+                    int index = ia * GR + ir;
+                    openGrid[index] = depthGrid[index] > 0f ? .6f * clear / 5f : 0f;
+                }
             }
             if (gridFilled < GA * GR) return;
-            if (!waves) { gridDone = true; return; }
-            // shadows behind land: along each bearing the wave is stopped by the first land it meets (soft edges, and
-            // a little leak round small islands from the bearings beside it)
-            var raw = new float[GA * GR];
-            for (int ia = 0; ia < GA; ia++)
-            {
-                float open = 1f;
-                for (int ir = 0; ir < GR; ir++)
-                {
-                    float dpt = depthGrid[ia * GR + ir];
-                    if (dpt < 0f) open = 0f;
-                    raw[ia * GR + ir] = open;
-                }
-            }
-            for (int ia = 0; ia < GA; ia++)
-                for (int ir = 0; ir < GR; ir++)
-                {
-                    float sum = 0f;
-                    for (int da = -2; da <= 2; da++) sum += raw[((ia + da + GA) % GA) * GR + ir];
-                    openGrid[ia * GR + ir] = Mathf.Max(raw[ia * GR + ir], 0.6f * sum / 5f) * (depthGrid[ia * GR + ir] > 0f ? 1f : 0f);
-                }
             gridDone = true;
         }
 
@@ -269,7 +276,7 @@ namespace BDNukes
             int r0 = Mathf.Min((int)fr, GR - 1), r1 = Mathf.Min(r0 + 1, GR - 1);
             float ta = fa - Mathf.Floor(fa), tr = fr - r0;
             depth = Mathf.Lerp(Mathf.Lerp(depthGrid[a0 * GR + r0], depthGrid[a0 * GR + r1], tr), Mathf.Lerp(depthGrid[a1 * GR + r0], depthGrid[a1 * GR + r1], tr), ta);
-            open = gridDone ? Mathf.Lerp(Mathf.Lerp(openGrid[a0 * GR + r0], openGrid[a0 * GR + r1], tr), Mathf.Lerp(openGrid[a1 * GR + r0], openGrid[a1 * GR + r1], tr), ta) : 1f;
+            open = Mathf.Lerp(Mathf.Lerp(openGrid[a0 * GR + r0], openGrid[a0 * GR + r1], tr), Mathf.Lerp(openGrid[a1 * GR + r0], openGrid[a1 * GR + r1], tr), ta);
         }
 
         /// <summary>A point h above the sea, r along the surface from the burst on bearing (cos, sin), in the anchor frame.</summary>
@@ -399,11 +406,11 @@ namespace BDNukes
             float rg = Mathf.Sqrt(g);
             float d = rg - r;                      // > 0 behind the front
             float w = Mathf.Max(0.08f * R, 15f) * (1f + rg / (6f * R));
-            if (d < -w) return;
+            if (d < -2.5f * w) return;
             // the strength of the shock where it meets the sea: falls with the slant distance
             float strength = Mathf.Pow(Mathf.Clamp01(3.5f * R / rs), 0.7f) * Mathf.Clamp01(1f - rs / (18f * R));
             float front = Mathf.Exp(-(d * d) / (w * w));
-            float behind = d > 0f ? Mathf.Exp(-d / (Mathf.Max(R, 3f * w))) * Mathf.Exp(-t / 60f) * 0.55f : 0f;
+            float behind = d > 0f ? Mathf.Exp(-d / Mathf.Max(R, 3f * w)) * Mathf.Exp(-t / 60f) * .55f * Mathf.Clamp01(d / w) : 0f;
             slick = Mathf.Clamp01(strength * (front + behind) * 1.6f);
             // close in, the front tears spray off the crests: a white edge
             foam = Mathf.Clamp01(strength * front * 1.5f - 0.1f);
@@ -411,29 +418,72 @@ namespace BDNukes
 
         // ---------------------------------------------------------------- per frame
 
-        void LateUpdate()
+        void OnEnable() { Camera.onPreCull += DrawFor; }
+        void OnDisable() { Camera.onPreCull -= DrawFor; }
+
+        void Update()
         {
-            if (body == null || !FlightGlobals.ready || HighLogic.LoadedScene != GameScenes.FLIGHT)
-            {
-                if (HighLogic.LoadedScene != GameScenes.FLIGHT) Destroy(gameObject);
-                return;
-            }
+            if (body == null || !HighLogic.LoadedSceneIsFlight) { Destroy(gameObject); return; }
+            if (!FlightGlobals.ready) return;
             t = (float)((universalTime ? NukeAftermath.Now : NukeFXManager.FxTime) - spawnTime - delay);
-            if (t > life || (universalTime && (!NukeAftermath.Enabled || !NukeAftermath.Options.waves))) { Destroy(gameObject); return; }
-            Anchor();
-            bool near = FlightGlobals.currentMainBody == body;
-            if (near && !gridDone) FillGrid();
-            var camera = FlightCamera.fetch?.mainCamera;
-            near = near && !MapView.MapIsEnabled && camera != null &&
-                (camera.transform.position - transform.position).sqrMagnitude < (rMax + 160000) * (rMax + 160000);
-            if (waveGo != null) waveGo.SetActive(near && t > 0f);
-            if (shockGo != null) shockGo.SetActive(near && t > 0f);
-            if (!near || t <= 0f || mat == null) return;
-            if (Time.unscaledTime < nextMesh) return;
-            nextMesh = Time.unscaledTime + 1f / 24;
-            SetLighting();
-            if (waveMesh != null) BuildWave();
-            if (shockMesh != null) BuildRing();
+            bool enabledNow = universalTime ? NukeAftermath.Enabled && NukeAftermath.Options.waves : NukeSettings.Current.waterWaves;
+            if (t > life || !enabledNow) { Destroy(gameObject); return; }
+            // Keep physics and the bounded terrain survey running even off camera.
+            if (FlightGlobals.currentMainBody == body) { Anchor(); if (!gridDone) FillGrid(); }
+        }
+
+        void DrawFor(Camera cam)
+        {
+            bool visible = t > 0f && t <= life && mat != null && body != null && FlightGlobals.ready
+                && body == FlightGlobals.currentMainBody && NukeSurfaceFront.FlightView(cam);
+            if (visible)
+            {
+                Anchor();
+                float reach = rMax + Mathf.Min(cam.farClipPlane, 160000f);
+                visible = (cam.transform.position - transform.position).sqrMagnitude < reach * reach;
+            }
+            bool ring = visible && shockRing && R + cSound * t < 18f * R;
+            bool train = visible && waves && t > .5f;
+            // Keep the scene renderers for water depth, culling and probe diagnostics.
+            if (waveRenderer != null && waveRenderer.enabled != train) waveRenderer.enabled = train;
+            if (shockRenderer != null && shockRenderer.enabled != ring) shockRenderer.enabled = ring;
+            if (!ring && !train) return;
+            if (Time.unscaledTime >= nextMesh)
+            {
+                nextMesh = Time.unscaledTime + (NukeSettings.Current.particleDensity < .5f ? 1f / 15f : 1f / 24f);
+                SetLighting();
+                if (train) BuildWave();
+                if (ring) BuildRing();
+            }
+            if (train && breakers != null && crestRadius > 0f && BoreH > .5f) DrawBreakers(cam);
+        }
+
+        // Use the exact crest vertices from the last surface update, including
+        // shoaling, curvature and land occlusion. Only the spray faces the eye.
+        void DrawBreakers(Camera cam)
+        {
+            Vector3 eye = transform.InverseTransformPoint(cam.transform.position);
+            float distance = eye.magnitude;
+            if (distance - crestRadius > cam.farClipPlane || distance > 160000f + crestRadius) return;
+            int count = breakers.bearings.Length;
+            float span = 1.65f * 2f * Mathf.PI * crestRadius / count;
+            float metresPerPixel = 2f * Mathf.Tan(.5f * Mathf.Deg2Rad * cam.fieldOfView) / Mathf.Max(1, cam.pixelHeight);
+            Color foam = new Color(.96f, .99f, 1f) * sunlight;
+            for (int i = 0; i < count; i++)
+            {
+                int j = CrestRow * (NA + 1) + i * (NA / count);
+                Vector3 p = wv[j];
+                float height = Mathf.Max(0f, wf[j].w);
+                float range = (eye - p).magnitude;
+                float froth = .5f + .5f * Mathf.Sin(i * 7.3f + crestTime * 1.8f);
+                float width = Mathf.Min(.36f * crestWidth, Mathf.Max(.7f * height, 2.5f * metresPerPixel * range));
+                foam.a = (.58f + .32f * froth) * Mathf.Clamp01((height - 1f) / 6f)
+                    * Mathf.Clamp01((160000f - range) / 70000f) * waveFade;
+                // Spray stays on the lip, with feathering into the sky and down the face.
+                Vector3 up = wf[j];
+                breakers.Set(i, p + up * (.22f * height * froth), eye, span, width * (.8f + .4f * froth), foam);
+            }
+            breakers.Draw(cam, transform);
         }
 
         void SetLighting()
@@ -443,7 +493,8 @@ namespace BDNukes
             Vector3 toSun = sun != null ? ((Vector3)(sun.position - (Vector3d)transform.position)).normalized : up;
             float elev = Vector3.Dot(toSun, up);
             float day = Mathf.Clamp01((elev + 0.08f) / 0.25f);
-            if (simpleWater) { sunlight = .12f + .88f * day; return; }
+            sunlight = .16f + .84f * day;
+            if (simpleWater) return;
             // the low sun reddens through more air
             Color sunCol = Color.Lerp(new Color(1f, 0.55f, 0.3f), new Color(1f, 0.97f, 0.9f), Mathf.Clamp01(elev * 3f)) * 1.1f * day;
             Color sky = Color.Lerp(new Color(0.85f, 0.6f, 0.5f), new Color(0.55f, 0.68f, 0.85f), Mathf.Clamp01(elev * 2.5f)) * Mathf.Lerp(0.04f, 1f, day);
@@ -453,7 +504,7 @@ namespace BDNukes
             mat.SetColor("_WSkyColor", sky);
             mat.SetColor("_WDeepColor", new Color(0.03f, 0.09f, 0.13f));
             mat.SetColor("_WAmbient", sky * 0.35f + new Color(0.01f, 0.012f, 0.015f));
-            mat.SetVector("_WFade", new Vector4(60000f, 160000f, 0f, 0f));
+            mat.SetVector("_WFade", new Vector4(110000f, 160000f, 0f, 0f));
         }
 
         void BuildWave()
@@ -465,7 +516,10 @@ namespace BDNukes
             float boreHeight = BoreH;
             // Reserve rows on both sides of the crest, including its exact peak.
             int nPh = BoreOn ? NRW - 40 : NRW;
-            int peak = NRW - 12;
+            crestRadius = BoreOn ? BoreR : 0f;
+            crestWidth = BoreW;
+            crestTime = t;
+            waveFade = Mathf.Clamp01(t / 2f) * Mathf.Clamp01((life - t) / 8f);
             float rLin = Mathf.Max(rIn * 1.5f, BoreR - 4f * BoreW);
             float phLin = BoreOn ? g4 / rLin : phOut;
             int idx = 0;
@@ -473,8 +527,8 @@ namespace BDNukes
             {
                 float fj = j / (float)NRW;
                 float r = j <= nPh ? g4 / Mathf.Lerp(phIn, phLin, j / (float)nPh)
-                    : j <= peak ? Mathf.Lerp(rLin, BoreR, (j - nPh) / (float)(peak - nPh))
-                    : Mathf.Lerp(BoreR, rOut, (j - peak) / (float)(NRW - peak));
+                    : j <= CrestRow ? Mathf.Lerp(rLin, BoreR, (j - nPh) / (float)(CrestRow - nPh))
+                    : Mathf.Lerp(BoreR, rOut, (j - CrestRow) / (float)(NRW - CrestRow));
                 Profile profile = ProfileAt(r);
                 float kk = Mathf.Max(1e-5f, g4 / (r * r));
                 // Each vertex on a row has the same phase, spherical radius and
@@ -498,8 +552,8 @@ namespace BDNukes
                     // the wave's local height (its envelope, not the height at this phase): how strongly it shades
                     float amp = Mathf.Sqrt(eta * eta + slope * slope / (kk * kk));
                     float shade = Mathf.Clamp01(amp / 0.5f);
-                    float sea = depth > 0f ? 1f : 0f;
-                    float alpha = edge * sea * Mathf.Clamp01(t / 2f);
+                    float sea = Mathf.Clamp01(depth);
+                    float alpha = edge * sea * waveFade;
                     wc[idx] = simpleWater ? SurfaceColor(foam, alpha * shade, slope) : new Color(foam, alpha, 0f, shade);
                 }
             }
@@ -529,16 +583,18 @@ namespace BDNukes
                 float fj = j / (float)NRS;
                 // more rows near the front
                 float r = Mathf.Lerp(rIn, rOut, 1f - (1f - fj) * (1f - fj));
+                Ring(r, out float slick, out float foam);
+                float phi = r / bodyR, sp = Mathf.Sin(phi), cp = Mathf.Cos(phi), half = Mathf.Sin(.5f * phi);
+                float drop = -2f * half * half * bodyR;
                 for (int i = 0; i <= NA; i++, idx++)
                 {
                     float c = bearings[i].x, s = bearings[i].y;
                     SampleGrid(r, i * (GA / (float)NA), out float depth, out _);
-                    Ring(r, out float slick, out float foam);
-                    Vector3 p = SpherePoint(r, c, s, 0.3f, out Vector3 nUp);
-                    sv[idx] = p;
+                    Vector3 nUp = new Vector3(sp*s, cp, sp*c);
+                    sv[idx] = new Vector3(nUp.x*bodyR, drop, nUp.z*bodyR) + .3f*nUp;
                     sn[idx] = nUp;
                     sf[idx] = new Vector4(nUp.x, nUp.y, nUp.z, 0f);
-                    float sea = depth > 0f ? 1f : 0f;
+                    float sea = Mathf.Clamp01(depth) * Mathf.Clamp01(fj * 8f) * Mathf.Clamp01((1f - fj) * 8f);
                     sc[idx] = simpleWater ? SurfaceColor(foam, sea * slick, 0) : new Color(foam, sea, slick, slick);
                 }
             }
