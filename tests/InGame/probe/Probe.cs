@@ -165,8 +165,9 @@ foreach(float kt in cvKts)foreach(int style in cvStyles){
   perfOn.SetValue(null,false);
  } else {
   var angles=new List<(string n,float e,float nn,float u,float lk)>{("",-dist,0f,cu,lk),("close",-0.45f*dist,0f,cu*0.5f+25f,0.4f*H)};
-  Nuke(la,lo,hh,kt,3000f,cvEnv=="sea");float t0=Time.realtimeSinceStartup;
-  foreach(float ts in new[]{3f,10f,30f,90f}){while(Time.realtimeSinceStartup-t0<ts)yield return null;
+  Nuke(la,lo,hh,kt,3000f,cvEnv=="sea");float t0=Time.realtimeSinceStartup;var fxP=T("NukeFXManager").GetProperty("FxTime",SF);double fx0=(double)fxP.GetValue(null,null);
+  foreach(float ts in new[]{3f,10f,30f,90f}){while((double)fxP.GetValue(null,null)-fx0<ts)yield return null; // the effects clock (slow frames slow it), so both styles are shot at the same cloud age
+   Log("snap clock style="+style+" kt="+kt+" fx="+ts+" real="+(Time.realtimeSinceStartup-t0).ToString("F1"));
    foreach(var an in angles){Free(la,lo,an.e,an.u,an.lk,an.nn);yield return null;yield return null;yield return new WaitForEndOfFrame();Snap("cv-"+cvEnv+"-"+kt.ToString("0.##")+"kt-s"+style+"-t"+ts.ToString("0")+(an.n==""?"":"-"+an.n));yield return null;}}
   yield return new WaitForSecondsRealtime(1.5f);
  }

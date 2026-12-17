@@ -233,7 +233,8 @@ namespace BDNukes
                 Vector3 pos = PathAt(i, tauK)
                               + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * (0.25f * size * u)
                               + new Vector3(0f, 1.5f * age, 0f);
-                Color col = Color.Lerp(SmokeDark, SmokeBrown, r3) * light;
+                // cloud style 2: dusty brown-grey instead of near-black, so the trails read as soil and smoke, not solid black blobs
+                Color col = NukeVolumetric.StyleV2 ? Color.Lerp(SmokeDark * 1.9f, SmokeBrown * 1.35f, r3) * light : Color.Lerp(SmokeDark, SmokeBrown, r3) * light;
                 // fresh puffs from the first second or so of flight pick up the head's glow
                 float hot = Mathf.Exp(-tauK / glowTau[i]) * Mathf.Exp(-age / 0.5f);
                 col += HotHalo * (0.7f * hot);
