@@ -193,6 +193,10 @@ namespace BDNukes
             core.enabled = halo.enabled = true;
             Vector3 b = (Vector3)(body.position + tipRel);
             length = (b - a).magnitude;
+            // a line hundreds of megametres long runs past the camera's far plane and floats' precision, and renders as a
+            // huge flat wedge; draw only the first 120 km here (the scaled-space beam carries the rest of it)
+            const float localMax = 120000f;
+            if (length > localMax) b = a + (b - a) * (float)(localMax / length);
             core.SetPosition(0, a); core.SetPosition(1, b);
             halo.SetPosition(0, a); halo.SetPosition(1, b);
 
