@@ -804,7 +804,7 @@ namespace BDNukes
             float dec = Mathf.Clamp01(Mathf.Log10(1f + W / 10f) / 4f);          // 0 for a small blast .. 1 for ~100 Mt
             float hold = Mathf.Lerp(0.15f, 0.45f, dec);
             float fall = Mathf.Lerp(0.45f, 0.95f, dec);
-            float rise = SS(0f, 0.04f, tau);
+            float rise = SS(0f, 0.015f, tau);
             float x = Mathf.Max(0f, tau - hold) / fall;
             float body = Mathf.Exp(-x * 1.6f) * 0.8f + 0.2f * Mathf.Exp(-x * 0.5f) * (1f - SS(0f, 3.5f, x));
             float air = rise * body;
@@ -1025,20 +1025,21 @@ namespace BDNukes
         {
             float rs = ShockRadius(t);
             float k = Mathf.Clamp01(t / 0.05f) * (1f - SS(10f * R, 30f * R, rs)) * airW;
-            bool on = k > 0.01f && t > 0f;
-            if (!on) return;
+            // Avoid a scene copy once the camera is inside the front.
+            float outside = SS(0.85f, 1.2f, camDist / Mathf.Max(rs, 1f));
+            if (s.shockDistortion <= 0f || k * outside < .01f) return;
             // Unity's sphere primitive has radius 0.5
             shockDome.transform.localPosition = Vector3.zero;
             shockDome.transform.localScale = Vector3.one * (2f * rs);
             NukeVolumetric.AddShock(shockDome.transform.localToWorldMatrix, shockMat);
-            // from inside the shell its silhouette surrounds the whole view: let it go once the front has passed
-            float outside = SS(0.85f, 1.2f, camDist / Mathf.Max(rs, 1f));
+            // Broaden the glancing highlight before it shrinks below a pixel.
+            float far = SS(8f, 45f, camDist / rs);
             shockMat.SetFloat("_Strength", 0.018f * s.shockDistortion * k * outside * Mathf.Pow(R / Mathf.Max(R, rs), 0.35f));
             // ground height in the sphere's own units (radius 0.5): a dome for surface bursts
             float gy = groundFx ? Mathf.Clamp(groundY / (2f * rs), -0.5f, 0.5f) : -1f;
             // a free air burst shows the shell as a clear bubble around the fireball
             // a real shock front is all but invisible: a faint sheen at most, the bending of the light doing the work
-            shockMat.SetVector("_ShockParams", new Vector4(gy, (groundFx ? 0.1f : 0.16f) * k * outside * Mathf.Max(daylight, 0.3f), 1f, 0f));
+            shockMat.SetVector("_ShockParams", new Vector4(gy, (groundFx ? 0.1f : 0.16f) * k * outside * Mathf.Max(daylight, 0.3f), 1f - .65f * far, 0f));
         }
 
         /// <summary>
@@ -1820,13 +1821,21 @@ namespace BDNukes
         {
             int n = flash.Begin();
             float fi = FlashIntensity(t);
-            // the wide halo sprites belong to the first instants: they shrink after ~1 s, so the flash's slow tail
-            // doesn't leave a huge white halo hanging over a megaton seen from far away
+            // Wide, warm scattering around the pulse. Keep it visible as the fast double flash subsides.
+            float bloom = airFx ? airW * Mathf.Clamp01(s.screenTint) * Mathf.Exp(-t / 1.5f) : 0f;
             float scale = (1f + 2f * vacW + hiW) * Mathf.Lerp(1f, 0.3f, SS(0.3f + tMax, 1.5f + 3f * tMax, t));
             for (int i = 0; i < n; i++)
             {
                 float a = Mathf.Clamp01(fi * (i == 2 ? 1f : 0.7f * (1f - SS(0.5f + tMax, 2f + 3f * tMax, t))));
-                flash.Set(i, capPosL, R * FlashSizes[i % 3] * scale, new Color(0.92f, 0.95f, 1f, a), 0f);
+                float size = R * FlashSizes[i % 3] * scale;
+                Color color = new Color(.92f, .95f, 1f, a);
+                if (i == 0 && bloom > .002f)
+                {
+                    size = Mathf.Max(size, R * (6f + 18f * bloom));
+                    color = Color.Lerp(color, new Color(1f, .81f, .57f), 1f - Mathf.Clamp01(fi));
+                    color.a = Mathf.Max(a, .8f * bloom);
+                }
+                flash.Set(i, capPosL, size, color, 0f);
             }
             flash.End(n);
         }
@@ -2855,7 +2864,7 @@ namespace BDNukes
             if (Physics.Raycast(cam.transform.position, toFire, d * 0.98f, 1 << 15)) vis *= 0.3f;
 
             // In vacuum nothing scatters or absorbs the X-ray/optical pulse, so it blinds from much further away.
-            float reach = 16f * R * airW + 30f * R * hiW + 80f * R * vacW;      // distance where the flash is full strength; it falls off as 1/d^2 beyond
+            float reach = 56f * R * airW + 30f * R * hiW + 80f * R * vacW;      // distance where the flash is full strength; it falls off as 1/d^2 beyond
             // the eye (or camera) stops down after the first instants, so a megaton's seconds-long thermal pulse
             // reads as a blinding glare rather than seconds of solid white screen
             // looking straight at it, the flash is blinding: it whites the screen out and the glare lingers
@@ -2875,7 +2884,7 @@ namespace BDNukes
             lastStare = stare * Mathf.Clamp01(1.5f * flashAmount) * reachK;
             if (airFx) tintAmount = 0.35f * airW * Mathf.Pow(Glow(t), 0.8f) * Mathf.Clamp01(15f * R / (d + 1f)) * vis * Mathf.Lerp(1f, 0.3f, SS(1f, 5f, flashClock));
             // bloom: a warm veil that outlasts the flash and reaches further, so a big blast seen from afar still blooms
-            if (airFx) tintAmount = Mathf.Max(tintAmount, 0.22f * airW * Mathf.Exp(-flashClock / 2.5f) * Mathf.Clamp01(40f * R / (d + 1f)) * vis);
+            if (airFx) tintAmount = Mathf.Max(tintAmount, 0.42f * airW * Mathf.Exp(-flashClock / 1.5f) * Mathf.Clamp01(100f * R / (d + 1f)) * vis);
             if (airFx) tintAmount *= AtmosphereK;
             lastSkyRed = SkyRedness(d);
             if (hiFx) tintAmount = Mathf.Max(tintAmount, 0.2f * hiW * HiGlow(t) * Mathf.Clamp01(15f * Rh / (d + 1f)) * vis);

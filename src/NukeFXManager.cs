@@ -232,12 +232,14 @@ namespace BDNukes
         void OnEnable()
         {
             Camera.onPreCull += ShakeCamera;
+            Camera.onPreCull += DrawFronts;
             Camera.onPostRender += UnshakeCamera;
         }
 
         void OnDisable()
         {
             Camera.onPreCull -= ShakeCamera;
+            Camera.onPreCull -= DrawFronts;
             Camera.onPostRender -= UnshakeCamera;
             RestoreAllCameras();
         }
@@ -257,6 +259,13 @@ namespace BDNukes
             var cams = FlightCamera.fetch.cameras;
             if (cams != null) for (int i = 0; i < cams.Length; i++) if (cams[i] == cam) return true;
             return ScaledCamera.Instance != null && ScaledCamera.Instance.cam == cam;
+        }
+
+        void DrawFronts(Camera cam)
+        {
+            if (active.Count == 0 || !NukeSurfaceFront.FlightView(cam)) return;
+            for (int i = 0; i < active.Count; i++)
+                if (active[i] != null) active[i].DrawShockFoot(cam);
         }
 
         void ShakeCamera(Camera cam)
