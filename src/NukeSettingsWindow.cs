@@ -213,6 +213,7 @@ namespace BDNukes
             s.worldDamage = Toggle("Blasts add up: scars, magma cracks, quarried ground, stripped air, shattered moons", s.worldDamage);
             s.megaAftermath = Toggle("Gigaton aftermath: ground shock, pressure-wave echoes, ejecta rain", s.megaAftermath);
             s.worldKillScale = Mathf.Pow(10f, Slider("Yield to wreck a world (log10 scale, 0 = default)", Mathf.Log10(s.worldKillScale), -2f, 2f, "0.0"));
+            s.worldHealDays = Slider("Days for world damage to halve", s.worldHealDays, 1f, 200f, "0");
             GUILayout.Label(NukeWorldDamage.Status(FlightGlobals.currentMainBody));
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Test: +10% to this world")) NukeWorldDamage.TestAdd(FlightGlobals.currentMainBody, 0.10);

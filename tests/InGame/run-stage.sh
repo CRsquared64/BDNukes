@@ -3,6 +3,7 @@
 #   KSP_TEST_DIR=~/bdnukes/ksp-full LAUNCH_CMD="bash ~/bdnukes/ksp-full-launch.sh" tests/InGame/run-stage.sh W "0.001;0.03 0.09 0.3" [wait-seconds]
 # stage: a probe stage name (B = expired nuclear round, W = world damage); arg2: text for ClaudeTest/wd.txt (stage W)
 set -u
+exec 9>"$HOME/bdnukes/ksp-full.lock"; flock 9      # one KSP test run at a time (shared with other agents)
 HERE="$(cd "$(dirname "$0")" && pwd)"
 KSP="${KSP_TEST_DIR:?set KSP_TEST_DIR to a KSP copy}"
 LAUNCH_CMD="${LAUNCH_CMD:?set LAUNCH_CMD}"
@@ -19,7 +20,7 @@ echo game > "$KSP/ClaudeTest/quality.txt"; [ -n "$WD" ] && echo "$WD" > "$KSP/Cl
 cp "${SAVE_SRC:-$HERE/saves/land.sfs}" "$KSP/saves/Claude-Test/persistent.sfs"; [ -n "${ODIN_LIST:-}" ] && printf "%s\n" "$ODIN_LIST" > "$KSP/ClaudeTest/odin.txt"
 before="$(pids)"
 echo "L:Claude-Test:persistent:${LOAD_VESSEL:-Observation probe}" > "$KSP/ClaudeTest/stage.txt"; touch "$KSP/ClaudeTest/run.txt"
-hook working
+hook tests
 ( cd "$KSP"; setsid bash -c "$LAUNCH_CMD" >/dev/null 2>&1 & )
 for i in $(seq 1 240); do grep -q "loading Claude-Test/persistent" "$LOG" && break; sleep 5; done
 sleep 60
@@ -28,5 +29,5 @@ for i in $(seq 1 $((WAIT/5))); do grep -q "DONE" "$LOG" && break; sleep 5; done
 sleep 3
 for p in $(comm -13 <(echo "$before") <(pids)); do kill "$p"; done; sleep 6
 mv "$KSP"/ClaudeTest/*.png "$OUT/" 2>/dev/null; cp "$LOG" "$OUT/run.log"; cp "$KSP/KSP.log" "$OUT/KSP.log" 2>/dev/null
-hook flash; hook needs
+hook flash; hook working
 echo "done: $OUT"

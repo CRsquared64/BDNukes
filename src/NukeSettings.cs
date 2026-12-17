@@ -352,6 +352,7 @@ namespace BDNukes
         public float footprintDose = 1f;           // multiplies the footprint's dose rate (0 = cosmetic only)
         public bool megaAftermath = true;          // gigaton bursts: ground shock, pressure-wave echoes, ejecta rain (NukeMegaAftermath.cs)
         public bool worldDamage = true;            // blasts add up per world: scars, magma cracks, a stripped atmosphere, a shattered moon (NukeWorldDamage.cs)
+        public float worldHealDays = 20f;          // Kerbin days for a world's recorded damage to halve (only huge or rapid-fire blasts add up)
         public float worldKillScale = 1f;          // x the yield (kt) it takes to wreck each world; 0.1 = ten times easier
         public bool firestorm = true;              // big bursts over land start a firestorm within the thermal radius
         public float firestormMinYield = 10f;      // kt; smaller bursts only get the lingering fires
@@ -541,6 +542,7 @@ namespace BDNukes
             n.TryGetValue("megaAftermath", ref megaAftermath);
             n.TryGetValue("worldDamage", ref worldDamage);
             n.TryGetValue("worldKillScale", ref worldKillScale);
+            n.TryGetValue("worldHealDays", ref worldHealDays);
             n.TryGetValue("firestormMinYield", ref firestormMinYield);
             n.TryGetValue("firestormDuration", ref firestormDuration);
             // ---- end world effects ----
@@ -622,6 +624,7 @@ namespace BDNukes
             footprintDose = Mathf.Clamp(footprintDose, 0f, 10f);
             firestormMinYield = Mathf.Max(0f, firestormMinYield);
             worldKillScale = Mathf.Clamp(worldKillScale, 0.001f, 1000f);
+            worldHealDays = Mathf.Clamp(worldHealDays, 0.5f, 3650f);
             firestormDuration = Mathf.Clamp(firestormDuration, 30f, 3600f);
             // ---- end world effects ----
         }
@@ -767,6 +770,7 @@ namespace BDNukes
                 n.AddValue("megaAftermath", B(megaAftermath));
                 n.AddValue("worldDamage", B(worldDamage));
                 n.AddValue("worldKillScale", F(worldKillScale));
+                n.AddValue("worldHealDays", F(worldHealDays));
                 n.AddValue("firestormMinYield", F(firestormMinYield));
                 n.AddValue("firestormDuration", F(firestormDuration));
                 // ---- end world effects ----

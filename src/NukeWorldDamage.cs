@@ -17,7 +17,7 @@ namespace BDNukes
     {
         public string body;
         public double kt;                 // total yield that has hit it
-        public double lastUT, shatterUT;
+        public double lastUT, shatterUT, healUT;
         public bool shattered;
         public float stripped;            // 0..1 of the atmosphere gone
         public int seed;
@@ -81,6 +81,32 @@ namespace BDNukes
             return st;
         }
 
+        /// <summary>
+        /// A world slowly recovers: the recorded damage halves every worldHealDays, so a single enormous blast, or a great
+        /// many in a short time, wrecks a world, but a long war of small ones does not. Returns true if the stage dropped.
+        /// </summary>
+        public static bool Heal(CelestialBody body, NukeWorldRecord r)
+        {
+            if (r == null || r.shattered) return false;
+            double now = Planetarium.GetUniversalTime();
+            if (r.healUT <= 0d) { r.healUT = now; return false; }
+            double dt = now - r.healUT;
+            if (dt < 600d) return false;                                   // work in ten-minute steps
+            r.healUT = now;
+            double days = Math.Max(0.5d, NukeSettings.Current.worldHealDays);
+            double k = Math.Pow(0.5d, dt / (days * 21600d));
+            int before = body != null ? StageOf(body, r) : 0;
+            r.kt *= k;
+            double th = body != null ? Threshold(body) : 0d;
+            for (int i = r.scars.Count - 1; i >= 0; i--)
+            {
+                r.scars[i].kt = (float)(r.scars[i].kt * k);
+                if (th > 0d && r.scars[i].kt < 0.002d * th) r.scars.RemoveAt(i);
+            }
+            if (r.kt < 1e-3d * Math.Max(th, 1d)) { r.kt = 0d; r.scars.Clear(); }
+            return body != null && StageOf(body, r) != before;
+        }
+
         public static double Fraction(CelestialBody b) =>
             b != null && records.TryGetValue(b.bodyName, out var r) && Threshold(b) > 0d ? r.kt / Threshold(b) : 0d;
 
@@ -94,10 +120,12 @@ namespace BDNukes
             if (!records.TryGetValue(body.bodyName, out var r))
                 records[body.bodyName] = r = new NukeWorldRecord { body = body.bodyName, seed = UnityEngine.Random.Range(1, int.MaxValue) };
             if (r.shattered) return;
+            Heal(body, r);
             int before = StageOf(body, r);
             double add = ground ? W : 0.15 * W;
             r.kt += add;
             r.lastUT = Planetarium.GetUniversalTime();
+            r.healUT = r.lastUT;
             // blasts within a few degrees of an earlier one merge into one ground zero
             NukeScar near = null;
             foreach (var sc in r.scars)
@@ -359,6 +387,7 @@ namespace BDNukes
                 n.AddValue("body", r.body);
                 n.AddValue("kt", r.kt.ToString("R", CultureInfo.InvariantCulture));
                 n.AddValue("lastUT", r.lastUT.ToString("R", CultureInfo.InvariantCulture));
+                n.AddValue("healUT", r.healUT.ToString("R", CultureInfo.InvariantCulture));
                 n.AddValue("shatterUT", r.shatterUT.ToString("R", CultureInfo.InvariantCulture));
                 n.AddValue("shattered", r.shattered);
                 n.AddValue("stripped", r.stripped.ToString("R", CultureInfo.InvariantCulture));
@@ -379,6 +408,7 @@ namespace BDNukes
                 if (string.IsNullOrEmpty(r.body)) continue;
                 double.TryParse(n.GetValue("kt"), NumberStyles.Float, CultureInfo.InvariantCulture, out r.kt);
                 double.TryParse(n.GetValue("lastUT"), NumberStyles.Float, CultureInfo.InvariantCulture, out r.lastUT);
+                double.TryParse(n.GetValue("healUT"), NumberStyles.Float, CultureInfo.InvariantCulture, out r.healUT);
                 double.TryParse(n.GetValue("shatterUT"), NumberStyles.Float, CultureInfo.InvariantCulture, out r.shatterUT);
                 bool.TryParse(n.GetValue("shattered"), out r.shattered);
                 float.TryParse(n.GetValue("stripped"), NumberStyles.Float, CultureInfo.InvariantCulture, out r.stripped);

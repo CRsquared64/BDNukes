@@ -377,6 +377,7 @@ namespace BDNukes
                 if (dirty.Remove(r.body) || !vis.ContainsKey(r.body)) Rebuild(body);
                 var v = Get(r.body);
                 if (v == null) continue;
+                if (!r.shattered && NukeWorldDamage.Heal(body, r)) { dirty.Add(r.body); NukeWorldDamage.SyncRuins(body, r); NukeWorldDamage.ApplyAtmosphere(body, r); }
                 if (r.shattered) { debrisJobs.Add(new Job { body = body, r = r, v = v }); continue; }
                 if (v.stage >= 1) shellJobs.Add(new Job { body = body, r = r, v = v });
                 if (v.stage >= 2 && PrepareLocal(body, r, v)) localJobs.Add(new Job { body = body, r = r, v = v });
