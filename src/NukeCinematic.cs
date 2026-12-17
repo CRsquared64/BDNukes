@@ -1152,6 +1152,8 @@ namespace BDNukes
             vs.capDensity = FadeOut;
             // smooth at first, turbulent within a second or two (Rayleigh-Taylor), the cap fully churning
             vs.roughness = SS(0.05f * tauG, 0.6f * tauG, t) * Mathf.Lerp(0.85f, 1f, prof.turbulence);
+            if (groundFx && !overOcean && classicExtreme > 0f)
+                vs.roughness *= 1f - .65f * classicExtreme * (1f - m);
             float dt = Mathf.Max(1e-3f, Time.deltaTime);
             vs.growthRate = prevScale > 1f ? Mathf.Clamp((vs.capScale - prevScale) / dt / vs.capScale, 0f, 1f) : 0f;
             vs.rollRate = (0.35f * Mathf.Exp(-t / tauRise) + 0.07f) * prof.rollSpeed;   // the vortex keeps turning after the rise
@@ -1193,6 +1195,8 @@ namespace BDNukes
                 vs.stemTrailBottom = groundY + yTop - trailLen;
                 // a free air burst has no stem: only a burst low enough to raise dust gets a column, from the ground up
                 vs.stemDensity = fromGround ? 0.9f * FadeOut * SS(start, start + 2f, t) : 0f;
+                if (!overOcean && classicExtreme > 0f)
+                    vs.stemDensity *= NukeExtreme.Stem(classicExtreme, capAGL, R);
                 vs.updraft = (60f * Mathf.Exp(-t / riseTime) + 10f) * prof.rollSpeed;
             }
 
@@ -1424,6 +1428,8 @@ namespace BDNukes
                 var sim = onGround || NukeVolumetric.SimAir == null ? NukeVolumetric.SimGround : NukeVolumetric.SimAir;
                 float simDur = Mathf.Max(6f, 2.5f * tauG);
                 float simFade = FadeOut;
+                if (onGround && !overOcean && classicExtreme > 0f)
+                    simFade *= NukeExtreme.GroundBake(classicExtreme, t, t0);
                 // small and medium surface bursts: the whole baked mushroom, played through most of the climb
                 if (onGround && !overOcean && NukeVolumetric.SimMushroom != null && W <= NukeSimPlayer.MushroomMaxYield)
                 {

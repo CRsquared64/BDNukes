@@ -42,6 +42,16 @@ namespace BDNukes
         public static float ShockRadius(float radius, float speed, float age, float weight) =>
             radius * (1f - weight + weight * Smooth(.8f, 3f, age)) + speed * Math.Max(0f, age);
 
+        // The classic stem has a one-radius minimum height. Keep its flat end
+        // buried until the rising head can cover it, even on a slow effects clock.
+        public static float Stem(float weight, float height, float radius) =>
+            1f - weight + weight * Smooth(1f, 1.5f, height / Math.Max(1f, radius));
+
+        // The ground bake replaces the entire procedural dome while it owns
+        // the volume. Hand it back as the ball starts to lift.
+        public static float GroundBake(float weight, float age, float liftTime) =>
+            1f - weight * Smooth(.4f * liftTime, Math.Max(.01f, liftTime), age);
+
         // A flat shadow receiver with a 200 m allowance below the tangent plane
         // already loses the sea at sqrt(2 * 600000 * 200) = 15.5 km on Kerbin.
         public static float Shadow(float weight, float age) =>

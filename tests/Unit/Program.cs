@@ -63,6 +63,28 @@ for (int i = 0; i <= 90; i++)
 }
 Console.WriteLine("PASS classic cloud scale and shadow through 1 Tt");
 
+foreach (float kt in new[] { 1e6f, 1e9f })
+{
+    float weight = NukeExtreme.Weight(kt);
+    float radius = NukeExtreme.Radius(70f * MathF.Pow(kt, .4f), 600000f, weight);
+    float lastStem = 0f, lastBake = 1f;
+    for (int i = 0; i <= 900; i++)
+    {
+        float age = i * .1f;
+        float height = 3f + 4.5f * radius * (1f - MathF.Exp(-MathF.Max(0f, age - 4f) * 2.3f / 120f));
+        float stem = NukeExtreme.Stem(weight, height, radius);
+        float bake = NukeExtreme.GroundBake(weight, age, 4f);
+        if (stem < lastStem || bake > lastBake || (height <= radius && stem != 0f) ||
+            (height >= 1.5f * radius && stem != 1f) || (age >= 4f && bake != 0f) || (age <= 1.5f && bake != 1f))
+            throw new Exception("Ground fireball handoff at " + kt + " kt, " + age + " s");
+        lastStem = stem;
+        lastBake = bake;
+    }
+}
+if (NukeExtreme.Stem(0f, 3f, 100f) != 1f || NukeExtreme.GroundBake(0f, 5f, 4f) != 1f)
+    throw new Exception("Ordinary ground fireball changed");
+Console.WriteLine("PASS ground dome and rising stem at 1 Gt and 1 Tt");
+
 // First time each envelope reaches its maximum on the normal-speed timeline.
 static float Peak(Func<float, float> curve)
 {
