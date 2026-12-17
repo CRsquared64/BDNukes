@@ -388,6 +388,48 @@ namespace BDNukes
             else aimer.StopAiming();
         }
 
+        // surface targets: which ones the selected weapon can see or reach (checked every second and a half)
+        float nextPoiCheck;
+        readonly Dictionary<string, bool> poiOk = new Dictionary<string, bool>();
+        readonly Dictionary<string, string> poiWhy = new Dictionary<string, string>();
+
+        bool PoiReachable(Weapon w, Poi p, out string why)
+        {
+            string key = p.body.bodyName + "|" + p.name + "|" + p.lat.ToString("0.###", CultureInfo.InvariantCulture) + "|" + p.lon.ToString("0.###", CultureInfo.InvariantCulture);
+            if (poiOk.TryGetValue(key, out bool known)) { why = poiWhy[key]; return known; }
+            bool ok = true; why = "";
+            var v = FlightGlobals.ActiveVessel;
+            try
+            {
+                var t = new StrikeTarget { body = p.body, lat = p.lat, lon = p.lon, name = p.name, height = 0d };
+                if (w == null || v == null) { ok = true; }
+                else if (w.icbm != null)
+                {
+                    if (p.body != v.mainBody) { ok = false; why = "other body"; }
+                    else
+                    {
+                        double ground = NukeStrikeMath.CentralAngle(v.latitude, v.longitude, p.lat, p.lon) * p.body.Radius;
+                        double max = NukeStrike.MaxRange(w.icbm, p.body), min = w.icbm.minStaticLaunchRange;
+                        if (ground < min) { ok = false; why = "too close"; }
+                        else if (ground > max) { ok = false; why = "out of range"; }
+                    }
+                }
+                else if (w.vehicle is IStrikeAimer aimer)
+                {
+                    string block = aimer.Obstruction(t);
+                    if (block != null) { ok = false; why = block.Contains("far side") ? "far side" : "blocked"; }
+                }
+                else if (w.vehicle != null)
+                {
+                    ok = w.vehicle.CanReach(t, out string note, out _);
+                    if (!ok) why = note != null && note.Length > 40 ? "out of reach" : note;
+                }
+            }
+            catch { ok = true; why = ""; }
+            poiOk[key] = ok; poiWhy[key] = why;
+            return ok;
+        }
+
         void DrawRocks(ModuleNukeRailgun gun)
         {
             if (Time.time >= nextRockScan)
@@ -573,14 +615,24 @@ namespace BDNukes
             GUILayout.EndHorizontal();
             listScroll = GUILayout.BeginScrollView(listScroll, GUILayout.Height(150));
             int shown = 0;
+            if (Time.time >= nextPoiCheck) { nextPoiCheck = Time.time + 1.5f; poiOk.Clear(); poiWhy.Clear(); }
+            int okCount = 0, listed = 0;
+            var oldCol = GUI.color;
             foreach (var p in pois)
             {
                 if (filter.Length > 0 && p.name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                if (GUILayout.Button(p.name)) SetTarget(p.body, p.lat, p.lon, p.name);
+                bool ok = PoiReachable(w, p, out string why);
+                if (ok) okCount++;
+                listed++;
+                GUI.color = ok ? new Color(0.55f, 1f, 0.65f) : new Color(0.65f, 0.65f, 0.65f);
+                if (GUILayout.Button(ok ? p.name : p.name + "  (" + why + ")")) SetTarget(p.body, p.lat, p.lon, p.name);
+                GUI.color = oldCol;
                 shown++;
             }
             if (shown == 0) GUILayout.Label(pois.Count == 0 ? $"No known places on {body.bodyName}: pick one on the map." : "No matches.");
             GUILayout.EndScrollView();
+            if (listed > 0 && (w.vehicle is IStrikeAimer || w.icbm != null || w.vehicle != null))
+                GUILayout.Label($"{okCount} of {listed} in " + (w.vehicle is IStrikeAimer ? "line of sight" : "reach") + " (green).");
 
             GUILayout.BeginHorizontal();
             if (GUILayout.Toggle(picking, picking ? "Click the map or ground..." : "Pick on map / ground", HighLogic.Skin.button) != picking) picking = !picking;
