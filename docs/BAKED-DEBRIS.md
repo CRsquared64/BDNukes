@@ -14,3 +14,9 @@ The broken moon turns into 100,000 fragments coloured from the moon's own map, w
 ## Making a bake
     python bake.py --n 1000000 --heavy 600 --kick 0.6 --export-count 100000 --out Mun.bnbake --asteroids 4000
 1,000,000 bodies take about 4 minutes on an RTX 3070 Ti (tracer mode: a few hundred massive clumps do the gravity, the rest are massless tracers with grid viscosity). See the RUNA-KSP README for the physics and parameters. The same run writes `Mun.bnbake.asteroids.json`: final positions and velocities of surviving fragments, for spawning real asteroids (not wired in yet).
+
+## Hybrid bake (chunks + N-body)
+
+The shipped `Mun.bnbake` is a hybrid: 40 solid Voronoi chunks (40% of the fragments, spinning rigid clusters) fly out of a free N-body cloud and dissolve into it, bigger chunks later, then everything winds into a thin ring (1M bodies simulated, 100k exported, 41 snapshots with 14 of them in the first 0.6 time units so the chunk break-up is smooth). See `RUNA-KSP/README-KSP.md` for the command. The in-game format is unchanged.
+
+In-game cost (RTX 3070 Ti, 100k fragments): draw call 0.03 ms CPU per frame; frames 17.0 ms average during break-up and 17.1 ms in the ring, against 37.1 ms during break-up and 18.4-19.9 ms in the ring with the analytic rocks.
