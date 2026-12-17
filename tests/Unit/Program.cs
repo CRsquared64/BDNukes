@@ -13,6 +13,22 @@ ChangeFields(all);
 all.Validate();
 RoundTrip("all fields", all, requireChanged: true);
 
+foreach (var preset in Enum.GetValues<NukePreset>())
+{
+    var settings = new NukeSettings();
+    ChangeFields(settings);
+    settings.ApplyPreset(preset);
+    bool ok = preset switch
+    {
+        NukePreset.Cinematic => settings.cinematicCamera && settings.cinematicSlowMo && settings.paceFarShots && settings.screenTint > 1,
+        NukePreset.Performance => settings.maxParticles <= 2500 && !settings.lightShadows && !settings.cloudShadows && settings.cloudLifetime <= 90,
+        NukePreset.Realistic => !settings.cinematicSlowMo && settings.vacuumPhysics && settings.nukeImpulseScale == 1 && settings.worldDamage && settings.worldHealDays == 20,
+        _ => false
+    };
+    if (!ok) throw new Exception("Unexpected settings for " + preset);
+    RoundTrip(preset.ToString(), settings);
+}
+
 static void ChangeFields(object settings)
 {
     foreach (var field in settings.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public))

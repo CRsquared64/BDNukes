@@ -5,6 +5,7 @@ using UnityEngine;
 
 namespace BDNukes
 {
+    internal enum NukePreset { Cinematic, Performance, Realistic }
     internal enum NukeQuality { Low, Medium, High, Ultra, Custom }
 
     /// <summary>
@@ -548,6 +549,47 @@ namespace BDNukes
             n.TryGetValue("firestormMinYield", ref firestormMinYield);
             n.TryGetValue("firestormDuration", ref firestormDuration);
             // ---- end world effects ----
+        }
+
+        // Apply once. Persist the individual choices so edits and saved Custom graphics survive a reload.
+        public void ApplyPreset(NukePreset preset)
+        {
+            bool film = preset == NukePreset.Cinematic;
+            bool fast = preset == NukePreset.Performance;
+            bool real = preset == NukePreset.Realistic;
+            enabled = true;
+            quality = fast ? NukeQuality.Low : NukeQuality.High;
+            volumetricQuality = fast ? NukeQuality.Low : NukeQuality.High;
+            volumetricClouds = true;
+            adaptivePerformance = true;
+            burstLOD = true;
+            cloudRiseTime = fast ? 35f : 90f;
+            cloudLifetime = fast ? 90f : 300f;
+            scorchLifetime = fast ? 300f : 1800f;
+            fireDuration = fast ? 60f : 240f;
+            fireballLighting = !fast;
+            screenTint = film ? 1.3f : 1f;
+            screenFlash = 1f; // distance falloff is always inverse-square
+            maxScreenFlash = 0.9f;
+            distantView = true;
+            cinematicCamera = film;
+            cinematicCameraDistance = film ? 5f : 3.5f;
+            cinematicCameraOrbitPeriod = film ? 90f : 240f;
+            cinematicSlowMo = film;
+            cinematicSlowMoRate = 0.25f;
+            cinematicSlowMoTime = 4f;
+            paceFarShots = film;
+            vacuumPhysics = true;
+            nukeImpulseScale = real ? 1f : 0.15f;
+            nukeMaxDeltaV = 120f; // keep the extreme-velocity safety cap
+            if (real)
+            {
+                worldDamage = true;
+                worldHealDays = 20f;
+            }
+            Validate();
+            ApplyQuality();
+            ApplyVolumetricQuality();
         }
 
         /// <summary>The volumetric preset's steps, resolution divisor and shadows. False for Custom.</summary>
