@@ -14,8 +14,16 @@ cp "$REPO/README.txt" "$STAGE/"
 [ -d "$REPO/Ships" ] && cp -r "$REPO/Ships" "$STAGE/Ships"
 cp -r "$MOD/." "$STAGE/GameData/BDNukes/"
 cp "$REPO/src/bin/Release/BDNukes.dll" "$STAGE/GameData/BDNukes/Plugins/BDNukes.dll"
-find "$STAGE" -name .gitkeep -delete; rm -rf "$STAGE/GameData/BDNukes/PluginData"
+find "$STAGE" -name .gitkeep -delete; rm -rf "$STAGE/GameData/BDNukes/Debris"; rm -rf "$STAGE/GameData/BDNukes/PluginData"
 cp "$REPO/LICENSE" "$REPO/README.md" "$REPO/CHANGELOG.md" "$STAGE/GameData/BDNukes/"; [ -f "$REPO/THIRD-PARTY.md" ] && cp "$REPO/THIRD-PARTY.md" "$STAGE/GameData/BDNukes/"
 mkdir -p "$REPO/release"; OUT="$REPO/release/BDNukes-$V.zip"; rm -f "$OUT"
 (cd "$STAGE" && zip -qr "$OUT" .)
 echo "$OUT"; unzip -l "$OUT" | tail -1
+
+# The baked N-body debris is a separate drop-in pack (about 128 MB): release/BDNukes-Debris-<version>.zip
+if ls "$MOD"/Debris/*.bnbake >/dev/null 2>&1; then
+  DS="$REPO/release/debris-stage"; rm -rf "$DS"; mkdir -p "$DS/GameData/BDNukes/Debris"
+  cp "$MOD"/Debris/*.bnbake "$DS/GameData/BDNukes/Debris/"
+  DOUT="$REPO/release/BDNukes-Debris-$V.zip"; rm -f "$DOUT"; (cd "$DS" && zip -qr "$DOUT" .); rm -rf "$DS"
+  echo "$DOUT"; unzip -l "$DOUT" | tail -1
+fi

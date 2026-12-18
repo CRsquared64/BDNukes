@@ -198,6 +198,21 @@ public static class BDNukesBuild
         Debug.Log("[BDNukesBuild] bundle written to " + Path.Combine(dest, BundleName));
     }
 
+    /// <summary>The baked-debris shader in a bundle of its own (bdnukes-debris.shaders), so it can be rebuilt without touching the cloud bundle.</summary>
+    public static void BuildDebris()
+    {
+        string outDir = Path.Combine(RepoRoot, "unity", "Build", "debris");
+        Directory.CreateDirectory(outDir);
+        var build = new AssetBundleBuild { assetBundleName = "bdnukes-debris.shaders", assetNames = new[] { "Assets/Shaders/BDNukesDebris.shader" } };
+        var manifest = BuildPipeline.BuildAssetBundles(outDir, new[] { build },
+            BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.ForceRebuildAssetBundle, BuildTarget.StandaloneWindows64);
+        if (manifest == null) throw new Exception("debris bundle build failed");
+        string dest = Path.Combine(RepoRoot, "GameData", "BDNukes", "Shaders");
+        Directory.CreateDirectory(dest);
+        File.Copy(Path.Combine(outDir, "bdnukes-debris.shaders"), Path.Combine(dest, "bdnukes-debris.shaders"), true);
+        Debug.Log("[BDNukesBuild] debris bundle written to " + Path.Combine(dest, "bdnukes-debris.shaders"));
+    }
+
     // ------------------------------------------------------------------------------------------------------
     // Test contact sheets
     // ------------------------------------------------------------------------------------------------------
