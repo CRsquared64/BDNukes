@@ -5,7 +5,7 @@
 ### Added
 - **Baked N-body moon debris.** A shattered moon now plays back a pre-simulated N-body breakup (made offline with RUNA-KSP on the GPU, 1,000,000 bodies per moon) as a single GPU-drawn object: 30,000 to 100,000 fragments coloured from the moon's own map, a cooling molten interior, the planet's shadow across the ring. It is a hybrid: solid chunks that fly out of a free-fragment cloud, then dissolve into it and wind into a thin ring over about 46 days of game time. Measured on an RTX 3070 Ti with the Mun: 0.03 ms of CPU per frame, frame time 17 ms while it plays against 37 ms for the old rocks during the break-up.
 - Bakes for all nine stock moons: Mun, Minmus, Ike, Gilly, Laythe, Vall, Tylo, Bop, Pol. A moon without a bake (a modded moon, or the file removed) keeps the previous analytic rocks and ring. Setting: Baked N-body moon debris.
-- The bakes are a separate download, `BDNukes-Debris-2.2.0.zip` (about 128 MB): unzip it over KSP. The main download works without it.
+- The bakes are a separate download, `BDNukes-Debris-2.2.0.zip` (about 96 MB, 128 MB installed): unzip it over KSP. The main download works without it.
 - See docs/BAKED-DEBRIS.md.
 
 ### Known issues
